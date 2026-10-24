@@ -2,7 +2,10 @@
   "name": "blinkweb",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "type": "module",
   "scripts": {
     "dev": "npm run dev --workspace @blinkweb/web",
@@ -26,5 +29,8 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.71.2",
     "vite": "^8.3.4"
+  },
+  "dependencies": {
+    "firebase": "^13.1.0"
   }
 }
