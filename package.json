@@ -9,12 +9,16 @@
   "type": "module",
   "scripts": {
     "dev": "npm run dev --workspace @blinkweb/web",
+    "dev:api": "npm run dev --workspace @blinkweb/api",
+    "emulators": "firebase emulators:start",
     "build": "npm run build --workspace @blinkweb/web",
     "lint": "eslint .",
+    "test": "node --experimental-strip-types --test \"packages/**/tests/**/*.test.ts\" \"apps/**/tests/**/*.test.ts\"",
     "typecheck": "tsc -b",
     "preview": "npm run preview --workspace @blinkweb/web"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250604.0",
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
@@ -23,14 +27,13 @@
     "eslint": "^10.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
+    "firebase-tools": "^15.0.0",
     "globals": "^17.13.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.71.2",
-    "vite": "^8.3.4"
-  },
-  "dependencies": {
-    "firebase": "^13.1.0"
+    "vite": "^8.3.4",
+    "wrangler": "^3.114.17"
   }
 }

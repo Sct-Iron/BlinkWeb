@@ -1,24 +1,74 @@
 # BlinkWeb
 
-BlinkWeb is a browser-first ephemeral photo-sharing application. The repository is organized as a small workspace so the browser, API, and shared contracts can evolve independently.
+BlinkWeb is a browser-first ephemeral photo-sharing application. The workspace separates the browser app, the Cloudflare Worker, and shared contracts so the security-critical lifecycle can be tested independently.
 
 ## Workspace structure
 
 - `apps/web` - React and Vite browser application
-- `apps/api` - Cloudflare Worker and Durable Object application boundary
-- `packages/shared` - Shared schemas, types, and the pure Blink state machine
+- `apps/api` - Cloudflare Worker Fetch handler and authentication boundary
+- `packages/shared` - Zod schemas, inferred types, and the future pure Blink state machine
 
-## Current status
+## Phase 0 foundation
 
-The workspace currently contains only the clean application scaffold. Firebase, Firestore, Cloudflare, camera access, and the Blink lifecycle are intentionally not implemented yet. They will be added behind tested contracts, beginning with the server-authoritative Blink state machine.
+The foundation currently includes:
 
-## Commands
+- Strict TypeScript project references
+- Shared Zod contracts
+- Firebase web authentication client
+- Firebase ID-token verification in the Worker using Google certificates
+- Authenticated `GET /health` route
+- Local Firebase Auth and Firestore emulator configuration
+- Locked-down Firestore rules
+- Wrangler local Worker configuration
+- CI checks for tests, typechecking, linting, and the web build
+
+The Worker uses the native Fetch API at this stage. This keeps the first authentication boundary small and removes framework behavior from the security proof. Route contracts are independent of that choice.
+
+## Local setup
+
+1. Install dependencies:
+
+   ```text
+   npm install
+   ```
+
+2. Create a Firebase project and enable Google Authentication. Email/Password Authentication is also supported as a secondary sign-in method. Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in the web configuration.
+
+3. Copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and set `FIREBASE_PROJECT_ID` to the same project ID.
+
+4. Start the Worker:
+
+   ```text
+   npm run dev:api
+   ```
+
+5. Start the web app in another terminal:
+
+   ```text
+   npm run dev
+   ```
+
+6. Open the displayed Vite URL, sign in with Google, and confirm that the page reports the authenticated user ID from `GET /health`.
+
+## Firebase emulators
+
+Start the local Auth and Firestore emulators with:
 
 ```text
-npm run dev
-npm run build
-npm run lint
-npm run typecheck
+npm run emulators
 ```
 
-The first implementation milestone is a fixed-image Blink that can be claimed, decoded, acknowledged, refreshed without replay, expired, and purged from R2.
+The emulator UI runs at `http://127.0.0.1:4000`. Set `VITE_USE_AUTH_EMULATOR=true` when testing browser authentication against the emulator.
+
+The Worker intentionally does not accept emulator ID tokens. Firebase documents that emulator ID tokens are unsigned and are accepted by Firebase Admin SDK only when emulator mode is explicitly enabled. The Worker verifier requires production-format, RS256-signed Firebase ID tokens, so there is no local authentication bypass that could accidentally reach production.
+
+## Verification commands
+
+```text
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+The next implementation milestone is the pure Blink state machine in `packages/shared`, followed by Durable Object state and R2 integration.

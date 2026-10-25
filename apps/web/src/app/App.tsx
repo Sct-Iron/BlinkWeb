@@ -1,4 +1,5 @@
 import { AppShell } from './AppShell'
+import { AuthPanel } from '../features/auth/AuthPanel'
 
 export function App() {
   return (
@@ -7,9 +8,10 @@ export function App() {
         <p className="eyebrow">BlinkWeb</p>
         <h1>Ephemeral photo sharing</h1>
         <p className="intro">
-          The application foundation is ready. Authentication, the camera, and
-          the server-authoritative Blink lifecycle will be added in sequence.
+          The foundation is ready. Sign in to verify the browser-to-Worker
+          authentication boundary before we build the Blink lifecycle.
         </p>
+        <AuthPanel />
       </main>
     </AppShell>
   )

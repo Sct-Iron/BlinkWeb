@@ -1,1 +1,1 @@
-export const appName = 'BlinkWeb'
+export * from './contracts.ts'

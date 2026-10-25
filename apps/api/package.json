@@ -2,5 +2,13 @@
   "name": "@blinkweb/api",
   "private": true,
   "version": "0.1.0",
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@blinkweb/shared": "0.1.0",
+    "jose": "^6.0.10"
+  }
 }
