@@ -1,2 +1,7 @@
 FIREBASE_PROJECT_ID="blink-web-a7cb6"
 CORS_ORIGINS="http://localhost:5173"
+BLINK_INTERNAL_SECRET="Ilovecodingabc1234gotoschoolwhenyouwant4324"
+# Only required when testing real Firestore mirror delivery.
+FIRESTORE_PROJECT_ID="blink-web-a7cb6"
+FIRESTORE_CLIENT_EMAIL="firebase-adminsdk-fbsvc@blink-web-a7cb6.iam.gserviceaccount.com"
+FIRESTORE_PRIVATE_KEY="7ef6d7c024e352f85dd91a28cfd4588839bfc862"

@@ -7,6 +7,22 @@ export const blinkStatusSchema = z.enum([
   'EXPIRED',
 ])
 
+export const cleanupStatusSchema = z.enum(['NOT_REQUIRED', 'PENDING', 'COMPLETE'])
+export const mirrorOutboxStatusSchema = z.enum(['PENDING', 'COMPLETE', 'FAILED'])
+
+export const blinkEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('claim') }),
+  z.object({ type: z.literal('ack') }),
+  z.object({ type: z.literal('close') }),
+  z.object({ type: z.literal('alarm') }),
+])
+
+export const blinkTransitionErrorCodeSchema = z.enum([
+  'FORBIDDEN',
+  'GONE',
+  'CONFLICT',
+])
+
 export const blinkSchema = z.object({
   id: z.string().min(1),
   senderId: z.string().min(1),
@@ -19,6 +35,75 @@ export const blinkSchema = z.object({
   openedAt: z.number().int().nonnegative().optional(),
   expiresAt: z.number().int().nonnegative().optional(),
 })
+
+export const blinkRecordSchema = blinkSchema.extend({
+  version: z.number().int().positive(),
+  claimAttempts: z.number().int().nonnegative(),
+  unopenedExpiresAt: z.number().int().nonnegative(),
+  idempotencyKey: z.string().min(1).max(128),
+  cleanupStatus: cleanupStatusSchema,
+  cleanupAttempts: z.number().int().nonnegative(),
+  claimTokenHash: z.string().min(1).optional(),
+  claimTokenExpiresAt: z.number().int().nonnegative().optional(),
+})
+
+export const blinkInitializationSchema = z.object({
+  blinkId: z.string().min(1),
+  senderId: z.string().min(1),
+  recipientId: z.string().min(1),
+  durationSeconds: z.number().int().min(1).max(10),
+  idempotencyKey: z.string().min(1).max(128),
+  objectKey: z.string().min(1),
+}).strict()
+
+export const blinkTransitionRequestSchema = z.object({
+  actorId: z.string().min(1),
+  event: blinkEventSchema,
+  imageToken: z.string().min(1).optional(),
+}).strict()
+
+export const imageAuthorizationRequestSchema = z.object({
+  actorId: z.string().min(1),
+  imageToken: z.string().min(1),
+}).strict()
+
+export const mirrorOutboxEntrySchema = z.object({
+  id: z.string().min(1),
+  kind: z.literal('MIRROR_BLINK'),
+  blinkId: z.string().min(1),
+  status: mirrorOutboxStatusSchema,
+  state: blinkStatusSchema,
+  version: z.number().int().positive(),
+  attempts: z.number().int().nonnegative(),
+  createdAt: z.number().int().nonnegative(),
+  nextAttemptAt: z.number().int().nonnegative(),
+  lastError: z.string().max(500).optional(),
+}).strict()
+
+export const createBlinkRequestSchema = z.object({
+  recipientId: z.string().min(1),
+  durationSeconds: z.number().int().min(1).max(10),
+  idempotencyKey: z.string().min(1).max(128),
+})
+
+export const createBlinkResponseSchema = z.object({
+  blinkId: z.string().min(1),
+})
+
+export const inboxItemSchema = z.object({
+  blinkId: z.string().min(1),
+  senderId: z.string().min(1),
+  recipientId: z.string().min(1),
+  status: z.enum(['DELIVERED', 'CLAIMED', 'OPENED']),
+  durationSeconds: z.number().int().min(1).max(10),
+  createdAt: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative(),
+  version: z.number().int().positive(),
+}).strict()
+
+export const inboxResponseSchema = z.object({
+  items: z.array(inboxItemSchema).max(50),
+}).strict()
 
 export const storySchema = z.object({
   id: z.string().min(1),
@@ -59,15 +144,43 @@ export const ackResponseSchema = z.object({
   remainingMs: z.number().int().nonnegative(),
 })
 
+export const closeResponseSchema = z.object({
+  blinkId: z.string().min(1),
+  status: z.literal('EXPIRED'),
+})
+
+export const imageAccessRequestSchema = z.object({
+  imageToken: z.string().min(1),
+})
+
+export const imageAccessResponseSchema = z.object({
+  objectKey: z.string().min(1),
+  remainingMs: z.number().int().nonnegative(),
+})
+
 export const healthResponseSchema = z.object({
   ok: z.literal(true),
   userId: z.string().min(1),
 })
 
 export type Blink = z.infer<typeof blinkSchema>
+export type BlinkRecord = z.infer<typeof blinkRecordSchema>
+export type BlinkInitialization = z.infer<typeof blinkInitializationSchema>
+export type BlinkTransitionRequest = z.infer<typeof blinkTransitionRequestSchema>
+export type ImageAuthorizationRequest = z.infer<typeof imageAuthorizationRequestSchema>
+export type MirrorOutboxEntry = z.infer<typeof mirrorOutboxEntrySchema>
+export type BlinkEvent = z.infer<typeof blinkEventSchema>
+export type BlinkTransitionErrorCode = z.infer<typeof blinkTransitionErrorCodeSchema>
 export type Story = z.infer<typeof storySchema>
 export type Conversation = z.infer<typeof conversationSchema>
 export type ApiError = z.infer<typeof apiErrorSchema>
+export type CreateBlinkRequest = z.infer<typeof createBlinkRequestSchema>
+export type CreateBlinkResponse = z.infer<typeof createBlinkResponseSchema>
+export type InboxItem = z.infer<typeof inboxItemSchema>
+export type InboxResponse = z.infer<typeof inboxResponseSchema>
 export type ClaimResponse = z.infer<typeof claimResponseSchema>
 export type AckResponse = z.infer<typeof ackResponseSchema>
+export type CloseResponse = z.infer<typeof closeResponseSchema>
+export type ImageAccessRequest = z.infer<typeof imageAccessRequestSchema>
+export type ImageAccessResponse = z.infer<typeof imageAccessResponseSchema>
 export type HealthResponse = z.infer<typeof healthResponseSchema>

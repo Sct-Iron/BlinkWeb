@@ -2,11 +2,21 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { handleRequest } from '../src/index.ts'
 
-const env = { FIREBASE_PROJECT_ID: 'blinkweb-test', CORS_ORIGINS: 'http://localhost:5173' }
+const env = { FIREBASE_PROJECT_ID: 'blinkweb-test', CORS_ORIGINS: 'http://localhost:5173', BLINK_INTERNAL_SECRET: 'test-secret' }
 
 describe('API routes', () => {
   it('rejects an unauthenticated health request', async () => {
     const response = await handleRequest(new Request('http://localhost/health'), env)
+
+    assert.equal(response.status, 401)
+    assert.deepEqual(await response.json(), {
+      code: 'UNAUTHENTICATED',
+      message: 'Authentication is required.',
+    })
+  })
+
+  it('rejects an unauthenticated inbox request', async () => {
+    const response = await handleRequest(new Request('http://localhost/inbox'), env)
 
     assert.equal(response.status, 401)
     assert.deepEqual(await response.json(), {
@@ -67,7 +77,7 @@ describe('API routes', () => {
   it('returns a typed 500 when CORS configuration is missing', async () => {
     const response = await handleRequest(
       new Request('http://localhost/unknown', { headers: { Origin: 'http://localhost:5173' } }),
-      { FIREBASE_PROJECT_ID: 'blinkweb-test', CORS_ORIGINS: '' },
+      { FIREBASE_PROJECT_ID: 'blinkweb-test', CORS_ORIGINS: '', BLINK_INTERNAL_SECRET: 'test-secret' },
     )
 
     assert.equal(response.status, 500)

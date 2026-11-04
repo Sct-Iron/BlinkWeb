@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -10,7 +10,11 @@ import {
 import { getFirebaseAuth, isFirebaseConfigured } from './authClient'
 import { getHealth } from './apiClient'
 
-export function AuthPanel() {
+interface AuthPanelProps {
+  onUserChange?: Dispatch<SetStateAction<User | null>>
+}
+
+export function AuthPanel({ onUserChange }: AuthPanelProps) {
   const [user, setUser] = useState<User | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,8 +25,11 @@ export function AuthPanel() {
     const auth = getFirebaseAuth()
     if (!auth) return undefined
 
-    return onAuthStateChanged(auth, setUser)
-  }, [])
+    return onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser)
+      onUserChange?.(nextUser)
+    })
+  }, [onUserChange])
 
   async function verifySignedInUser(user: User) {
     const health = await getHealth(user)

@@ -24,6 +24,21 @@ The foundation currently includes:
 
 The Worker uses the native Fetch API at this stage. This keeps the first authentication boundary small and removes framework behavior from the security proof. Route contracts are independent of that choice.
 
+## Phase 1 progress
+
+The first Blink lifecycle slice now includes:
+
+- Pure Blink state transitions in `packages/shared/src/blink-machine.ts`
+- One Durable Object per Blink
+- Durable Object alarms for unopened, claimed, and opened expiry
+- Private R2 image storage through the Worker
+- Opaque, hashed image tokens
+- Idempotent Blink creation keys
+- `POST /blinks`, claim, acknowledgement, close, and image-access routes
+- Durable mirror outbox entries with alarm-driven Firestore synchronization
+
+The Firestore mirror is a queryable read model. Durable Object state remains authoritative for Blink expiry and image access. Real Firestore delivery requires the optional server-side Firestore credentials described in `apps/api/.dev.vars.example`.
+
 ## Local setup
 
 1. Install dependencies:

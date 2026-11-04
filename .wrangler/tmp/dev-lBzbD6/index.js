@@ -20259,6 +20259,17 @@ var blinkStatusSchema = external_exports.enum([
   "OPENED",
   "EXPIRED"
 ]);
+var blinkEventSchema = external_exports.discriminatedUnion("type", [
+  external_exports.object({ type: external_exports.literal("claim") }),
+  external_exports.object({ type: external_exports.literal("ack") }),
+  external_exports.object({ type: external_exports.literal("close") }),
+  external_exports.object({ type: external_exports.literal("alarm") })
+]);
+var blinkTransitionErrorCodeSchema = external_exports.enum([
+  "FORBIDDEN",
+  "GONE",
+  "CONFLICT"
+]);
 var blinkSchema = external_exports.object({
   id: external_exports.string().min(1),
   senderId: external_exports.string().min(1),
@@ -20270,6 +20281,21 @@ var blinkSchema = external_exports.object({
   claimedAt: external_exports.number().int().nonnegative().optional(),
   openedAt: external_exports.number().int().nonnegative().optional(),
   expiresAt: external_exports.number().int().nonnegative().optional()
+});
+var blinkRecordSchema = blinkSchema.extend({
+  version: external_exports.number().int().positive(),
+  claimAttempts: external_exports.number().int().nonnegative(),
+  unopenedExpiresAt: external_exports.number().int().nonnegative(),
+  claimTokenHash: external_exports.string().min(1).optional(),
+  claimTokenExpiresAt: external_exports.number().int().nonnegative().optional()
+});
+var createBlinkRequestSchema = external_exports.object({
+  recipientId: external_exports.string().min(1),
+  durationSeconds: external_exports.number().int().min(1).max(10),
+  idempotencyKey: external_exports.string().min(1).max(128)
+});
+var createBlinkResponseSchema = external_exports.object({
+  blinkId: external_exports.string().min(1)
 });
 var storySchema = external_exports.object({
   id: external_exports.string().min(1),
@@ -20304,10 +20330,20 @@ var ackResponseSchema = external_exports.object({
   blinkId: external_exports.string().min(1),
   remainingMs: external_exports.number().int().nonnegative()
 });
+var closeResponseSchema = external_exports.object({
+  blinkId: external_exports.string().min(1),
+  status: external_exports.literal("EXPIRED")
+});
+var imageAccessRequestSchema = external_exports.object({
+  imageToken: external_exports.string().min(1)
+});
 var healthResponseSchema = external_exports.object({
   ok: external_exports.literal(true),
   userId: external_exports.string().min(1)
 });
+
+// packages/shared/src/blink-machine.ts
+var unopenedBlinkLifetimeMs = 30 * 24 * 60 * 60 * 1e3;
 
 // node_modules/jose/dist/webapi/lib/buffer_utils.js
 var encoder = new TextEncoder();

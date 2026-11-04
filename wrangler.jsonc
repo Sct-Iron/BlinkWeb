@@ -5,5 +5,20 @@
   "compatibility_date": "2025-07-18",
   "vars": {
     "CORS_ORIGINS": "http://localhost:5173"
-  }
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "BLINKS", "class_name": "BlinkDurableObject" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_classes": ["BlinkDurableObject"] }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "blinkweb-images",
+      "preview_bucket_name": "blinkweb-images-preview"
+    }
+  ]
 }
