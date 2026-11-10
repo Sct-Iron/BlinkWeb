@@ -648,7 +648,7 @@ Durable Objects own serialized per-Blink state transitions. R2 stores image byte
 
 ## 18. Current completion status
 
-Phase 0 and the first Phase 1 backend slice are implemented and automated checks pass. The remaining confirmation is operational:
+Phase 0 and the Phase 1 lifecycle slice are implemented and automated checks pass. The remaining confirmation is operational:
 
 - Google provider enabled in Firebase.
 - Local or deployed CORS origins configured correctly.
@@ -665,4 +665,4 @@ For the Phase 1 backend slice, also verify:
 - Successful mirror delivery marks the matching entry complete.
 - Failed mirror delivery increments attempts and schedules exponential backoff.
 
-Until those steps are performed, the codebase is verified structurally and through automated tests, but not fully verified against the live Firebase and Cloudflare environments. Inbox queries, browser Blink UI, and reconciliation tooling remain future work.
+Until those steps are performed, the codebase is verified structurally and through automated tests, but not fully verified against the live Firebase and Cloudflare environments. The recipient inbox and browser viewer are implemented; reconciliation tooling remains future work.

@@ -1,4 +1,12 @@
-import { createBlinkRequestSchema, createBlinkResponseSchema, healthResponseSchema, inboxResponseSchema } from '@blinkweb/shared'
+import {
+  ackResponseSchema,
+  claimResponseSchema,
+  closeResponseSchema,
+  createBlinkRequestSchema,
+  createBlinkResponseSchema,
+  healthResponseSchema,
+  inboxResponseSchema,
+} from '@blinkweb/shared'
 import type { User } from 'firebase/auth'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
@@ -52,4 +60,62 @@ export async function getInbox(user: User) {
 
   if (!response.ok) throw new Error(`Inbox request failed with status ${response.status}.`)
   return inboxResponseSchema.parse(await response.json())
+}
+
+async function getIdToken(user: User): Promise<string> {
+  return user.getIdToken()
+}
+
+export async function claimBlink(user: User, blinkId: string) {
+  const token = await getIdToken(user)
+  const response = await fetch(`${apiBaseUrl}/blinks/${encodeURIComponent(blinkId)}/claim`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) throw new Error(`Blink claim failed with status ${response.status}.`)
+  return claimResponseSchema.parse(await response.json())
+}
+
+export async function getBlinkImage(user: User, blinkId: string, imageToken: string): Promise<Blob> {
+  const token = await getIdToken(user)
+  const response = await fetch(`${apiBaseUrl}/blinks/${encodeURIComponent(blinkId)}/image`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'X-Image-Token': imageToken,
+    },
+  })
+
+  if (!response.ok) throw new Error(`Blink image could not be loaded (status ${response.status}).`)
+  return response.blob()
+}
+
+export async function acknowledgeBlink(user: User, blinkId: string, imageToken: string) {
+  const token = await getIdToken(user)
+  const response = await fetch(`${apiBaseUrl}/blinks/${encodeURIComponent(blinkId)}/ack`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ imageToken }),
+  })
+
+  if (!response.ok) throw new Error(`Blink could not be opened (status ${response.status}).`)
+  return ackResponseSchema.parse(await response.json())
+}
+
+export async function closeBlink(user: User, blinkId: string, imageToken: string) {
+  const token = await getIdToken(user)
+  const response = await fetch(`${apiBaseUrl}/blinks/${encodeURIComponent(blinkId)}/close`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ imageToken }),
+  })
+
+  if (!response.ok) throw new Error(`Blink could not be closed (status ${response.status}).`)
+  return closeResponseSchema.parse(await response.json())
 }

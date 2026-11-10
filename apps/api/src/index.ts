@@ -20,6 +20,12 @@ export { BlinkDurableObject }
 const preflightMaxAgeSeconds = 600
 const maxImageBytes = 10 * 1024 * 1024
 const internalSecretHeader = 'X-Blink-Internal-Secret'
+const requestIdPattern = /^[A-Za-z0-9._-]{1,64}$/
+
+function getRequestId(request: Request): string {
+  const supplied = request.headers.get('X-Request-ID')?.trim()
+  return supplied && requestIdPattern.test(supplied) ? supplied : crypto.randomUUID()
+}
 
 function parseAllowedOrigins(value: string): Set<string> {
   const origins = value.split(',').map((origin) => origin.trim()).filter(Boolean)
@@ -47,8 +53,9 @@ function withCors(response: Response, origin: string | null, isPreflight = false
   const headers = new Headers(response.headers)
   headers.append('Vary', 'Origin')
   if (origin) headers.set('Access-Control-Allow-Origin', origin)
-  headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+  headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Image-Token')
   headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  headers.set('Access-Control-Expose-Headers', 'X-Request-ID')
   if (isPreflight) headers.set('Access-Control-Max-Age', String(preflightMaxAgeSeconds))
   return new Response(response.body, { status: response.status, headers })
 }
@@ -88,9 +95,8 @@ function requireBinding<T>(binding: T | undefined, name: string): T {
 }
 
 function parseImageToken(header: string | null): string | null {
-  if (!header) return null
-  const match = /^Image\s+([^\s]+)$/i.exec(header.trim())
-  return match?.[1] ?? null
+  const token = header?.trim()
+  return token && !/\s/.test(token) ? token : null
 }
 
 function getBlinkStub(env: Env, blinkId: string): DurableObjectStub {
@@ -199,7 +205,7 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
 
 async function getImage(request: Request, env: Env, actor: AuthenticatedUser, blinkId: string, origin: string | null): Promise<Response> {
   const images = requireBinding(env.IMAGES, 'IMAGES')
-  const token = parseImageToken(request.headers.get('Authorization'))
+  const token = parseImageToken(request.headers.get('X-Image-Token'))
   const payload = imageAccessRequestSchema.safeParse({ imageToken: token })
   if (!payload.success) return errorResponse('INVALID_INPUT', 'An image token is required.', 400, origin)
 
@@ -228,51 +234,70 @@ async function getInbox(env: Env, user: AuthenticatedUser, origin: string | null
 
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
   let origin: string | null = null
+  const requestId = getRequestId(request)
+  const startedAt = Date.now()
+  const url = new URL(request.url)
+
+  function finish(response: Response): Response {
+    const headers = new Headers(response.headers)
+    headers.set('X-Request-ID', requestId)
+    const completed = new Response(response.body, { status: response.status, headers })
+    console.log('API request completed.', {
+      requestId,
+      method: request.method,
+      path: url.pathname,
+      status: completed.status,
+      durationMs: Date.now() - startedAt,
+    })
+    return completed
+  }
 
   try {
     origin = getRequestOrigin(request, env)
-    if (request.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), origin, true)
+    if (request.method === 'OPTIONS') return finish(withCors(new Response(null, { status: 204 }), origin, true))
 
-    const url = new URL(request.url)
     const pathMatch = /^\/blinks\/([^/]+)(?:\/(claim|ack|close|image))?$/.exec(url.pathname)
 
     if (request.method === 'GET' && url.pathname === '/health') {
       const user = await authenticate(request, env, origin)
-      if (user instanceof Response) return user
-      return jsonResponse(healthResponseSchema.parse({ ok: true, userId: user.uid }), 200, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(jsonResponse(healthResponseSchema.parse({ ok: true, userId: user.uid }), 200, origin))
     }
 
     if (request.method === 'POST' && url.pathname === '/blinks') {
       const user = await authenticate(request, env, origin)
-      if (user instanceof Response) return user
-      return await createBlink(request, env, user, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await createBlink(request, env, user, origin))
     }
 
     if (request.method === 'GET' && url.pathname === '/inbox') {
       const user = await authenticate(request, env, origin)
-      if (user instanceof Response) return user
-      return await getInbox(env, user, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await getInbox(env, user, origin))
     }
 
     if (pathMatch) {
       const user = await authenticate(request, env, origin)
-      if (user instanceof Response) return user
+      if (user instanceof Response) return finish(user)
 
       const blinkId = pathMatch[1]
       const operation = pathMatch[2]
 
       if (request.method === 'POST' && (operation === 'claim' || operation === 'ack' || operation === 'close')) {
-        return withCors(await forwardTransition(request, env, blinkId, user.uid, operation), origin)
+        return finish(withCors(await forwardTransition(request, env, blinkId, user.uid, operation), origin))
       }
-      if (request.method === 'GET' && operation === 'image') return await getImage(request, env, user, blinkId, origin)
+      if (request.method === 'GET' && operation === 'image') return finish(await getImage(request, env, user, blinkId, origin))
     }
 
-    return errorResponse('NOT_FOUND', 'Route not found.', 404, origin)
+    return finish(errorResponse('NOT_FOUND', 'Route not found.', 404, origin))
   } catch (error) {
     console.error('Unhandled API request error.', {
+      requestId,
+      method: request.method,
+      path: url.pathname,
       reason: error instanceof Error ? error.message : String(error),
     })
-    return errorResponse('INTERNAL', 'An unexpected server error occurred.', 500, origin)
+    return finish(errorResponse('INTERNAL', 'An unexpected server error occurred.', 500, origin))
   }
 }
 

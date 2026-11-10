@@ -57,6 +57,16 @@ describe('API routes', () => {
       code: 'NOT_FOUND',
       message: 'Route not found.',
     })
+    assert.match(response.headers.get('X-Request-ID') ?? '', /^[0-9a-f-]{36}$/)
+  })
+
+  it('preserves a safe caller request ID for correlation', async () => {
+    const response = await handleRequest(
+      new Request('http://localhost/unknown', { headers: { 'X-Request-ID': 'browser-request-42' } }),
+      env,
+    )
+
+    assert.equal(response.headers.get('X-Request-ID'), 'browser-request-42')
   })
 
   it('echoes only allowed origins and caches preflight responses', async () => {
@@ -71,6 +81,7 @@ describe('API routes', () => {
     assert.equal(response.status, 204)
     assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173')
     assert.equal(response.headers.get('Vary'), 'Origin')
+    assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'Authorization, Content-Type, X-Image-Token')
     assert.equal(response.headers.get('Access-Control-Max-Age'), '600')
   })
 

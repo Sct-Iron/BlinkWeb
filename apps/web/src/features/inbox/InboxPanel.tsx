@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
 import type { InboxItem } from '@blinkweb/shared'
 import { getInbox } from '../auth/apiClient'
+import { BlinkViewer } from '../viewer/BlinkViewer'
 
 interface InboxPanelProps {
   user: User
@@ -12,6 +13,7 @@ export function InboxPanel({ user }: InboxPanelProps) {
   const [isLoading, setIsLoading] = useState(true)
   const [message, setMessage] = useState('')
   const [refreshToken, setRefreshToken] = useState(0)
+  const [selectedItem, setSelectedItem] = useState<InboxItem | null>(null)
 
   useEffect(() => {
     let isCurrent = true
@@ -36,6 +38,13 @@ export function InboxPanel({ user }: InboxPanelProps) {
     setRefreshToken((value) => value + 1)
   }
 
+  if (selectedItem) {
+    return <BlinkViewer user={user} item={selectedItem} onFinished={() => {
+      setSelectedItem(null)
+      refresh()
+    }} />
+  }
+
   return (
     <section className="inbox-panel" aria-labelledby="inbox-title">
       <div className="inbox-heading">
@@ -53,7 +62,7 @@ export function InboxPanel({ user }: InboxPanelProps) {
                 <strong>Blink from {item.senderId}</strong>
                 <p>{new Date(item.createdAt).toLocaleString()} · {item.durationSeconds}s view</p>
               </div>
-              <span>{item.status}</span>
+              <button type="button" onClick={() => setSelectedItem(item)}>Open</button>
             </li>
           ))}
         </ul>
