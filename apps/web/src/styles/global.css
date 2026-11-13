@@ -32,6 +32,13 @@ h1 { max-width: 12ch; margin: 0; font-size: clamp(2.5rem, 8vw, 5rem); line-heigh
 .composer-panel input, .composer-panel select { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
 .composer-panel button { width: fit-content; padding: 10px 16px; border: 0; border-radius: 8px; color: #fff; background: #4f46e5; cursor: pointer; }
 .composer-panel button:disabled { cursor: wait; opacity: 0.65; }
+.composer-preview { display: block; width: 100%; max-height: 280px; border-radius: 10px; object-fit: contain; background: #111827; }
+.camera-panel { display: grid; gap: 12px; padding: 16px; border: 1px solid #d1d5db; border-radius: 12px; background: #fff; }
+.camera-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.camera-heading h3 { margin: 0; font-size: 1rem; }
+.camera-heading button { padding: 0; color: #4f46e5; background: transparent; }
+.camera-preview { display: block; width: 100%; min-height: 220px; border-radius: 10px; background: #111827; object-fit: cover; }
+.camera-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .inbox-panel { display: grid; gap: 16px; max-width: 560px; margin-top: 40px; padding-top: 32px; border-top: 1px solid #e5e7eb; }
 .inbox-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .inbox-heading h2 { margin: 0; font-size: 1.4rem; }

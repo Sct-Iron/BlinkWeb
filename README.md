@@ -51,6 +51,9 @@ The Firestore mirror is a queryable read model. Durable Object state remains aut
 
 3. Copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and set `FIREBASE_PROJECT_ID` to the same project ID.
 
+   The API Wrangler configuration lives in `apps/api`, so Wrangler loads this
+   file automatically for local development.
+
 4. Start the Worker:
 
    ```text
@@ -64,6 +67,12 @@ The Firestore mirror is a queryable read model. Durable Object state remains aut
    ```
 
 6. Open the displayed Vite URL, sign in with Google, and confirm that the page reports the authenticated user ID from `GET /health`.
+
+For deployment from the repository root, run Wrangler with:
+
+```text
+npx wrangler deploy --config apps/api/wrangler.jsonc
+```
 
 ## Firebase emulators
 

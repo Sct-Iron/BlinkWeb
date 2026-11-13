@@ -1,7 +1,7 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "blinkweb-api",
-  "main": "apps/api/src/index.ts",
+  "main": "src/index.ts",
   "compatibility_date": "2025-07-18",
   "vars": {
     "CORS_ORIGINS": "http://localhost:5173"

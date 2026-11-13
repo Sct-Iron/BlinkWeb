@@ -1,6 +1,8 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { User } from 'firebase/auth'
 import { createBlink } from '../auth/apiClient'
+import { CameraPanel } from '../camera/CameraPanel'
+import { createImagePreviewUrl, revokeImagePreviewUrl, validateImageFile } from '../camera/image'
 
 interface BlinkComposerProps {
   user: User
@@ -12,9 +14,40 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   const [durationSeconds, setDurationSeconds] = useState(5)
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
+  const [isCameraOpen, setIsCameraOpen] = useState(false)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) revokeImagePreviewUrl(previewUrl)
+    }
+  }, [previewUrl])
+
+  function selectImage(nextImage: File | null) {
+    if (previewUrl) revokeImagePreviewUrl(previewUrl)
+    setPreviewUrl(null)
+    setImage(null)
+
+    if (!nextImage) return
+    const validationError = validateImageFile(nextImage)
+    if (validationError) {
+      setMessage(validationError)
+      return
+    }
+
+    setImage(nextImage)
+    setPreviewUrl(createImagePreviewUrl(nextImage))
+    setMessage('')
+  }
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    setImage(event.target.files?.[0] ?? null)
+    selectImage(event.target.files?.[0] ?? null)
+  }
+
+  function discardImage() {
+    selectImage(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -35,7 +68,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
         idempotencyKey: crypto.randomUUID(),
       })
       setMessage(`Blink ${result.blinkId} was created.`)
-      setImage(null)
+      selectImage(null)
       setRecipientId('')
       form.reset()
     } catch (error) {
@@ -48,11 +81,30 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   return (
     <section className="composer-panel" aria-labelledby="composer-title">
       <h2 id="composer-title">Send a Blink</h2>
+      {isCameraOpen ? (
+        <CameraPanel
+          onCaptured={(file) => {
+            selectImage(file)
+            setIsCameraOpen(false)
+          }}
+          onCancel={() => setIsCameraOpen(false)}
+        />
+      ) : (
+        <button type="button" onClick={() => setIsCameraOpen(true)} disabled={isBusy}>Use camera</button>
+      )}
       <form onSubmit={(event) => void handleSubmit(event)}>
         <label>
           Photo
-          <input type="file" accept="image/*" onChange={handleImageChange} required />
+          <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageChange} />
         </label>
+        {previewUrl && (
+          <div>
+            <img className="composer-preview" src={previewUrl} alt="Selected Blink preview" />
+            <button type="button" onClick={discardImage} disabled={isBusy}>
+              Discard photo
+            </button>
+          </div>
+        )}
         <label>
           Recipient user ID
           <input value={recipientId} onChange={(event) => setRecipientId(event.target.value)} required />
