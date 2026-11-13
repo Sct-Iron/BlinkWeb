@@ -21,7 +21,17 @@ describe('image capture helpers', () => {
   })
 
   it('rejects non-image files', () => {
-    assert.equal(validateImageFile(imageFile(10, 'text/plain')), 'Choose an image file.')
+    assert.equal(validateImageFile(imageFile(10, 'text/plain')), 'Choose a JPEG, PNG, or WebP image.')
+  })
+
+  it('accepts the supported upload formats', () => {
+    for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
+      assert.equal(validateImageFile(imageFile(10, type)), null)
+    }
+  })
+
+  it('rejects image formats outside the supported upload formats', () => {
+    assert.equal(validateImageFile(imageFile(10, 'image/gif')), 'Choose a JPEG, PNG, or WebP image.')
   })
 
   it('rejects images larger than the upload limit', () => {

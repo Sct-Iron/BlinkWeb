@@ -7,6 +7,7 @@ import {
   imageAccessRequestSchema,
   imageAccessResponseSchema,
   inboxResponseSchema,
+  supportedImageMimeTypes,
 } from '@blinkweb/shared'
 import { parseBearerToken, verifyFirebaseIdToken, type AuthenticatedUser } from './auth.ts'
 import { BlinkDurableObject } from './blink-object.ts'
@@ -153,7 +154,9 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
   const image = form.get('image')
   if (!image || typeof image === 'string' || typeof image !== 'object') return errorResponse('INVALID_INPUT', 'An image file is required.', 400, origin)
   const imageFile = image as File
-  if (!imageFile.type.startsWith('image/')) return errorResponse('INVALID_INPUT', 'Only image files are supported.', 400, origin)
+  if (!(supportedImageMimeTypes as readonly string[]).includes(imageFile.type)) {
+    return errorResponse('INVALID_INPUT', 'Only JPEG, PNG, and WebP images are supported.', 400, origin)
+  }
   if (imageFile.size <= 0 || imageFile.size > maxImageBytes) return errorResponse('INVALID_INPUT', 'Image size must be between 1 byte and 10 MB.', 400, origin)
 
   const payload = createBlinkRequestSchema.safeParse({

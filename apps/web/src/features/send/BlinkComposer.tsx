@@ -16,6 +16,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   const [isBusy, setIsBusy] = useState(false)
   const [isCameraOpen, setIsCameraOpen] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -28,6 +29,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     if (previewUrl) revokeImagePreviewUrl(previewUrl)
     setPreviewUrl(null)
     setImage(null)
+    setIdempotencyKey(null)
 
     if (!nextImage) return
     const validationError = validateImageFile(nextImage)
@@ -38,6 +40,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
 
     setImage(nextImage)
     setPreviewUrl(createImagePreviewUrl(nextImage))
+    setIdempotencyKey(crypto.randomUUID())
     setMessage('')
   }
 
@@ -53,7 +56,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
-    if (!image || !recipientId.trim()) {
+    if (!image || !idempotencyKey || !recipientId.trim()) {
       setMessage('Choose an image and enter the recipient ID.')
       return
     }
@@ -65,7 +68,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
         image,
         recipientId: recipientId.trim(),
         durationSeconds,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey,
       })
       setMessage(`Blink ${result.blinkId} was created.`)
       selectImage(null)
@@ -95,7 +98,13 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
       <form onSubmit={(event) => void handleSubmit(event)}>
         <label>
           Photo
-          <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handleImageChange} />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+            capture="environment"
+            onChange={handleImageChange}
+          />
         </label>
         {previewUrl && (
           <div>

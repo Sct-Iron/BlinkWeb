@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 export type CameraFacingMode = 'user' | 'environment'
 export type CameraState = 'idle' | 'requesting' | 'live' | 'error'
 
+export const cameraStartupTimeoutMs = 10_000
+
 export interface UseCameraResult {
   videoRef: RefObject<HTMLVideoElement | null>
   state: CameraState
@@ -22,6 +24,12 @@ function cameraErrorMessage(error: unknown): string {
     if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
       return 'No camera was found on this device.'
     }
+    if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
+      return 'The camera is busy or unavailable. Close other apps using it and try again.'
+    }
+    if (error.name === 'TimeoutError') {
+      return 'The camera did not provide a usable preview in time. You can choose an image file instead.'
+    }
   }
 
   return 'The camera could not be started. You can choose an image file instead.'
@@ -29,6 +37,68 @@ function cameraErrorMessage(error: unknown): string {
 
 function stopStream(stream: MediaStream | null): void {
   stream?.getTracks().forEach((track) => track.stop())
+}
+
+function cameraError(name: string, message: string): DOMException {
+  return new DOMException(message, name)
+}
+
+async function getUserMediaWithTimeout(constraints: MediaStreamConstraints): Promise<MediaStream> {
+  let timedOut = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const request = navigator.mediaDevices.getUserMedia(constraints).then((stream) => {
+    if (timedOut) stopStream(stream)
+    return stream
+  })
+
+  try {
+    return await Promise.race([
+      request,
+      new Promise<MediaStream>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true
+          reject(cameraError('TimeoutError', 'The camera did not respond in time.'))
+        }, cameraStartupTimeoutMs)
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
+function waitForVideoFrame(video: HTMLVideoElement): Promise<void> {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+    return Promise.resolve()
+  }
+
+  return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = Date.now() + cameraStartupTimeoutMs
+
+    const cleanup = () => {
+      video.removeEventListener('loadeddata', check)
+      if (timer !== undefined) clearTimeout(timer)
+    }
+
+    const check = () => {
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+        cleanup()
+        resolve()
+        return
+      }
+
+      if (Date.now() >= deadline) {
+        cleanup()
+        reject(cameraError('TimeoutError', 'The camera did not provide a video frame in time.'))
+        return
+      }
+
+      timer = setTimeout(check, 50)
+    }
+
+    video.addEventListener('loadeddata', check)
+    check()
+  })
 }
 
 export function useCamera(): UseCameraResult {
@@ -65,11 +135,12 @@ export function useCamera(): UseCameraResult {
     requestIdRef.current = requestId
     stopStream(streamRef.current)
     streamRef.current = null
+    if (videoRef.current) videoRef.current.srcObject = null
     setState('requesting')
     setError(null)
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await getUserMediaWithTimeout({
         video: { facingMode: { ideal: mode } },
         audio: false,
       })
@@ -82,7 +153,10 @@ export function useCamera(): UseCameraResult {
       streamRef.current = stream
       if (videoRef.current) {
         videoRef.current.srcObject = stream
-        void videoRef.current.play().catch(() => undefined)
+        await videoRef.current.play().catch(() => undefined)
+        await waitForVideoFrame(videoRef.current)
+      } else {
+        throw cameraError('NotReadableError', 'The camera preview is unavailable.')
       }
       facingModeRef.current = mode
       setFacingMode(mode)
@@ -91,6 +165,7 @@ export function useCamera(): UseCameraResult {
       if (!mountedRef.current || requestId !== requestIdRef.current) return
       stopStream(streamRef.current)
       streamRef.current = null
+      if (videoRef.current) videoRef.current.srcObject = null
       setState('error')
       setError(cameraErrorMessage(caughtError))
     }
@@ -127,10 +202,12 @@ export function useCamera(): UseCameraResult {
   }, [state])
 
   useEffect(() => {
+    const video = videoRef.current
     return () => {
       mountedRef.current = false
       stopStream(streamRef.current)
       streamRef.current = null
+      if (video) video.srcObject = null
     }
   }, [])
 

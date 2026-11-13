@@ -9,6 +9,7 @@ export const blinkStatusSchema = z.enum([
 
 export const cleanupStatusSchema = z.enum(['NOT_REQUIRED', 'PENDING', 'COMPLETE'])
 export const mirrorOutboxStatusSchema = z.enum(['PENDING', 'COMPLETE', 'FAILED'])
+export const supportedImageMimeTypes = ['image/jpeg', 'image/png', 'image/webp'] as const
 
 export const blinkEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('claim') }),

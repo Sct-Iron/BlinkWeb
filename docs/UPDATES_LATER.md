@@ -11,6 +11,11 @@ This document records improvements that are intentionally outside the current im
 - Add a documented secret-rotation procedure for the Firestore service account.
 - Decide whether the alarm-driven mirror should be replaced by Cloudflare Queues at higher volume.
 
+## Phase 4 camera follow-up work
+
+- Add automated tests for camera-hook lifecycle behavior and MediaStream track cleanup.
+- Run and document the complete manual camera test matrix on at least one desktop and one mobile browser.
+
 ## Production hardening
 
 - Add request timeouts and retry classification for Firestore REST calls.
