@@ -5,6 +5,7 @@ import {
   type Auth,
   type User,
 } from 'firebase/auth'
+import type { FirebaseApp } from 'firebase/app'
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -17,6 +18,7 @@ const config = {
 
 const isConfigured = Object.values(config).every(Boolean)
 let emulatorConnected = false
+let firebaseApp: FirebaseApp | null = null
 
 export function isFirebaseConfigured(): boolean {
   return isConfigured
@@ -25,7 +27,8 @@ export function isFirebaseConfigured(): boolean {
 export function getFirebaseAuth(): Auth | null {
   if (!isConfigured) return null
 
-  const app = getApps()[0] ?? initializeApp(config)
+  const app = getFirebaseApp()
+  if (!app) return null
   const auth = getAuth(app)
 
   if (import.meta.env.VITE_USE_AUTH_EMULATOR === 'true' && !emulatorConnected) {
@@ -38,6 +41,14 @@ export function getFirebaseAuth(): Auth | null {
   }
 
   return auth
+}
+
+export function getFirebaseApp(): FirebaseApp | null {
+  if (!isConfigured) return null
+  if (firebaseApp) return firebaseApp
+
+  firebaseApp = getApps()[0] ?? initializeApp(config)
+  return firebaseApp
 }
 
 export type AuthenticatedUser = User

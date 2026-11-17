@@ -166,7 +166,7 @@ The function uses:
 - `initializeApp(config)` to initialize the app once.
 - `getAuth(app)` to obtain the authentication service.
 
-When `VITE_USE_AUTH_EMULATOR=true`, it connects the Firebase Auth client to the local emulator once. The `emulatorConnected` flag prevents repeated emulator connection calls.
+When `VITE_USE_AUTH_EMULATOR=true`, it connects the Firebase Auth client to the local emulator once. The `emulatorConnected` flag prevents repeated emulator connection calls. Firestore uses the separate `VITE_USE_FIRESTORE_EMULATOR=true` switch and `VITE_FIREBASE_FIRESTORE_EMULATOR_URL` endpoint. The browser only connects Firestore to the emulator when that explicit switch is enabled.
 
 The emulator is useful for browser-side development. The current Worker verifier intentionally does not accept the emulator's unsigned ID tokens.
 

@@ -16,6 +16,11 @@ This document records improvements that are intentionally outside the current im
 - Add automated tests for camera-hook lifecycle behavior and MediaStream track cleanup.
 - Run and document the complete manual camera test matrix on at least one desktop and one mobile browser.
 
+## Phase 5 editor follow-up work
+
+- Decide whether interrupted editor drafts should be recoverable after a browser refresh. The current editor intentionally keeps the source image, edits, and caption in memory, so refreshing discards the draft and avoids persisting sensitive photos. If recovery is added later, use explicit IndexedDB storage with expiration, cleanup, and a clear discard policy; do not silently persist images.
+- Add a manual test covering refresh during editing and confirm that no stale object URLs, camera streams, or draft data remain.
+
 ## Production hardening
 
 - Add request timeouts and retry classification for Firestore REST calls.

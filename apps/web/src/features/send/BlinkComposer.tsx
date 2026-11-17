@@ -3,6 +3,8 @@ import type { User } from 'firebase/auth'
 import { createBlink } from '../auth/apiClient'
 import { CameraPanel } from '../camera/CameraPanel'
 import { createImagePreviewUrl, revokeImagePreviewUrl, validateImageFile } from '../camera/image'
+import { CanvasEditor } from '../editor/components/CanvasEditor'
+import type { EditorResult } from '../editor/types'
 
 interface BlinkComposerProps {
   user: User
@@ -15,6 +17,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [isCameraOpen, setIsCameraOpen] = useState(false)
+  const [editorSource, setEditorSource] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -26,7 +29,6 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   }, [previewUrl])
 
   function selectImage(nextImage: File | null) {
-    if (previewUrl) revokeImagePreviewUrl(previewUrl)
     setPreviewUrl(null)
     setImage(null)
     setIdempotencyKey(null)
@@ -44,13 +46,35 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     setMessage('')
   }
 
+  function openEditor(nextImage: File | null) {
+    if (!nextImage) return
+    const validationError = validateImageFile(nextImage)
+    if (validationError) {
+      setMessage(validationError)
+      return
+    }
+
+    selectImage(null)
+    setEditorSource(nextImage)
+    setIsCameraOpen(false)
+    setMessage('')
+  }
+
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    selectImage(event.target.files?.[0] ?? null)
+    openEditor(event.target.files?.[0] ?? null)
   }
 
   function discardImage() {
     selectImage(null)
+    setEditorSource(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  function handleEditorDone(result: EditorResult) {
+    const extension = result.type === 'image/webp' ? 'webp' : 'jpg'
+    const editedFile = new File([result.blob], `blink-${Date.now()}.${extension}`, { type: result.type })
+    setEditorSource(null)
+    selectImage(editedFile)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -86,16 +110,15 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
       <h2 id="composer-title">Send a Blink</h2>
       {isCameraOpen ? (
         <CameraPanel
-          onCaptured={(file) => {
-            selectImage(file)
-            setIsCameraOpen(false)
-          }}
+          onCaptured={openEditor}
           onCancel={() => setIsCameraOpen(false)}
         />
+      ) : editorSource ? (
+        <CanvasEditor source={editorSource} onDone={handleEditorDone} onDiscard={discardImage} />
       ) : (
         <button type="button" onClick={() => setIsCameraOpen(true)} disabled={isBusy}>Use camera</button>
       )}
-      <form onSubmit={(event) => void handleSubmit(event)}>
+      {!editorSource && <form onSubmit={(event) => void handleSubmit(event)}>
         <label>
           Photo
           <input
@@ -127,7 +150,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
         <button type="submit" disabled={isBusy}>
           {isBusy ? 'Sending...' : 'Send Blink'}
         </button>
-      </form>
+      </form>}
       {message && <p className="status-message" role="status">{message}</p>}
     </section>
   )

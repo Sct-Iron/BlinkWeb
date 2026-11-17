@@ -185,6 +185,68 @@ describe('Blink Durable Object', () => {
     assert.equal(response.status, 403)
   })
 
+  it('rejects image access for a different recipient', async () => {
+    const { object } = createObject()
+    await object.fetch(internalRequest('https://blink-object/initialize', {
+      method: 'POST',
+      body: JSON.stringify(record()),
+    }))
+
+    const claimed = await object.fetch(internalRequest('https://blink-object/transition', {
+      method: 'POST',
+      body: JSON.stringify({ event: { type: 'claim' }, actorId: 'recipient-1' }),
+    }))
+    const claimBody = await claimed.json() as { imageToken: string }
+
+    const response = await object.fetch(internalRequest('https://blink-object/authorize-image', {
+      method: 'POST',
+      body: JSON.stringify({ actorId: 'other-recipient', imageToken: claimBody.imageToken }),
+    }))
+
+    assert.equal(response.status, 403)
+  })
+
+  it('invalidates the image token when the recipient closes the Blink', async () => {
+    const { object } = createObject()
+    await object.fetch(internalRequest('https://blink-object/initialize', {
+      method: 'POST',
+      body: JSON.stringify(record()),
+    }))
+
+    const claimed = await object.fetch(internalRequest('https://blink-object/transition', {
+      method: 'POST',
+      body: JSON.stringify({ event: { type: 'claim' }, actorId: 'recipient-1' }),
+    }))
+    const claimBody = await claimed.json() as { imageToken: string }
+
+    const acknowledged = await object.fetch(internalRequest('https://blink-object/transition', {
+      method: 'POST',
+      body: JSON.stringify({
+        event: { type: 'ack' },
+        actorId: 'recipient-1',
+        imageToken: claimBody.imageToken,
+      }),
+    }))
+    assert.equal(acknowledged.status, 200)
+
+    const closed = await object.fetch(internalRequest('https://blink-object/transition', {
+      method: 'POST',
+      body: JSON.stringify({
+        event: { type: 'close' },
+        actorId: 'recipient-1',
+        imageToken: claimBody.imageToken,
+      }),
+    }))
+    assert.equal(closed.status, 200)
+
+    const response = await object.fetch(internalRequest('https://blink-object/authorize-image', {
+      method: 'POST',
+      body: JSON.stringify({ actorId: 'recipient-1', imageToken: claimBody.imageToken }),
+    }))
+
+    assert.equal(response.status, 410)
+  })
+
   it('deletes the R2 object when an expired record alarm runs', async () => {
     const { object, storage, deleted } = createObject()
     await object.fetch(internalRequest('https://blink-object/initialize', {
