@@ -168,4 +168,48 @@ describe('Firestore mirror REST adapter', () => {
     assert.equal(structuredQuery?.where?.fieldFilter?.value?.stringValue, 'recipient-1')
     assert.equal(structuredQuery?.limit, 50)
   })
+
+  it('authorizes only reciprocal friendships without either-direction blocks', async () => {
+    const originalFetch = globalThis.fetch
+    const requestedPaths: string[] = []
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'access-token', expires_in: 3600 }), { status: 200 })
+      }
+      requestedPaths.push(url)
+      if (url.includes('/usernames/bob')) return new Response('{}', { status: 404 })
+      if (url.includes('/friends/alice/list/bob') || url.includes('/friends/bob/list/alice')) return new Response('{}', { status: 200 })
+      return new Response('{}', { status: 404 })
+    }
+
+    try {
+      const store = new FirestoreRestStore('project-1', 'authorization@example.com', privateKey())
+      assert.equal(await store.authorizeBlinkRecipient('alice', 'bob'), 'bob')
+      assert.equal(requestedPaths.some((path) => path.includes('/blocks/alice/list/bob')), true)
+      assert.equal(requestedPaths.some((path) => path.includes('/blocks/bob/list/alice')), true)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('resolves a username before checking the relationship', async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'access-token', expires_in: 3600 }), { status: 200 })
+      }
+      if (url.includes('/usernames/bob')) return new Response(JSON.stringify({ fields: { uid: { stringValue: 'user-b' } } }), { status: 200 })
+      if (url.includes('/friends/alice/list/user-b') || url.includes('/friends/user-b/list/alice')) return new Response('{}', { status: 200 })
+      return new Response('{}', { status: 404 })
+    }
+
+    try {
+      const store = new FirestoreRestStore('project-1', 'username@example.com', privateKey())
+      assert.equal(await store.authorizeBlinkRecipient('alice', ' Bob '), 'user-b')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
 })

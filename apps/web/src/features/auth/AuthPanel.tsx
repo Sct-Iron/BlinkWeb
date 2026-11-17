@@ -3,9 +3,10 @@ import { isFirebaseConfigured } from './authClient'
 import { useAuth } from './useAuth'
 import { mapAuthError } from './authErrors'
 import { requestPasswordReset, signInWithEmail, signInWithGoogle, signUpWithEmail } from './authService'
+import { UsernameSetup } from './UsernameSetup'
 
 export function AuthPanel() {
-  const { status, user, error, signOut } = useAuth()
+  const { status, user, profile, error, signOut } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
@@ -32,10 +33,13 @@ export function AuthPanel() {
   if (status === 'loading' && !user) return <p className="status-message">Restoring your session...</p>
 
   if (user) {
+    if (status === 'needsUsername') {
+      return <UsernameSetup user={user} onSignOut={signOut} />
+    }
+
     return (
       <div className="auth-panel">
-        <p className="status-message">Signed in as {user.email ?? user.uid}.</p>
-        {status === 'needsUsername' && <p className="status-message">Your account needs a username before you can use BlinkWeb.</p>}
+        <p className="status-message">Signed in as {status === 'ready' && profile ? `@${profile.username}` : user.email ?? 'your account'}.</p>
         {error && <p className="status-message" role="alert">{error}</p>}
         <button type="button" onClick={() => void run(signOut)} disabled={isBusy}>
           Sign out

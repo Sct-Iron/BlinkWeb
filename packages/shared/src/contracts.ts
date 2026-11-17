@@ -164,6 +164,53 @@ export const healthResponseSchema = z.object({
   userId: z.string().min(1),
 })
 
+export const publicProfileSchema = z.object({
+  uid: z.string().min(1),
+  username: z.string().min(3).max(20),
+  displayName: z.string().min(1).max(80),
+  photoURL: z.string().url().nullable(),
+  createdAt: z.number().int().nonnegative(),
+}).strict()
+
+export const usernameDocumentSchema = z.object({
+  uid: z.string().min(1),
+  createdAt: z.number().int().nonnegative(),
+}).strict()
+
+export const friendRequestStatusSchema = z.enum(['pending', 'accepted', 'declined'])
+
+export const friendRequestSchema = z.object({
+  from: z.string().min(1),
+  to: z.string().min(1),
+  status: friendRequestStatusSchema,
+  createdAt: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative(),
+}).strict().refine((value) => value.from !== value.to, {
+  message: 'A user cannot send a friend request to themselves.',
+  path: ['to'],
+})
+
+export const relationshipStateSchema = z.enum([
+  'NONE',
+  'OUTGOING_PENDING',
+  'INCOMING_PENDING',
+  'FRIENDS',
+  'BLOCKED',
+])
+
+export const firestoreIdentityErrorCodeSchema = z.enum([
+  'INVALID_USERNAME',
+  'USERNAME_TAKEN',
+  'USERNAME_RESERVED',
+  'PROFILE_EXISTS',
+  'SELF_REQUEST',
+  'ALREADY_FRIENDS',
+  'REQUEST_EXISTS',
+  'REQUEST_NOT_FOUND',
+  'FORBIDDEN',
+  'BLOCKED',
+])
+
 export type Blink = z.infer<typeof blinkSchema>
 export type BlinkRecord = z.infer<typeof blinkRecordSchema>
 export type BlinkInitialization = z.infer<typeof blinkInitializationSchema>
@@ -185,3 +232,9 @@ export type CloseResponse = z.infer<typeof closeResponseSchema>
 export type ImageAccessRequest = z.infer<typeof imageAccessRequestSchema>
 export type ImageAccessResponse = z.infer<typeof imageAccessResponseSchema>
 export type HealthResponse = z.infer<typeof healthResponseSchema>
+export type PublicProfile = z.infer<typeof publicProfileSchema>
+export type UsernameDocument = z.infer<typeof usernameDocumentSchema>
+export type FriendRequestStatus = z.infer<typeof friendRequestStatusSchema>
+export type FriendRequest = z.infer<typeof friendRequestSchema>
+export type RelationshipState = z.infer<typeof relationshipStateSchema>
+export type FirestoreIdentityErrorCode = z.infer<typeof firestoreIdentityErrorCodeSchema>

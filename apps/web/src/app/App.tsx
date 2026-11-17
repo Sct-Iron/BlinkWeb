@@ -4,6 +4,7 @@ import { AuthProvider } from '../features/auth/AuthContext'
 import { useAuth } from '../features/auth/useAuth'
 import { BlinkComposer } from '../features/send/BlinkComposer'
 import { InboxPanel } from '../features/inbox/InboxPanel'
+import { RelationshipPanel } from '../features/friends/RelationshipPanel'
 
 function AuthenticatedApp() {
   const { status, user } = useAuth()
@@ -19,6 +20,7 @@ function AuthenticatedApp() {
         </p>
         <AuthPanel />
         {status === 'ready' && user && <BlinkComposer user={user} />}
+        {status === 'ready' && user && <RelationshipPanel key={user.uid} user={user} />}
         {status === 'ready' && user && <InboxPanel key={user.uid} user={user} />}
       </main>
     </AppShell>

@@ -2,6 +2,180 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function usernamePath(username) {
+      return /databases/$(database)/documents/usernames/$(username);
+    }
+
+    function friendPath(ownerUid, friendUid) {
+      return /databases/$(database)/documents/friends/$(ownerUid)/list/$(friendUid);
+    }
+
+    function requestPath(fromUid, toUid) {
+      return /databases/$(database)/documents/friendRequests/$(fromUid + '_' + toUid);
+    }
+
+    function requestDocumentPath(requestId) {
+      return /databases/$(database)/documents/friendRequests/$(requestId);
+    }
+
+    function blockPath(ownerUid, blockedUid) {
+      return /databases/$(database)/documents/blocks/$(ownerUid)/list/$(blockedUid);
+    }
+
+    function validUsername(username) {
+      return username is string
+        && username.matches('^[a-z0-9_]{3,20}$')
+        && !username.matches('^[0-9]+$')
+        && !(username in ['admin', 'administrator', 'blinkweb', 'help', 'root', 'support', 'system']);
+    }
+
+    function validProfile(profile) {
+      return profile.keys().hasOnly(['username', 'displayName', 'photoURL', 'createdAt'])
+        && validUsername(profile.username)
+        && profile.displayName is string
+        && profile.displayName.size() >= 1
+        && profile.displayName.size() <= 80
+        && (profile.photoURL is string || profile.photoURL == null)
+        && profile.createdAt is timestamp;
+    }
+
+    function validUsernameReservation(reservation) {
+      return reservation.keys().hasOnly(['uid', 'createdAt'])
+        && reservation.uid is string
+        && reservation.createdAt is timestamp;
+    }
+
+    function noBlockBetween(firstUid, secondUid) {
+      return !exists(blockPath(firstUid, secondUid))
+        && !exists(blockPath(secondUid, firstUid));
+    }
+
+    function noFriendshipBetween(firstUid, secondUid) {
+      return !exists(friendPath(firstUid, secondUid))
+        && !exists(friendPath(secondUid, firstUid));
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if isUser(uid)
+        && validProfile(request.resource.data)
+        && existsAfter(usernamePath(request.resource.data.username))
+        && getAfter(usernamePath(request.resource.data.username)).data.uid == uid
+        && getAfter(usernamePath(request.resource.data.username)).data.createdAt == request.resource.data.createdAt;
+
+      allow update, delete: if false;
+    }
+
+    match /usernames/{username} {
+      allow get: if signedIn() && validUsername(username);
+      allow list: if false;
+
+      allow create: if signedIn()
+        && validUsername(username)
+        && validUsernameReservation(request.resource.data)
+        && request.resource.data.uid == request.auth.uid
+        && existsAfter(userPath(request.auth.uid))
+        && getAfter(userPath(request.auth.uid)).data.username == username
+        && getAfter(userPath(request.auth.uid)).data.createdAt == request.resource.data.createdAt;
+
+      allow update, delete: if false;
+    }
+
+    match /friendRequests/{requestId} {
+      allow get, list: if signedIn()
+        && (!exists(requestDocumentPath(requestId))
+          || resource.data.from == request.auth.uid
+          || resource.data.to == request.auth.uid);
+
+      allow create: if signedIn()
+        && requestId == request.resource.data.from + '_' + request.resource.data.to
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.from != request.resource.data.to
+        && request.resource.data.keys().hasOnly(['from', 'to', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.from is string
+        && request.resource.data.to is string
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && noBlockBetween(request.resource.data.from, request.resource.data.to)
+        && noFriendshipBetween(request.resource.data.from, request.resource.data.to);
+
+      allow delete: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid)
+        && resource.data.status == 'PENDING';
+
+      allow update: if signedIn()
+        && resource.data.to == request.auth.uid
+        && resource.data.status == 'PENDING'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status in ['ACCEPTED', 'DECLINED']
+        && request.resource.data.updatedAt is timestamp
+        && (request.resource.data.status == 'DECLINED'
+          || (
+            noBlockBetween(resource.data.from, resource.data.to)
+            && existsAfter(friendPath(resource.data.from, resource.data.to))
+            && existsAfter(friendPath(resource.data.to, resource.data.from))
+            && getAfter(friendPath(resource.data.from, resource.data.to)).data.since is timestamp
+            && getAfter(friendPath(resource.data.to, resource.data.from)).data.since is timestamp
+          ));
+    }
+
+    match /friends/{ownerUid}/list/{friendUid} {
+      allow get, list: if isUser(ownerUid) || (signedIn() && request.auth.uid == friendUid);
+
+      allow create: if signedIn()
+        && ownerUid != friendUid
+        && (request.auth.uid == ownerUid || request.auth.uid == friendUid)
+        && request.resource.data.keys().hasOnly(['since'])
+        && request.resource.data.since is timestamp
+        && existsAfter(friendPath(friendUid, ownerUid))
+        && (
+          (existsAfter(requestPath(ownerUid, friendUid))
+            && getAfter(requestPath(ownerUid, friendUid)).data.status == 'ACCEPTED')
+          || (existsAfter(requestPath(friendUid, ownerUid))
+            && getAfter(requestPath(friendUid, ownerUid)).data.status == 'ACCEPTED')
+        )
+        && noBlockBetween(ownerUid, friendUid);
+
+      allow delete: if signedIn()
+        && (request.auth.uid == ownerUid || request.auth.uid == friendUid)
+        && !existsAfter(friendPath(friendUid, ownerUid));
+
+      allow update: if false;
+    }
+
+    match /blocks/{ownerUid}/list/{blockedUid} {
+      allow get, list: if isUser(ownerUid);
+
+      allow create: if isUser(ownerUid)
+        && ownerUid != blockedUid
+        && request.resource.data.keys().hasOnly(['createdAt'])
+        && request.resource.data.createdAt is timestamp
+        && !existsAfter(friendPath(ownerUid, blockedUid))
+        && !existsAfter(friendPath(blockedUid, ownerUid))
+        && (!existsAfter(requestPath(ownerUid, blockedUid))
+          || getAfter(requestPath(ownerUid, blockedUid)).data.status != 'PENDING')
+        && (!existsAfter(requestPath(blockedUid, ownerUid))
+          || getAfter(requestPath(blockedUid, ownerUid)).data.status != 'PENDING');
+
+      allow delete: if isUser(ownerUid);
+      allow update: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

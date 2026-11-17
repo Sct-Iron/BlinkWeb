@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { getFirebaseAuth, isFirebaseConfigured } from './authClient'
 import { subscribeToProfile, type BootstrapProfile } from './profileService'
@@ -18,10 +18,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const auth = getFirebaseAuth()
     if (!auth) return undefined
 
-    let profileUnsubscribe: (() => void) | undefined
+    const profileUnsubscribeRef = { current: undefined as (() => void) | undefined }
     const unsubscribeAuth = onAuthStateChanged(auth, (nextUser) => {
-      profileUnsubscribe?.()
-      profileUnsubscribe = undefined
+      profileUnsubscribeRef.current?.()
+      profileUnsubscribeRef.current = undefined
       setError(null)
       setUser(nextUser)
       setProfile(null)
@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setStatus('loading')
       try {
-        profileUnsubscribe = subscribeToProfile(
+        profileUnsubscribeRef.current = subscribeToProfile(
           nextUser,
           (nextProfile) => {
             setProfile(nextProfile)
@@ -47,11 +47,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })
     return () => {
-      profileUnsubscribe?.()
+      profileUnsubscribeRef.current?.()
       unsubscribeAuth()
     }
   }, [])
 
-  const value = useMemo<AuthContextValue>(() => ({ status, user, profile, error, signOut: signOutCurrentUser }), [error, profile, status, user])
+  const signOut = useCallback(async () => {
+    setStatus('signedOut')
+    setUser(null)
+    setProfile(null)
+    setError(null)
+    await signOutCurrentUser()
+  }, [])
+
+  const value = useMemo<AuthContextValue>(() => ({ status, user, profile, error, signOut }), [error, profile, signOut, status, user])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

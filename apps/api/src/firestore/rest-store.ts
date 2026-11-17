@@ -1,6 +1,6 @@
 import { importPKCS8, SignJWT } from 'jose'
 import { inboxItemSchema, type InboxItem } from '@blinkweb/shared'
-import { UnconfiguredBlinkMirrorStore, type BlinkMirror, type BlinkMirrorStore } from './mirror.ts'
+import { UnconfiguredBlinkMirrorStore, type BlinkAuthorizationReader, type BlinkMirror, type BlinkMirrorStore } from './mirror.ts'
 
 const tokenUrl = 'https://oauth2.googleapis.com/token'
 const firestoreScope = 'https://www.googleapis.com/auth/datastore'
@@ -225,6 +225,24 @@ export class FirestoreRestStore implements BlinkMirrorStore {
     }
   }
 
+  async authorizeBlinkRecipient(senderId: string, recipientInput: string): Promise<string | null> {
+    const normalizedInput = recipientInput.trim()
+    if (!senderId || !normalizedInput) return null
+
+    const usernameDocument = await this.readDocument(`usernames/${encodeURIComponent(normalizedInput.toLowerCase())}`)
+    const resolvedRecipient = usernameDocument?.fields?.uid?.stringValue ?? normalizedInput
+    if (!resolvedRecipient || resolvedRecipient === senderId) return null
+
+    const [senderFriend, recipientFriend, senderBlock, recipientBlock] = await Promise.all([
+      this.readDocument(`friends/${encodeURIComponent(senderId)}/list/${encodeURIComponent(resolvedRecipient)}`),
+      this.readDocument(`friends/${encodeURIComponent(resolvedRecipient)}/list/${encodeURIComponent(senderId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(senderId)}/list/${encodeURIComponent(resolvedRecipient)}`),
+      this.readDocument(`blocks/${encodeURIComponent(resolvedRecipient)}/list/${encodeURIComponent(senderId)}`),
+    ])
+
+    return senderFriend && recipientFriend && !senderBlock && !recipientBlock ? resolvedRecipient : null
+  }
+
   private async write(documentUrl: string, token: string, mirror: BlinkMirror, updateTime?: string): Promise<boolean> {
     const url = new URL(documentUrl)
     for (const fieldPath of ['blinkId', 'senderId', 'recipientId', 'status', 'durationSeconds', 'createdAt', 'updatedAt', 'version']) {
@@ -247,13 +265,32 @@ export class FirestoreRestStore implements BlinkMirrorStore {
     if (!response.ok) throw new Error(`Firestore write failed with ${response.status}.`)
     return true
   }
+
+  private async readDocument(path: string): Promise<FirestoreDocument | null> {
+    const documentUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents/${path}`
+    let authenticationRetried = false
+
+    for (;;) {
+      const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried)
+      const response = await fetch(documentUrl, { headers: { Authorization: `Bearer ${token}` } })
+      if (response.status === 404) return null
+      if (response.status === 401 || response.status === 403) {
+        if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`)
+        cachedAccessToken = undefined
+        authenticationRetried = true
+        continue
+      }
+      if (!response.ok) throw new Error(`Firestore document read failed with ${response.status}.`)
+      return await response.json() as FirestoreDocument
+    }
+  }
 }
 
 export function createFirestoreStore(env: {
   FIRESTORE_PROJECT_ID?: string
   FIRESTORE_CLIENT_EMAIL?: string
   FIRESTORE_PRIVATE_KEY?: string
-}): BlinkMirrorStore {
+}): BlinkMirrorStore & BlinkAuthorizationReader {
   if (!env.FIRESTORE_PROJECT_ID || !env.FIRESTORE_CLIENT_EMAIL || !env.FIRESTORE_PRIVATE_KEY) {
     return new UnconfiguredBlinkMirrorStore()
   }

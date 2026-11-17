@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { User } from 'firebase/auth'
 import { createBlink } from '../auth/apiClient'
+import { listFriends } from '../auth/friendService'
+import { getPublicProfileByUid, type UsernameSearchResult } from '../auth/usernameSearchService'
 import { CameraPanel } from '../camera/CameraPanel'
 import { createImagePreviewUrl, revokeImagePreviewUrl, validateImageFile } from '../camera/image'
 import { CanvasEditor } from '../editor/components/CanvasEditor'
@@ -12,7 +14,10 @@ interface BlinkComposerProps {
 
 export function BlinkComposer({ user }: BlinkComposerProps) {
   const [image, setImage] = useState<File | null>(null)
-  const [recipientId, setRecipientId] = useState('')
+  const [recipientUid, setRecipientUid] = useState('')
+  const [friends, setFriends] = useState<UsernameSearchResult[]>([])
+  const [friendsMessage, setFriendsMessage] = useState<string | null>(null)
+  const [areFriendsLoading, setAreFriendsLoading] = useState(true)
   const [durationSeconds, setDurationSeconds] = useState(5)
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
@@ -21,6 +26,31 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const loadFriends = useCallback(async () => {
+    setAreFriendsLoading(true)
+    try {
+      const friendRecords = await listFriends(user.uid)
+      const profiles = await Promise.all(friendRecords.map(async (friend) => {
+        try {
+          return await getPublicProfileByUid(friend.uid)
+        } catch {
+          return null
+        }
+      }))
+      setFriends(profiles.filter((profile): profile is UsernameSearchResult => profile !== null))
+      setFriendsMessage(null)
+    } catch {
+      setFriends([])
+      setFriendsMessage('Your friends could not be loaded. Refresh and try again.')
+    } finally {
+      setAreFriendsLoading(false)
+    }
+  }, [user.uid])
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadFriends())
+  }, [loadFriends])
 
   useEffect(() => {
     return () => {
@@ -80,8 +110,8 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
-    if (!image || !idempotencyKey || !recipientId.trim()) {
-      setMessage('Choose an image and enter the recipient ID.')
+    if (!image || !idempotencyKey || !recipientUid) {
+      setMessage('Choose an image and a friend.')
       return
     }
 
@@ -90,13 +120,13 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     try {
       const result = await createBlink(user, {
         image,
-        recipientId: recipientId.trim(),
+        recipientId: recipientUid,
         durationSeconds,
         idempotencyKey,
       })
       setMessage(`Blink ${result.blinkId} was created.`)
       selectImage(null)
-      setRecipientId('')
+      setRecipientUid('')
       form.reset()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Blink creation failed.')
@@ -138,9 +168,20 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
           </div>
         )}
         <label>
-          Recipient user ID
-          <input value={recipientId} onChange={(event) => setRecipientId(event.target.value)} required />
+          Send to a friend
+          <select
+            value={recipientUid}
+            onChange={(event) => setRecipientUid(event.target.value)}
+            disabled={areFriendsLoading || friends.length === 0 || isBusy}
+            required
+          >
+            <option value="">{areFriendsLoading ? 'Loading friends...' : 'Choose a friend'}</option>
+            {friends.map((friend) => <option key={friend.uid} value={friend.uid}>{friend.displayName} (@{friend.username})</option>)}
+          </select>
         </label>
+        {friendsMessage && <p className="status-message" role="alert">{friendsMessage}</p>}
+        {!areFriendsLoading && !friendsMessage && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
+        <button type="button" onClick={() => void loadFriends()} disabled={areFriendsLoading || isBusy}>Refresh friends</button>
         <label>
           View duration
           <select value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))}>

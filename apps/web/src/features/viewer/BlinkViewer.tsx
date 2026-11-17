@@ -6,10 +6,11 @@ import { acknowledgeBlink, claimBlink, closeBlink, getBlinkImage } from '../auth
 interface BlinkViewerProps {
   user: User
   item: InboxItem
+  senderName: string
   onFinished: () => void
 }
 
-export function BlinkViewer({ user, item, onFinished }: BlinkViewerProps) {
+export function BlinkViewer({ user, item, senderName, onFinished }: BlinkViewerProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [imageToken, setImageToken] = useState<string | null>(null)
   const [remainingMs, setRemainingMs] = useState(0)
@@ -86,7 +87,7 @@ export function BlinkViewer({ user, item, onFinished }: BlinkViewerProps) {
   return (
     <section className="viewer-panel" aria-labelledby="viewer-title">
       <div className="viewer-heading">
-        <h2 id="viewer-title">Blink from {item.senderId}</h2>
+        <h2 id="viewer-title">Blink from {senderName}</h2>
         <button type="button" onClick={() => void handleClose()} disabled={isClosing}>
           {isClosing ? 'Closing...' : 'Close'}
         </button>

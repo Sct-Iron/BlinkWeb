@@ -14,7 +14,14 @@ import {
   imageAccessRequestSchema,
   storySchema,
   blinkTransitionErrorCodeSchema,
+  firestoreIdentityErrorCodeSchema,
+  friendRequestSchema,
+  publicProfileSchema,
+  relationshipStateSchema,
+  usernameClaimSchema,
+  usernameDocumentSchema,
 } from '../src/index.ts'
+import { normalizeUsername, validateUsername } from '../src/index.ts'
 
 describe('shared contracts', () => {
   it('accepts a delivered Blink', () => {
@@ -99,5 +106,28 @@ describe('shared contracts', () => {
     assert.equal(createBlinkResponseSchema.safeParse({ blinkId: 'blink-1' }).success, true)
     assert.equal(closeResponseSchema.safeParse({ blinkId: 'blink-1', status: 'EXPIRED' }).success, true)
     assert.equal(imageAccessRequestSchema.safeParse({ imageToken: '' }).success, false)
+  })
+
+  it('normalizes and validates usernames consistently', () => {
+    assert.equal(normalizeUsername('  Alice_7 '), 'alice_7')
+    assert.equal(validateUsername('alice_7'), null)
+    assert.notEqual(validateUsername('12'), null)
+    assert.notEqual(validateUsername('admin'), null)
+    assert.equal(usernameClaimSchema.parse({ username: '  Alice_7 ' }).username, 'alice_7')
+  })
+
+  it('accepts identity contracts and rejects unsafe relationship data', () => {
+    assert.equal(publicProfileSchema.safeParse({
+      uid: 'user-1', username: 'alice_7', displayName: 'Alice', photoURL: null, createdAt: 1,
+    }).success, true)
+    assert.equal(usernameDocumentSchema.safeParse({ uid: 'user-1', createdAt: 1 }).success, true)
+    assert.equal(friendRequestSchema.safeParse({
+      from: 'user-1', to: 'user-2', status: 'pending', createdAt: 1, updatedAt: 1,
+    }).success, true)
+    assert.equal(friendRequestSchema.safeParse({
+      from: 'user-1', to: 'user-1', status: 'pending', createdAt: 1, updatedAt: 1,
+    }).success, false)
+    assert.equal(relationshipStateSchema.safeParse('FRIENDS').success, true)
+    assert.equal(firestoreIdentityErrorCodeSchema.safeParse('USERNAME_TAKEN').success, true)
   })
 })

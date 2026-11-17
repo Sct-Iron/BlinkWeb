@@ -166,6 +166,19 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
   })
   if (!payload.success) return errorResponse('INVALID_INPUT', 'The Blink metadata is invalid.', 400, origin)
 
+  const firestore = createFirestoreStore(env)
+  let recipientId: string | null
+  try {
+    recipientId = await firestore.authorizeBlinkRecipient(sender.uid, payload.data.recipientId)
+  } catch (error) {
+    console.error('Blink relationship authorization failed.', {
+      senderId: sender.uid,
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('UNAVAILABLE', 'Blink sending is temporarily unavailable.', 503, origin)
+  }
+  if (!recipientId) return errorResponse('FORBIDDEN', 'Blinks can only be sent to friends.', 403, origin)
+
   const blinkId = await deriveBlinkId(sender.uid, payload.data.idempotencyKey)
   const objectKey = `blinks/${blinkId}/image`
   const stub = getBlinkStub(env, blinkId)
@@ -175,7 +188,7 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
 
   if (existing.ok) {
     const record = blinkRecordSchema.parse(await readJsonResponse(existing))
-    if (record.senderId !== sender.uid || record.recipientId !== payload.data.recipientId || record.durationSeconds !== payload.data.durationSeconds) {
+    if (record.senderId !== sender.uid || record.recipientId !== recipientId || record.durationSeconds !== payload.data.durationSeconds) {
       return errorResponse('CONFLICT', 'The idempotency key was already used with different Blink data.', 409, origin)
     }
     return jsonResponse({ blinkId }, 200, origin)
@@ -191,7 +204,7 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
     body: JSON.stringify(blinkInitializationSchema.parse({
       blinkId,
       senderId: sender.uid,
-      recipientId: payload.data.recipientId,
+      recipientId,
       durationSeconds: payload.data.durationSeconds,
       idempotencyKey: payload.data.idempotencyKey,
       objectKey,
