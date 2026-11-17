@@ -1,12 +1,12 @@
-import { useState } from 'react'
-import type { User } from 'firebase/auth'
 import { AppShell } from './AppShell'
 import { AuthPanel } from '../features/auth/AuthPanel'
+import { AuthProvider } from '../features/auth/AuthContext'
+import { useAuth } from '../features/auth/useAuth'
 import { BlinkComposer } from '../features/send/BlinkComposer'
 import { InboxPanel } from '../features/inbox/InboxPanel'
 
-export function App() {
-  const [user, setUser] = useState<User | null>(null)
+function AuthenticatedApp() {
+  const { status, user } = useAuth()
 
   return (
     <AppShell>
@@ -17,10 +17,18 @@ export function App() {
           The foundation is ready. Sign in to verify the browser-to-Worker
           authentication boundary before we build the Blink lifecycle.
         </p>
-        <AuthPanel onUserChange={setUser} />
-        {user && <BlinkComposer user={user} />}
-        {user && <InboxPanel key={user.uid} user={user} />}
+        <AuthPanel />
+        {status === 'ready' && user && <BlinkComposer user={user} />}
+        {status === 'ready' && user && <InboxPanel key={user.uid} user={user} />}
       </main>
     </AppShell>
+  )
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AuthenticatedApp />
+    </AuthProvider>
   )
 }

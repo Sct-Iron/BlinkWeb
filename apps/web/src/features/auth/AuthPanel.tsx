@@ -1,84 +1,43 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import {
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth'
-import { getFirebaseAuth, isFirebaseConfigured } from './authClient'
-import { getHealth } from './apiClient'
+import { useState } from 'react'
+import { isFirebaseConfigured } from './authClient'
+import { useAuth } from './useAuth'
+import { mapAuthError } from './authErrors'
+import { requestPasswordReset, signInWithEmail, signInWithGoogle, signUpWithEmail } from './authService'
 
-interface AuthPanelProps {
-  onUserChange?: Dispatch<SetStateAction<User | null>>
-}
-
-export function AuthPanel({ onUserChange }: AuthPanelProps) {
-  const [user, setUser] = useState<User | null>(null)
+export function AuthPanel() {
+  const { status, user, error, signOut } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
+  const [isSignUp, setIsSignUp] = useState(false)
 
-  useEffect(() => {
-    const auth = getFirebaseAuth()
-    if (!auth) return undefined
-
-    return onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser)
-      onUserChange?.(nextUser)
-    })
-  }, [onUserChange])
-
-  async function verifySignedInUser(user: User) {
-    const health = await getHealth(user)
-    setMessage(`Authenticated as ${health.userId}.`)
-  }
-
-  async function handleGoogleSignIn() {
-    const auth = getFirebaseAuth()
-    if (!auth) return
-
+  async function run(action: () => Promise<unknown>, successMessage?: string) {
     setIsBusy(true)
     setMessage('')
-
     try {
-      const credential = await signInWithPopup(auth, new GoogleAuthProvider())
-      await verifySignedInUser(credential.user)
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Google sign-in failed.')
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
-  async function handleEmailSignIn() {
-    const auth = getFirebaseAuth()
-    if (!auth) return
-
-    setIsBusy(true)
-    setMessage('')
-
-    try {
-      const credential = await signInWithEmailAndPassword(auth, email, password)
-      await verifySignedInUser(credential.user)
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Sign-in failed.')
+      await action()
+      if (successMessage) setMessage(successMessage)
+    } catch (caughtError) {
+      setMessage(mapAuthError(caughtError).message)
     } finally {
       setIsBusy(false)
     }
   }
 
   if (!isFirebaseConfigured()) {
-    return <p className="status-message">Copy `.env.example` to `.env.local` and add Firebase configuration.</p>
+    return <p className="status-message">Copy `.env.example` to `.env` and add Firebase configuration.</p>
   }
+
+  if (status === 'loading' && !user) return <p className="status-message">Restoring your session...</p>
 
   if (user) {
     return (
       <div className="auth-panel">
         <p className="status-message">Signed in as {user.email ?? user.uid}.</p>
-        <button type="button" onClick={() => signOut(getFirebaseAuth()!)}>
+        {status === 'needsUsername' && <p className="status-message">Your account needs a username before you can use BlinkWeb.</p>}
+        {error && <p className="status-message" role="alert">{error}</p>}
+        <button type="button" onClick={() => void run(signOut)} disabled={isBusy}>
           Sign out
         </button>
       </div>
@@ -87,24 +46,37 @@ export function AuthPanel({ onUserChange }: AuthPanelProps) {
 
   return (
     <div className="auth-panel">
-      <button type="button" onClick={() => void handleGoogleSignIn()} disabled={isBusy}>
+      <button type="button" onClick={() => void run(signInWithGoogle)} disabled={isBusy}>
         {isBusy ? 'Signing in...' : 'Continue with Google'}
       </button>
       <p className="auth-divider">or use email</p>
-      <form onSubmit={(event) => { event.preventDefault(); void handleEmailSignIn() }}>
+      <form onSubmit={(event) => {
+        event.preventDefault()
+        void run(() => isSignUp ? signUpWithEmail(email, password) : signInWithEmail(email, password))
+      }}>
         <label>
           Email
           <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
         </label>
         <label>
           Password
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+          <input type="password" minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} required />
         </label>
         <button type="submit" disabled={isBusy}>
-          {isBusy ? 'Signing in...' : 'Sign in with email'}
+          {isBusy ? 'Working...' : isSignUp ? 'Create email account' : 'Sign in with email'}
         </button>
       </form>
-      {message && <p className="status-message">{message}</p>}
+      <div className="auth-links">
+        <button type="button" onClick={() => setIsSignUp((value) => !value)} disabled={isBusy}>
+          {isSignUp ? 'Already have an account? Sign in' : 'New here? Create an account'}
+        </button>
+        {!isSignUp && (
+          <button type="button" onClick={() => void run(() => requestPasswordReset(email), 'If an account exists, a reset email was sent.')} disabled={isBusy || !email}>
+            Reset password
+          </button>
+        )}
+      </div>
+      {message && <p className="status-message" role="status">{message}</p>}
     </div>
   )
 }

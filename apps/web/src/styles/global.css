@@ -23,6 +23,8 @@ h1 { max-width: 12ch; margin: 0; font-size: clamp(2.5rem, 8vw, 5rem); line-heigh
 .auth-panel input { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
 .auth-panel button { width: fit-content; padding: 10px 16px; border: 0; border-radius: 8px; color: #fff; background: #4f46e5; cursor: pointer; }
 .auth-panel button:disabled { cursor: wait; opacity: 0.65; }
+.auth-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.auth-links button { padding: 0; color: #4f46e5; background: transparent; }
 .auth-divider { margin: 0; color: #6b7280; font-size: 0.9rem; }
 .status-message { margin: 0; color: #4b5563; line-height: 1.5; }
 .composer-panel { display: grid; gap: 16px; max-width: 360px; margin-top: 40px; padding-top: 32px; border-top: 1px solid #e5e7eb; }
