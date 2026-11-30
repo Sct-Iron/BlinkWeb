@@ -15,10 +15,11 @@ import {
   type BlinkRecord,
   type BlinkTransitionResult,
 } from '@blinkweb/shared'
-import type { DurableObjectState, R2Bucket } from '@cloudflare/workers-types'
+import type { DurableObjectState } from '@cloudflare/workers-types'
 import { mirrorFromOutbox, type BlinkMirrorWriter } from './firestore/mirror.ts'
 import { createFirestoreStore } from './firestore/rest-store.ts'
 import { issueImageToken, matchesImageToken } from './image-token.ts'
+import { createSupabaseMediaStore, type MediaStore } from './media-store.ts'
 
 const blinkRecordKey = 'blink-record'
 const outboxKeyPrefix = 'mirror-outbox:'
@@ -26,12 +27,15 @@ const outboxRetryBaseMs = 5_000
 const outboxRetryMaxMs = 15 * 60_000
 
 interface BlinkObjectEnvironment {
-  IMAGES?: R2Bucket
   BLINK_INTERNAL_SECRET: string
   FIRESTORE_PROJECT_ID?: string
   FIRESTORE_CLIENT_EMAIL?: string
   FIRESTORE_PRIVATE_KEY?: string
   MIRROR_STORE?: BlinkMirrorWriter
+  MEDIA_STORE?: MediaStore
+  SUPABASE_URL?: string
+  SUPABASE_SERVICE_ROLE_KEY?: string
+  SUPABASE_STORAGE_BUCKET?: string
 }
 
 function json(body: unknown, status = 200): Response {
@@ -57,6 +61,7 @@ export class BlinkDurableObject {
   private readonly state: DurableObjectState
   private readonly env: BlinkObjectEnvironment
   private readonly mirrorStore: BlinkMirrorWriter
+  private readonly mediaStore: MediaStore
 
   constructor(
     state: DurableObjectState,
@@ -65,6 +70,7 @@ export class BlinkDurableObject {
     this.state = state
     this.env = env
     this.mirrorStore = env.MIRROR_STORE ?? createFirestoreStore(env)
+    this.mediaStore = env.MEDIA_STORE ?? createSupabaseMediaStore(env)
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -328,8 +334,7 @@ export class BlinkDurableObject {
       if (effect.type === 'deleteObject') {
         try {
           await this.state.storage.setAlarm(Date.now() + 5_000)
-          if (!this.env.IMAGES) throw new Error('IMAGES binding is not configured.')
-          await this.env.IMAGES.delete(effect.objectKey)
+          await this.mediaStore.delete(effect.objectKey)
           await this.state.storage.transaction(async (transaction) => {
             const currentValue = await transaction.get<unknown>(blinkRecordKey)
             if (!currentValue) return

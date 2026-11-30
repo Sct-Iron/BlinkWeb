@@ -27,7 +27,7 @@ the key with different recipient or duration data returns a conflict.
 The browser must present both a verified Firebase identity and the short-lived
 opaque image token. The token is sent in `X-Image-Token`, while Firebase remains
 in the `Authorization` header. This avoids competing values in one header and
-allows the Worker to authorize the R2 read through the Durable Object.
+allows the Worker to authorize the private Supabase Storage read through the Durable Object.
 
 ### Request observability
 

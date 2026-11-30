@@ -4,17 +4,17 @@
 
 Add ephemeral photo Stories that can be created from the existing camera or file flow, edited locally, posted after confirmation, viewed by authorized users, and removed after 24 hours.
 
-Stories are a separate domain from Blinks. They should reuse shared authentication, image validation, the editor output, private R2 storage, Firestore metadata, and existing observability patterns without reusing the Blink lifecycle state machine.
+Stories are a separate domain from Blinks. They should reuse shared authentication, image validation, the editor output, private Supabase Storage, Firestore metadata, and existing observability patterns without reusing the Blink lifecycle state machine.
 
 ```text
 camera or file
   → canvas editor
   → Story upload
-  → R2 media + Firestore metadata
+  → Supabase media + Firestore metadata
   → authorized Story list
   → authorized Story viewer
   → server-side expiry
-  → retryable R2 cleanup
+  → retryable Supabase cleanup
 ```
 
 ## Prerequisite: identity and friends authorization
@@ -32,7 +32,7 @@ The browser must never be trusted to report that two users are friends. The Work
 
 ## Story record
 
-Use Firestore metadata at `stories/{storyId}` and keep image bytes in R2.
+Use Firestore metadata at `stories/{storyId}` and keep image bytes in the private `blink-media` Supabase bucket.
 
 ```ts
 interface StoryRecord {
@@ -53,7 +53,7 @@ interface StoryRecord {
 }
 ```
 
-Use integer millisecond timestamps consistently with the existing codebase. Generate the R2 key on the Worker:
+Use integer millisecond timestamps consistently with the existing codebase. Generate the storage key on the Worker:
 
 ```text
 stories/{ownerId}/{storyId}/image
@@ -74,7 +74,7 @@ Add strict shared Zod schemas for:
 - Story image-access response.
 - Cleanup metadata.
 
-Do not expose R2 keys, cleanup internals, or sensitive server errors to the client.
+Do not expose storage keys, cleanup internals, or sensitive server errors to the client.
 
 ### 8.2 — Story creation route
 
@@ -95,7 +95,7 @@ The Worker must:
 7. Derive a deterministic Story ID.
 8. Return an existing matching Story for a retry.
 9. Return `409 Conflict` for conflicting idempotency reuse.
-10. Upload the image to R2.
+10. Upload the image to Supabase Storage.
 11. Create Firestore metadata with a 24-hour expiry.
 12. Return the Story ID and expiry time.
 
@@ -103,15 +103,15 @@ The browser must not provide `ownerId`, `createdAt`, `expiresAt`, `status`, or `
 
 ### 8.3 — Partial-failure handling
 
-R2 and Firestore are not one transaction. Use compensating cleanup:
+Supabase Storage and Firestore are not one transaction. Use compensating cleanup:
 
 ```text
-upload R2 object
+upload Supabase object
   → write Firestore metadata
   → return success
 ```
 
-If metadata creation fails, attempt to delete the uploaded R2 object and return a retryable error. If metadata exists but the object is missing, report an inconsistency and do not silently create a duplicate.
+If metadata creation fails, attempt to delete the uploaded Supabase object and return a retryable error. If metadata exists but the object is missing, report an inconsistency and do not silently create a duplicate.
 
 ### 8.4 — Story listing
 
@@ -133,9 +133,9 @@ Add:
 GET /stories/:storyId/image
 ```
 
-The Worker must authenticate the caller, load the metadata, check server-side expiry, enforce audience authorization, read the server-controlled R2 key, and stream the image with `Cache-Control: no-store`.
+The Worker must authenticate the caller, load the metadata, check server-side expiry, enforce audience authorization, read the server-controlled Supabase object, and stream the image with `Cache-Control: no-store`.
 
-R2 must remain private. Do not return public R2 URLs.
+The Supabase bucket must remain private. Do not return public Supabase URLs.
 
 ### 8.6 — Expiry and cleanup
 
@@ -143,14 +143,14 @@ Separate access expiry from physical cleanup:
 
 ```text
 access expiry = reject reads immediately after expiresAt
-media cleanup = eventually delete the R2 object
+media cleanup = eventually delete the Supabase object
 ```
 
 For the first implementation, use a scheduled Worker cleanup job rather than one Durable Object per Story.
 
-Cleanup should mark expired records as pending, attempt R2 deletion, mark successful deletions complete, and retry failures using `cleanupAttempts` and `nextCleanupAt`.
+Cleanup should mark expired records as pending, attempt Supabase deletion, mark successful deletions complete, and retry failures using `cleanupAttempts` and `nextCleanupAt`.
 
-Do not remove metadata before successful R2 deletion, otherwise an orphaned object may become difficult to locate and repair.
+Do not remove metadata before successful Supabase deletion, otherwise an orphaned object may become difficult to locate and repair.
 
 ### 8.7 — Editor and composer integration
 
@@ -191,7 +191,7 @@ Cover valid and invalid Story records, MIME types, expiry values, cleanup states
 
 ### Worker tests
 
-Cover unauthenticated creation, missing or oversized images, unsupported formats, invalid idempotency keys, successful creation, matching retries, conflicting retries, R2/Firestore partial failures, unauthorized lists, expired lists, unauthorized reads, expired reads, missing R2 objects, and response headers.
+Cover unauthenticated creation, missing or oversized images, unsupported formats, invalid idempotency keys, successful creation, matching retries, conflicting retries, Supabase/Firestore partial failures, unauthorized lists, expired lists, unauthorized reads, expired reads, missing Supabase objects, and response headers.
 
 ### Cleanup tests
 
@@ -206,7 +206,7 @@ Cover editor-to-Story flow, confirmation before upload, failed-post preservation
 - Authenticate every Story route.
 - Derive identity from the verified Firebase token.
 - Enforce audience authorization in the Worker.
-- Keep R2 private.
+- Keep Supabase Storage private.
 - Generate object keys server-side.
 - Check expiry using server time.
 - Keep cleanup fields server-controlled.
@@ -235,21 +235,21 @@ Then manually verify:
 7. Attempt access from an unauthorized account.
 8. Confirm expired Stories disappear from listings.
 9. Confirm expired image access returns `410`.
-10. Confirm R2 cleanup succeeds.
+10. Confirm Supabase cleanup succeeds.
 11. Force cleanup failure and verify retry behavior.
 12. Refresh during Story creation and viewing.
 13. Confirm temporary object URLs and state are cleaned up.
 
 ## Definition of done
 
-Phase 8 is complete when Stories can be created from the existing capture/editor flow, uploads are authenticated and idempotent, visibility is enforced server-side, R2 remains private, expired Stories cannot be read, cleanup is retryable, viewer resources are released, automated checks pass, and two-account manual verification succeeds.
+Phase 8 is complete when Stories can be created from the existing capture/editor flow, uploads are authenticated and idempotent, visibility is enforced server-side, Supabase Storage remains private, expired Stories cannot be read, cleanup is retryable, viewer resources are released, automated checks pass, and two-account manual verification succeeds.
 
 The architectural boundary is:
 
 ```text
 Firestore discovers Stories.
 The Worker authorizes Stories.
-R2 stores Story media.
+Supabase Storage stores Story media.
 Server time controls expiry.
 Cleanup is eventual but retryable.
 ```

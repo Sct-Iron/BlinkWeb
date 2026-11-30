@@ -4,7 +4,7 @@
 
 This plan adds the identity and relationship layer required before BlinkWeb can safely restrict sending to friends.
 
-The existing application already has Firebase authentication, a Cloudflare Worker, Durable Objects, R2 image storage, Firestore mirror delivery, inbox rendering, and the camera/upload flow. This milestone adds:
+The existing application already has Firebase authentication, a Cloudflare Worker, Durable Objects, private Supabase Storage image storage, Firestore mirror delivery, inbox rendering, and the camera/upload flow. This milestone adds:
 
 - A complete authentication state model.
 - Google and email account flows.
@@ -27,7 +27,7 @@ Zustand and TanStack Query are intentionally excluded for now. React state, a sm
 | Authenticated request authorization | Cloudflare Worker |
 | User profile and relationship metadata | Firestore |
 | Blink lifecycle and image access | Durable Object |
-| Image bytes | Private R2 |
+| Image bytes | Private Supabase Storage |
 | Browser auth state | Auth context and React hooks |
 | Relationship fetching and mutation | Plain Firestore service modules |
 | Shared validation | Zod schemas in `packages/shared` where useful |
@@ -350,7 +350,7 @@ Before `POST /blinks` creates a Blink:
 4. Reject non-friends and blocked relationships.
 5. Continue through the existing idempotent upload and Durable Object initialization flow.
 
-The Worker must never trust a client-provided relationship status. The existing server validation, R2 object-key validation, and idempotency behavior remain authoritative.
+The Worker must never trust a client-provided relationship status. The existing server validation, storage object-key validation, and idempotency behavior remain authoritative.
 
 Acceptance criteria:
 

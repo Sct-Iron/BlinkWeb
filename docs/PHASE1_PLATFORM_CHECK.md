@@ -1,6 +1,6 @@
 # Phase 1 Platform Check
 
-This document records the local toolchain verification performed before adding Durable Object, alarm, and R2 application code.
+This document records the local toolchain verification performed before adding Durable Object, alarm, and private media storage code.
 
 ## Local versions
 
@@ -34,19 +34,12 @@ The installed Wrangler configuration schema supports:
 
 This supports the planned one-Durable-Object-per-Blink design, subject to a later local runtime prototype.
 
-### R2
+### Supabase Storage
 
-The installed Workers types expose `R2Bucket` operations needed by the first vertical slice:
-
-- `put`
-- `get`
-- `head`
-- `delete`
-- `list`
-
-The R2 object type exposes response metadata and a readable body, which is sufficient for controlled Worker-mediated image reads.
-
-The Wrangler schema also supports `r2_buckets` bindings.
+The Worker uses the Supabase Storage HTTP API through a typed `MediaStore`
+adapter. This keeps the private service-role key server-side and supports the
+required upload, streaming read, and deletion operations without a provider
+binding in Wrangler.
 
 ### Durable Object alarms
 
@@ -64,8 +57,8 @@ The following require a runtime or deployment prototype rather than static inspe
 1. Local Wrangler Durable Object binding behavior.
 2. Durable Object migration behavior for the selected class name.
 3. Alarm timing, late delivery, and duplicate invocation behavior.
-4. R2 local development behavior and object body streaming.
-5. Production R2 binding configuration.
+4. Supabase private bucket behavior and object body streaming.
+5. Production Supabase Storage configuration.
 6. Secure Firestore REST authentication from a Worker.
 7. The final Firestore mirror and outbox mechanism.
 
@@ -75,7 +68,7 @@ The first platform prototype should be intentionally smaller than the product im
 
 1. Add one temporary Durable Object class with a counter in storage.
 2. Add one alarm that increments the counter.
-3. Add one temporary R2 binding and write/read/delete a test object.
+3. Create a private Supabase bucket and write/read/delete a test object through the Worker.
 4. Exercise both through a local Worker request.
 5. Remove or convert the prototype into production code only after the runtime behavior is confirmed.
 

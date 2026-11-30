@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "npm run dev --workspace @blinkweb/web",
     "dev:api": "npm run dev --workspace @blinkweb/api",
+    "deploy:api": "wrangler deploy --config apps/api/wrangler.jsonc",
     "emulators": "firebase emulators:start",
     "build": "npm run build --workspace @blinkweb/web",
     "lint": "eslint .",

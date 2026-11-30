@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { DurableObjectState, R2Bucket } from '@cloudflare/workers-types'
+import type { DurableObjectState } from '@cloudflare/workers-types'
 import { BlinkDurableObject } from '../src/blink-object.ts'
 import type { BlinkMirror } from '../src/firestore/mirror.ts'
+import type { MediaStore } from '../src/media-store.ts'
 
 class MemoryStorage {
   private readonly values = new Map<string, unknown>()
@@ -43,12 +44,14 @@ function createObject(options: { mirrorFails?: boolean } = {}) {
   const storage = new MemoryStorage()
   const deleted: string[] = []
   const mirrored: BlinkMirror[] = []
-  const images = {
+  const mediaStore: MediaStore = {
+    put: async () => undefined,
+    get: async () => null,
     delete: async (key: string) => { deleted.push(key) },
-  } as unknown as R2Bucket
+  }
   const state = { storage } as unknown as DurableObjectState
   const object = new BlinkDurableObject(state, {
-    IMAGES: images,
+    MEDIA_STORE: mediaStore,
     BLINK_INTERNAL_SECRET: 'test-secret',
     MIRROR_STORE: {
       upsertBlink: async (mirror) => {
@@ -247,7 +250,7 @@ describe('Blink Durable Object', () => {
     assert.equal(response.status, 410)
   })
 
-  it('deletes the R2 object when an expired record alarm runs', async () => {
+  it('deletes the media object when an expired record alarm runs', async () => {
     const { object, storage, deleted } = createObject()
     await object.fetch(internalRequest('https://blink-object/initialize', {
       method: 'POST',

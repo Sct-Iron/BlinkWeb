@@ -14,6 +14,7 @@ import { BlinkDurableObject } from './blink-object.ts'
 import type { Env } from './env.ts'
 import { createFirestoreStore } from './firestore/rest-store.ts'
 import { hashImageToken } from './image-token.ts'
+import { createSupabaseMediaStore } from './media-store.ts'
 
 export type { Env } from './env.ts'
 export { BlinkDurableObject }
@@ -147,8 +148,8 @@ async function deriveBlinkId(senderId: string, idempotencyKey: string): Promise<
 }
 
 async function createBlink(request: Request, env: Env, sender: AuthenticatedUser, origin: string | null): Promise<Response> {
-  const images = requireBinding(env.IMAGES, 'IMAGES')
   requireBinding(env.BLINKS, 'BLINKS')
+  const mediaStore = createSupabaseMediaStore(env)
 
   const form = await request.formData()
   const image = form.get('image')
@@ -196,7 +197,16 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
 
   if (existing.status !== 404) return jsonResponse(await readJsonResponse(existing), existing.status, origin)
 
-  await images.put(objectKey, imageFile.stream(), { httpMetadata: { contentType: imageFile.type } })
+  try {
+    await mediaStore.put(objectKey, imageFile.stream(), imageFile.type)
+  } catch (error) {
+    console.error('Blink media upload failed.', {
+      blinkId,
+      operation: 'put',
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('UNAVAILABLE', 'Blink media storage is temporarily unavailable.', 503, origin)
+  }
 
   const initialized = await stub.fetch('https://blink-object/initialize', {
     method: 'POST',
@@ -212,7 +222,15 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
   })
 
   if (!initialized.ok) {
-    await images.delete(objectKey)
+    try {
+      await mediaStore.delete(objectKey)
+    } catch (error) {
+      console.error('Failed to remove media after Blink initialization failure.', {
+        blinkId,
+        operation: 'delete',
+        reason: error instanceof Error ? error.message : String(error),
+      })
+    }
     return jsonResponse(await readJsonResponse(initialized), initialized.status, origin)
   }
 
@@ -220,7 +238,7 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
 }
 
 async function getImage(request: Request, env: Env, actor: AuthenticatedUser, blinkId: string, origin: string | null): Promise<Response> {
-  const images = requireBinding(env.IMAGES, 'IMAGES')
+  const mediaStore = createSupabaseMediaStore(env)
   const token = parseImageToken(request.headers.get('X-Image-Token'))
   const payload = imageAccessRequestSchema.safeParse({ imageToken: token })
   if (!payload.success) return errorResponse('INVALID_INPUT', 'An image token is required.', 400, origin)
@@ -233,13 +251,23 @@ async function getImage(request: Request, env: Env, actor: AuthenticatedUser, bl
   if (!authorized.ok) return jsonResponse(await readJsonResponse(authorized), authorized.status, origin)
 
   const authorization = imageAccessResponseSchema.parse(await readJsonResponse(authorized))
-  const object = await images.get(authorization.objectKey)
+  let object
+  try {
+    object = await mediaStore.get(authorization.objectKey)
+  } catch (error) {
+    console.error('Blink media retrieval failed.', {
+      blinkId,
+      operation: 'get',
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('UNAVAILABLE', 'Blink media is temporarily unavailable.', 503, origin)
+  }
   if (!object) return errorResponse('GONE', 'The image is no longer available.', 410, origin)
 
   const headers = new Headers()
-  object.writeHttpMetadata(headers)
+  if (object.contentType) headers.set('Content-Type', object.contentType)
   headers.set('Cache-Control', 'no-store')
-  headers.set('Content-Length', String(object.size))
+  if (object.contentLength !== null) headers.set('Content-Length', String(object.contentLength))
   return withCors(new Response(object.body, { headers }), origin)
 }
 

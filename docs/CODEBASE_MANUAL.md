@@ -2,7 +2,7 @@
 
 This manual explains the current BlinkWeb codebase, how the pieces fit together, and how to work on the project safely.
 
-It describes the repository as it exists today. Phase 0 established authentication and shared contracts. The first Phase 1 Blink lifecycle slice now includes a pure state machine, a Durable Object, private R2 access, and lifecycle API routes. Stories, inbox rendering, and Firestore outbox delivery are not implemented yet.
+It describes the repository as it exists today. Phase 0 established authentication and shared contracts. The first Phase 1 Blink lifecycle slice now includes a pure state machine, a Durable Object, private Supabase Storage access, and lifecycle API routes. Stories are not implemented yet.
 
 ## 1. What BlinkWeb is
 
@@ -234,7 +234,7 @@ POST /blinks                   upload and create a Blink
 POST /blinks/:id/claim         claim or retry a Blink
 POST /blinks/:id/ack           acknowledge image load and start viewing time
 POST /blinks/:id/close         close an opened Blink
-GET /blinks/:id/image          authorize and stream the image from R2
+GET /blinks/:id/image          authorize and stream the image from Supabase Storage
 OPTIONS *                     CORS preflight
 everything else               typed 404
 ```
@@ -493,13 +493,16 @@ The local Worker needs:
 ```text
 FIREBASE_PROJECT_ID=...
 CORS_ORIGINS=http://localhost:5173
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=...
+SUPABASE_STORAGE_BUCKET=blink-media
 ```
 
 Do not commit `.env.local` or `.dev.vars`. They are intended for local configuration.
 
 ### Wrangler configuration
 
-`wrangler.jsonc` defines the Worker name, entry point, compatibility date, and local/default variables. Production and preview deployments must use the correct deployed `CORS_ORIGINS` value rather than assuming localhost.
+`wrangler.jsonc` defines the Worker name, entry point, compatibility date, Durable Object binding, and local/default variables. Production and preview deployments must use the correct deployed `CORS_ORIGINS` value rather than assuming localhost. Supabase Storage configuration is documented in `docs/SUPABASE_STORAGE_SETUP.md`.
 
 ## 12. Testing
 
@@ -635,7 +638,7 @@ Do not duplicate token verification logic in individual routes.
 
 ## 17. Planned next concepts
 
-The pure Blink state machine, Durable Object shell, and private R2 access are now implemented. Before extending them with more product behavior, keep these rules explicit:
+The pure Blink state machine, Durable Object shell, and private Supabase Storage access are now implemented. Before extending them with more product behavior, keep these rules explicit:
 
 - Legal Blink statuses.
 - Allowed transitions.
@@ -644,7 +647,7 @@ The pure Blink state machine, Durable Object shell, and private R2 access are no
 - What happens when a Blink is expired.
 - Which errors are deterministic and testable.
 
-Durable Objects own serialized per-Blink state transitions. R2 stores image bytes, while the API controls authorization and time-limited access. The browser should not decide whether an image is still valid.
+Durable Objects own serialized per-Blink state transitions. Supabase Storage stores image bytes, while the API controls authorization and time-limited access. The browser should not decide whether an image is still valid.
 
 ## 18. Current completion status
 
@@ -657,7 +660,7 @@ Phase 0 and the Phase 1 lifecycle slice are implemented and automated checks pas
 
 For the Phase 1 backend slice, also verify:
 
-- The configured R2 buckets exist.
+- The private `blink-media` Supabase bucket exists.
 - Wrangler deploys the `BlinkDurableObject` migration.
 - A multipart image can be uploaded.
 - Claim, acknowledgement, close, and expiry work against the local Worker.

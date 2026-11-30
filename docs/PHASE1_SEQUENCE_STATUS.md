@@ -26,5 +26,5 @@
    the REST query, not only visible in the Firebase Console.
 2. Run the browser flow with two Firebase users: sender upload, recipient inbox,
    claim, image read, acknowledgement, countdown, and close.
-3. Confirm the Worker deployment has the Durable Object migration, R2 binding,
+3. Confirm the Worker deployment has the Durable Object migration and Supabase Storage configuration,
    CORS origins, and internal secret configured.

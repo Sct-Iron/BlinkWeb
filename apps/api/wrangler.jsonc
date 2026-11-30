@@ -4,7 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-07-18",
   "vars": {
-    "CORS_ORIGINS": "http://localhost:5173"
+    "CORS_ORIGINS": "http://localhost:5173,https://blink-web01.vercel.app",
+    "SUPABASE_STORAGE_BUCKET": "blink-media"
   },
   "durable_objects": {
     "bindings": [
@@ -12,13 +13,6 @@
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_classes": ["BlinkDurableObject"] }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "IMAGES",
-      "bucket_name": "blinkweb-images",
-      "preview_bucket_name": "blinkweb-images-preview"
-    }
+    { "tag": "v1", "new_sqlite_classes": ["BlinkDurableObject"] }
   ]
 }

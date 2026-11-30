@@ -31,7 +31,7 @@ The first Blink lifecycle slice now includes:
 - Pure Blink state transitions in `packages/shared/src/blink-machine.ts`
 - One Durable Object per Blink
 - Durable Object alarms for unopened, claimed, and opened expiry
-- Private R2 image storage through the Worker
+- Private Supabase Storage image storage through the Worker
 - Opaque, hashed image tokens
 - Idempotent Blink creation keys
 - `POST /blinks`, claim, acknowledgement, close, and image-access routes
@@ -95,4 +95,4 @@ npm run lint
 npm run build
 ```
 
-The next implementation milestone is the pure Blink state machine in `packages/shared`, followed by Durable Object state and R2 integration.
+The next implementation milestone is the pure Blink state machine in `packages/shared`, followed by Durable Object state and Supabase Storage integration.
