@@ -1,10 +1,8 @@
 import { AppShell } from './AppShell'
+import { AuthenticatedContent } from './AuthenticatedContent'
 import { AuthPanel } from '../features/auth/AuthPanel'
 import { AuthProvider } from '../features/auth/AuthContext'
 import { useAuth } from '../features/auth/useAuth'
-import { BlinkComposer } from '../features/send/BlinkComposer'
-import { InboxPanel } from '../features/inbox/InboxPanel'
-import { RelationshipPanel } from '../features/friends/RelationshipPanel'
 
 function AuthenticatedApp() {
   const { status, user } = useAuth()
@@ -19,9 +17,9 @@ function AuthenticatedApp() {
           authentication boundary before we build the Blink lifecycle.
         </p>
         <AuthPanel />
-        {status === 'ready' && user && <BlinkComposer user={user} />}
-        {status === 'ready' && user && <RelationshipPanel key={user.uid} user={user} />}
-        {status === 'ready' && user && <InboxPanel key={user.uid} user={user} />}
+        {status === 'ready' && user ? (
+          <AuthenticatedContent key={user.uid} user={user} />
+        ) : null}
       </main>
     </AppShell>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { getFirebaseAuth, isFirebaseConfigured } from './authClient'
 import { subscribeToProfile, type BootstrapProfile } from './profileService'
@@ -10,6 +10,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<BootstrapProfile | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const profileUnsubscribeRef = useRef<(() => void) | undefined>(undefined)
+  const sessionVersionRef = useRef(0)
+  const signOutRequestedRef = useRef(false)
 
   useEffect(() => {
     if (!isFirebaseConfigured()) {
@@ -18,8 +21,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const auth = getFirebaseAuth()
     if (!auth) return undefined
 
-    const profileUnsubscribeRef = { current: undefined as (() => void) | undefined }
     const unsubscribeAuth = onAuthStateChanged(auth, (nextUser) => {
+      if (signOutRequestedRef.current && nextUser) return
+      if (!nextUser) signOutRequestedRef.current = false
+      const sessionVersion = sessionVersionRef.current + 1
+      sessionVersionRef.current = sessionVersion
       profileUnsubscribeRef.current?.()
       profileUnsubscribeRef.current = undefined
       setError(null)
@@ -34,25 +40,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profileUnsubscribeRef.current = subscribeToProfile(
           nextUser,
           (nextProfile) => {
+            if (sessionVersion !== sessionVersionRef.current) return
             setProfile(nextProfile)
             setStatus(nextProfile ? 'ready' : 'needsUsername')
           },
           (profileError) => {
+            if (sessionVersion !== sessionVersionRef.current) return
             setError('Your account profile could not be loaded. Check your connection and try again.')
             console.error('Profile bootstrap failed.', { reason: profileError.message })
           },
         )
       } catch (profileError) {
+        if (sessionVersion !== sessionVersionRef.current) return
         setError(profileError instanceof Error ? profileError.message : 'Firestore is not configured.')
       }
     })
     return () => {
+      sessionVersionRef.current += 1
       profileUnsubscribeRef.current?.()
+      profileUnsubscribeRef.current = undefined
       unsubscribeAuth()
     }
   }, [])
 
   const signOut = useCallback(async () => {
+    signOutRequestedRef.current = true
+    sessionVersionRef.current += 1
+    profileUnsubscribeRef.current?.()
+    profileUnsubscribeRef.current = undefined
     setStatus('signedOut')
     setUser(null)
     setProfile(null)
