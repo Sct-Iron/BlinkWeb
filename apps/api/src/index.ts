@@ -7,7 +7,6 @@ import {
   imageAccessRequestSchema,
   imageAccessResponseSchema,
   inboxResponseSchema,
-  supportedImageMimeTypes,
 } from '@blinkweb/shared'
 import { parseBearerToken, verifyFirebaseIdToken, type AuthenticatedUser } from './auth.ts'
 import { BlinkDurableObject } from './blink-object.ts'
@@ -15,12 +14,12 @@ import type { Env } from './env.ts'
 import { createFirestoreStore } from './firestore/rest-store.ts'
 import { hashImageToken } from './image-token.ts'
 import { createSupabaseMediaStore } from './media-store.ts'
+import { MediaValidationError, validateUploadedMedia } from './media-validation.ts'
 
 export type { Env } from './env.ts'
 export { BlinkDurableObject }
 
 const preflightMaxAgeSeconds = 600
-const maxImageBytes = 10 * 1024 * 1024
 const internalSecretHeader = 'X-Blink-Internal-Secret'
 const requestIdPattern = /^[A-Za-z0-9._-]{1,64}$/
 
@@ -155,10 +154,13 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
   const image = form.get('image')
   if (!image || typeof image === 'string' || typeof image !== 'object') return errorResponse('INVALID_INPUT', 'An image file is required.', 400, origin)
   const imageFile = image as File
-  if (!(supportedImageMimeTypes as readonly string[]).includes(imageFile.type)) {
-    return errorResponse('INVALID_INPUT', 'Only JPEG, PNG, and WebP images are supported.', 400, origin)
+  let validatedMedia: { contentType: string }
+  try {
+    validatedMedia = await validateUploadedMedia(imageFile)
+  } catch (error) {
+    if (error instanceof MediaValidationError) return errorResponse('INVALID_INPUT', error.message, 400, origin)
+    throw error
   }
-  if (imageFile.size <= 0 || imageFile.size > maxImageBytes) return errorResponse('INVALID_INPUT', 'Image size must be between 1 byte and 10 MB.', 400, origin)
 
   const payload = createBlinkRequestSchema.safeParse({
     recipientId: form.get('recipientId'),
@@ -198,7 +200,7 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
   if (existing.status !== 404) return jsonResponse(await readJsonResponse(existing), existing.status, origin)
 
   try {
-    await mediaStore.put(objectKey, imageFile.stream(), imageFile.type)
+    await mediaStore.put(objectKey, imageFile.stream(), validatedMedia.contentType)
   } catch (error) {
     console.error('Blink media upload failed.', {
       blinkId,

@@ -239,6 +239,18 @@ OPTIONS *                     CORS preflight
 everything else               typed 404
 ```
 
+### Upload format validation
+
+`POST /blinks` validates the uploaded bytes on the Worker with `file-type/core`.
+The browser filename and browser-provided MIME type are not trusted. The current
+server allowlist is JPEG, PNG, and WebP; video formats remain unsupported until
+the shared contracts and viewer support video.
+
+The validator checks file size and binary signatures before uploading to the
+private Supabase bucket. Signature detection is not complete media-integrity
+validation, malware scanning, or a guarantee that a file is safe to decode.
+Those concerns require separate controls if the product later needs them.
+
 ### Environment type
 
 ```ts

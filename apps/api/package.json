@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@blinkweb/shared": "0.1.0",
+    "file-type": "^20.5.0",
     "jose": "^6.0.10"
   }
 }
