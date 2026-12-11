@@ -13,6 +13,7 @@ import {
   createBlinkResponseSchema,
   imageAccessRequestSchema,
   storySchema,
+  storiesResponseSchema,
   blinkTransitionErrorCodeSchema,
   firestoreIdentityErrorCodeSchema,
   friendRequestSchema,
@@ -54,8 +55,11 @@ describe('shared contracts', () => {
 
   it('accepts the remaining shared contracts', () => {
     assert.equal(storySchema.safeParse({
-      id: 'story-1', ownerId: 'user-1', objectKey: 'stories/story-1',
-      createdAt: 1, expiresAt: 2,
+      storyId: 'story-1', ownerId: 'user-1', objectKey: 'stories/user-1/story-1/image',
+      contentType: 'image/webp', sizeBytes: 100, audience: 'FRIENDS',
+      createdAt: 1, expiresAt: 86_400_001, status: 'ACTIVE',
+      cleanupStatus: 'PENDING', cleanupAttempts: 0, nextCleanupAt: 86_400_001,
+      idempotencyKey: 'story-1', version: 1,
     }).success, true)
 
     assert.equal(conversationSchema.safeParse({
@@ -74,6 +78,30 @@ describe('shared contracts', () => {
     })
 
     assert.equal(result.success, false)
+  })
+
+  it('rejects Story records with storage or lifecycle fields missing', () => {
+    assert.equal(storySchema.safeParse({
+      storyId: 'story-1', ownerId: 'user-1', objectKey: 'stories/story-1',
+      createdAt: 1, expiresAt: 2,
+    }).success, false)
+  })
+
+  it('returns public Story owner details without exposing a UID', () => {
+    const result = storiesResponseSchema.safeParse({
+      items: [{
+        storyId: 'story-1', owner: { username: 'alice', displayName: 'Alice', photoURL: null }, contentType: 'image/webp', createdAt: 1,
+        expiresAt: 86_400_001, isOwner: true,
+      }],
+    })
+
+    assert.equal(result.success, true)
+    assert.equal(storiesResponseSchema.safeParse({
+      items: [{
+        storyId: 'story-1', owner: { username: 'alice', displayName: 'Alice', photoURL: null }, contentType: 'image/webp', createdAt: 1,
+        expiresAt: 86_400_001, isOwner: true, ownerId: 'user-1',
+      }],
+    }).success, false)
   })
 
   it('accepts a persisted Blink record and lifecycle event', () => {

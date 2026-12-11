@@ -5,7 +5,7 @@ export interface StoredMedia {
 }
 
 export interface MediaStore {
-  put(objectKey: string, body: ReadableStream<Uint8Array>, contentType: string): Promise<void>
+  put(objectKey: string, body: ReadableStream<Uint8Array>, contentType: string, overwrite?: boolean): Promise<void>
   get(objectKey: string): Promise<StoredMedia | null>
   delete(objectKey: string): Promise<void>
 }
@@ -80,10 +80,10 @@ export class SupabaseMediaStore implements MediaStore {
     this.bucket = environment.SUPABASE_STORAGE_BUCKET
   }
 
-  async put(objectKey: string, body: ReadableStream<Uint8Array>, contentType: string): Promise<void> {
+  async put(objectKey: string, body: ReadableStream<Uint8Array>, contentType: string, overwrite = true): Promise<void> {
     const response = await this.request('put', objectKey, {
       method: 'POST',
-      headers: { 'Content-Type': contentType, 'Cache-Control': 'no-store', 'x-upsert': 'true' },
+      headers: { 'Content-Type': contentType, 'Cache-Control': 'no-store', 'x-upsert': String(overwrite) },
       body,
     })
     if (!response.ok) throw await this.errorFromResponse('put', response)

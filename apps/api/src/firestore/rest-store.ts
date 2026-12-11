@@ -1,6 +1,6 @@
 import { importPKCS8, SignJWT } from 'jose'
-import { inboxItemSchema, type InboxItem } from '@blinkweb/shared'
-import { UnconfiguredBlinkMirrorStore, type BlinkAuthorizationReader, type BlinkMirror, type BlinkMirrorStore } from './mirror.ts'
+import { inboxItemSchema, storySchema, type InboxItem, type Story } from '@blinkweb/shared'
+import { UnconfiguredBlinkMirrorStore, type BlinkAuthorizationReader, type BlinkMirror, type BlinkMirrorStore, type StoryStore } from './mirror.ts'
 
 const tokenUrl = 'https://oauth2.googleapis.com/token'
 const firestoreScope = 'https://www.googleapis.com/auth/datastore'
@@ -48,6 +48,25 @@ function documentFields(mirror: BlinkMirror): FirestoreDocument['fields'] {
   }
 }
 
+function storyDocumentFields(story: Story): FirestoreDocument['fields'] {
+  return {
+    storyId: firestoreValue(story.storyId),
+    ownerId: firestoreValue(story.ownerId),
+    objectKey: firestoreValue(story.objectKey),
+    contentType: firestoreValue(story.contentType),
+    sizeBytes: firestoreValue(story.sizeBytes),
+    audience: firestoreValue(story.audience),
+    createdAt: firestoreValue(story.createdAt),
+    expiresAt: firestoreValue(story.expiresAt),
+    status: firestoreValue(story.status),
+    cleanupStatus: firestoreValue(story.cleanupStatus),
+    cleanupAttempts: firestoreValue(story.cleanupAttempts),
+    nextCleanupAt: firestoreValue(story.nextCleanupAt),
+    idempotencyKey: firestoreValue(story.idempotencyKey),
+    version: firestoreValue(story.version),
+  }
+}
+
 async function credentialFingerprint(clientEmail: string, privateKey: string): Promise<string> {
   const bytes = new TextEncoder().encode(`${clientEmail}\u0000${privateKey}`)
   const digest = await crypto.subtle.digest('SHA-256', bytes)
@@ -89,6 +108,25 @@ function inboxItemFromDocument(document: FirestoreDocument): InboxItem | null {
   return item.success ? item.data : null
 }
 
+function storyFromDocument(document: FirestoreDocument): Story {
+  return storySchema.parse({
+    storyId: fieldString(document, 'storyId'),
+    ownerId: fieldString(document, 'ownerId'),
+    objectKey: fieldString(document, 'objectKey'),
+    contentType: fieldString(document, 'contentType'),
+    sizeBytes: fieldNumber(document, 'sizeBytes'),
+    audience: fieldString(document, 'audience'),
+    createdAt: fieldNumber(document, 'createdAt'),
+    expiresAt: fieldNumber(document, 'expiresAt'),
+    status: fieldString(document, 'status'),
+    cleanupStatus: fieldString(document, 'cleanupStatus'),
+    cleanupAttempts: fieldNumber(document, 'cleanupAttempts'),
+    nextCleanupAt: fieldNumber(document, 'nextCleanupAt'),
+    idempotencyKey: fieldString(document, 'idempotencyKey'),
+    version: fieldNumber(document, 'version'),
+  })
+}
+
 async function getAccessToken(clientEmail: string, privateKey: string, forceRefresh = false): Promise<string> {
   const fingerprint = await credentialFingerprint(clientEmail, privateKey)
   if (!forceRefresh && cachedAccessToken && cachedAccessToken.credentialFingerprint === fingerprint && cachedAccessToken.expiresAt > Date.now() + 60_000) {
@@ -117,7 +155,7 @@ async function getAccessToken(clientEmail: string, privateKey: string, forceRefr
   return body.access_token
 }
 
-export class FirestoreRestStore implements BlinkMirrorStore {
+export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationReader, StoryStore {
   private readonly projectId: string
   private readonly clientEmail: string
   private readonly privateKey: string
@@ -243,6 +281,131 @@ export class FirestoreRestStore implements BlinkMirrorStore {
     return senderFriend && recipientFriend && !senderBlock && !recipientBlock ? resolvedRecipient : null
   }
 
+  async getStory(storyId: string): Promise<Story | null> {
+    const document = await this.readDocument(`stories/${encodeURIComponent(storyId)}`)
+    return document ? storyFromDocument(document) : null
+  }
+
+  async createStory(story: Story): Promise<boolean> {
+    const documentUrl = this.storyDocumentUrl(story.storyId)
+    let authenticationRetried = false
+    for (;;) {
+      const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried)
+      const url = new URL(documentUrl)
+      for (const fieldPath of this.storyFieldNames()) url.searchParams.append('updateMask.fieldPaths', fieldPath)
+      url.searchParams.set('currentDocument.exists', 'false')
+      const response = await fetch(url, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: documentUrl.split('/v1/')[1], fields: storyDocumentFields(story) }),
+      })
+      if (response.status === 401 || response.status === 403) {
+        if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`)
+        cachedAccessToken = undefined
+        authenticationRetried = true
+        continue
+      }
+      if (response.status === 409 || response.status === 412) return false
+      if (!response.ok) throw new Error(`Firestore Story creation failed with ${response.status}.`)
+      return true
+    }
+  }
+
+  async listStories(limit: number, status?: Story['status'], expiresAtBefore?: number): Promise<Story[]> {
+    const queryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents:runQuery`
+    let authenticationRetried = false
+    const boundedLimit = Math.max(1, Math.min(50, Math.floor(limit)))
+
+    for (;;) {
+      const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried)
+      const filters: Array<Record<string, unknown>> = []
+      if (status) filters.push({ fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: status } } })
+      if (expiresAtBefore !== undefined) filters.push({ fieldFilter: { field: { fieldPath: 'expiresAt' }, op: 'LESS_THAN_OR_EQUAL', value: { integerValue: String(expiresAtBefore) } } })
+      const structuredQuery: Record<string, unknown> = {
+        from: [{ collectionId: 'stories' }],
+        orderBy: [{ field: { fieldPath: expiresAtBefore === undefined ? 'createdAt' : 'expiresAt' }, direction: expiresAtBefore === undefined ? 'DESCENDING' : 'ASCENDING' }],
+        limit: boundedLimit,
+      }
+      if (filters.length === 1) structuredQuery.where = filters[0]
+      if (filters.length > 1) structuredQuery.where = { compositeFilter: { op: 'AND', filters } }
+      const response = await fetch(queryUrl, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ structuredQuery }),
+      })
+      if (response.status === 401 || response.status === 403) {
+        if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`)
+        cachedAccessToken = undefined
+        authenticationRetried = true
+        continue
+      }
+      if (!response.ok) throw new Error(`Firestore Story query failed with ${response.status}.`)
+      const body = await response.json() as unknown
+      if (!Array.isArray(body)) throw new Error('Firestore Story query response was invalid.')
+      return body
+        .map((result) => (result as FirestoreQueryResult).document)
+        .filter((document): document is FirestoreDocument => document !== undefined)
+        .map(storyFromDocument)
+    }
+  }
+
+  async canViewerAccessStory(viewerId: string, ownerId: string): Promise<boolean> {
+    if (!viewerId || !ownerId || viewerId === ownerId) return viewerId === ownerId
+    const [viewerFriend, ownerFriend, viewerBlock, ownerBlock] = await Promise.all([
+      this.readDocument(`friends/${encodeURIComponent(viewerId)}/list/${encodeURIComponent(ownerId)}`),
+      this.readDocument(`friends/${encodeURIComponent(ownerId)}/list/${encodeURIComponent(viewerId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(viewerId)}/list/${encodeURIComponent(ownerId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(ownerId)}/list/${encodeURIComponent(viewerId)}`),
+    ])
+    return Boolean(viewerFriend && ownerFriend && !viewerBlock && !ownerBlock)
+  }
+
+  async getPublicProfile(uid: string): Promise<{ username: string; displayName: string; photoURL: string | null } | null> {
+    const document = await this.readDocument(`users/${encodeURIComponent(uid)}`)
+    const username = fieldString(document ?? {}, 'username')
+    const displayName = fieldString(document ?? {}, 'displayName')
+    const photoURL = document?.fields?.photoURL?.stringValue ?? null
+    return username && displayName ? { username, displayName, photoURL } : null
+  }
+
+  async updateStoryIfVersion(story: Story, expectedVersion: number): Promise<boolean> {
+    const currentDocument = await this.readDocument(`stories/${encodeURIComponent(story.storyId)}`)
+    if (!currentDocument || fieldNumber(currentDocument, 'version') !== expectedVersion) return false
+    const updateTime = currentDocument.updateTime
+    if (!updateTime) throw new Error('Firestore Story document has no update time.')
+
+    const documentUrl = this.storyDocumentUrl(story.storyId)
+    let authenticationRetried = false
+    for (;;) {
+      const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried)
+      const url = new URL(documentUrl)
+      for (const fieldPath of this.storyFieldNames()) url.searchParams.append('updateMask.fieldPaths', fieldPath)
+      url.searchParams.set('currentDocument.updateTime', updateTime)
+      const response = await fetch(url, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: documentUrl.split('/v1/')[1], fields: storyDocumentFields(story) }),
+      })
+      if (response.status === 409 || response.status === 412) return false
+      if (response.status === 401 || response.status === 403) {
+        if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`)
+        cachedAccessToken = undefined
+        authenticationRetried = true
+        continue
+      }
+      if (!response.ok) throw new Error(`Firestore Story update failed with ${response.status}.`)
+      return true
+    }
+  }
+
+  private storyDocumentUrl(storyId: string): string {
+    return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents/stories/${encodeURIComponent(storyId)}`
+  }
+
+  private storyFieldNames(): string[] {
+    return ['storyId', 'ownerId', 'objectKey', 'contentType', 'sizeBytes', 'audience', 'createdAt', 'expiresAt', 'status', 'cleanupStatus', 'cleanupAttempts', 'nextCleanupAt', 'idempotencyKey', 'version']
+  }
+
   private async write(documentUrl: string, token: string, mirror: BlinkMirror, updateTime?: string): Promise<boolean> {
     const url = new URL(documentUrl)
     for (const fieldPath of ['blinkId', 'senderId', 'recipientId', 'status', 'durationSeconds', 'createdAt', 'updatedAt', 'version']) {
@@ -290,7 +453,7 @@ export function createFirestoreStore(env: {
   FIRESTORE_PROJECT_ID?: string
   FIRESTORE_CLIENT_EMAIL?: string
   FIRESTORE_PRIVATE_KEY?: string
-}): BlinkMirrorStore & BlinkAuthorizationReader {
+}): BlinkMirrorStore & BlinkAuthorizationReader & StoryStore {
   if (!env.FIRESTORE_PROJECT_ID || !env.FIRESTORE_CLIENT_EMAIL || !env.FIRESTORE_PRIVATE_KEY) {
     return new UnconfiguredBlinkMirrorStore()
   }

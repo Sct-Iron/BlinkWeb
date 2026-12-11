@@ -6,6 +6,9 @@ import {
   createBlinkResponseSchema,
   healthResponseSchema,
   inboxResponseSchema,
+  createStoryResponseSchema,
+  deleteStoryResponseSchema,
+  storiesResponseSchema,
 } from '@blinkweb/shared'
 import type { User } from 'firebase/auth'
 
@@ -60,6 +63,52 @@ export async function getInbox(user: User) {
 
   if (!response.ok) throw new Error(`Inbox request failed with status ${response.status}.`)
   return inboxResponseSchema.parse(await response.json())
+}
+
+export async function getStories(user: User) {
+  const token = await user.getIdToken()
+  const response = await fetch(`${apiBaseUrl}/stories`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) throw new Error(`Stories request failed with status ${response.status}.`)
+  return storiesResponseSchema.parse(await response.json())
+}
+
+export async function createStory(user: User, image: File, idempotencyKey: string) {
+  const token = await user.getIdToken()
+  const form = new FormData()
+  form.set('image', image)
+  form.set('idempotencyKey', idempotencyKey)
+  const response = await fetch(`${apiBaseUrl}/stories`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  })
+
+  if (!response.ok) throw new Error(`Story creation failed with status ${response.status}.`)
+  return createStoryResponseSchema.parse(await response.json())
+}
+
+export async function getStoryImage(user: User, storyId: string): Promise<Blob> {
+  const token = await user.getIdToken()
+  const response = await fetch(`${apiBaseUrl}/stories/${encodeURIComponent(storyId)}/image`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) throw new Error(`Story image could not be loaded (status ${response.status}).`)
+  return response.blob()
+}
+
+export async function deleteStory(user: User, storyId: string) {
+  const token = await user.getIdToken()
+  const response = await fetch(`${apiBaseUrl}/stories/${encodeURIComponent(storyId)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) throw new Error(`Story deletion failed with status ${response.status}.`)
+  return deleteStoryResponseSchema.parse(await response.json())
 }
 
 async function getIdToken(user: User): Promise<string> {

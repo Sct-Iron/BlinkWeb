@@ -106,13 +106,58 @@ export const inboxResponseSchema = z.object({
   items: z.array(inboxItemSchema).max(50),
 }).strict()
 
+export const storyStatusSchema = z.enum(['ACTIVE', 'EXPIRED'])
+export const storyCleanupStatusSchema = z.enum(['PENDING', 'COMPLETE'])
+export const storyAudienceSchema = z.literal('FRIENDS')
+export const storyContentTypeSchema = z.enum(supportedImageMimeTypes)
+export const storyIdempotencyKeySchema = z.string().min(1).max(128)
+
 export const storySchema = z.object({
-  id: z.string().min(1),
+  storyId: z.string().min(1),
   ownerId: z.string().min(1),
   objectKey: z.string().min(1),
+  contentType: storyContentTypeSchema,
+  sizeBytes: z.number().int().positive(),
+  audience: storyAudienceSchema,
   createdAt: z.number().int().nonnegative(),
-  expiresAt: z.number().int().nonnegative(),
+  expiresAt: z.number().int().positive(),
+  status: storyStatusSchema,
+  cleanupStatus: storyCleanupStatusSchema,
+  cleanupAttempts: z.number().int().nonnegative(),
+  nextCleanupAt: z.number().int().nonnegative(),
+  idempotencyKey: storyIdempotencyKeySchema,
+  version: z.number().int().positive(),
+}).strict().refine((story) => story.expiresAt > story.createdAt, {
+  message: 'A Story must expire after it is created.',
+  path: ['expiresAt'],
 })
+
+export const storyListItemSchema = z.object({
+  storyId: z.string().min(1),
+  owner: z.object({
+    username: z.string().min(1),
+    displayName: z.string().min(1),
+    photoURL: z.string().url().nullable(),
+  }).strict(),
+  contentType: storyContentTypeSchema,
+  createdAt: z.number().int().nonnegative(),
+  expiresAt: z.number().int().positive(),
+  isOwner: z.boolean(),
+}).strict()
+
+export const storiesResponseSchema = z.object({
+  items: z.array(storyListItemSchema).max(50),
+}).strict()
+
+export const createStoryResponseSchema = z.object({
+  storyId: z.string().min(1),
+  expiresAt: z.number().int().positive(),
+}).strict()
+
+export const deleteStoryResponseSchema = z.object({
+  storyId: z.string().min(1),
+  status: z.literal('EXPIRED'),
+}).strict()
 
 export const conversationStatusSchema = z.enum([
   'SENT',
@@ -226,6 +271,10 @@ export type CreateBlinkRequest = z.infer<typeof createBlinkRequestSchema>
 export type CreateBlinkResponse = z.infer<typeof createBlinkResponseSchema>
 export type InboxItem = z.infer<typeof inboxItemSchema>
 export type InboxResponse = z.infer<typeof inboxResponseSchema>
+export type StoryListItem = z.infer<typeof storyListItemSchema>
+export type StoriesResponse = z.infer<typeof storiesResponseSchema>
+export type CreateStoryResponse = z.infer<typeof createStoryResponseSchema>
+export type DeleteStoryResponse = z.infer<typeof deleteStoryResponseSchema>
 export type ClaimResponse = z.infer<typeof claimResponseSchema>
 export type AckResponse = z.infer<typeof ackResponseSchema>
 export type CloseResponse = z.infer<typeof closeResponseSchema>

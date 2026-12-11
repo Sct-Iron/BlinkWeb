@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { User } from 'firebase/auth'
-import { createBlink } from '../auth/apiClient'
+import { createBlink, createStory } from '../auth/apiClient'
 import { listFriends } from '../auth/friendService'
 import { getPublicProfileByUid, type UsernameSearchResult } from '../auth/usernameSearchService'
 import { CameraPanel } from '../camera/CameraPanel'
@@ -21,10 +21,12 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   const [durationSeconds, setDurationSeconds] = useState(5)
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
+  const [isFriendSendOpen, setIsFriendSendOpen] = useState(false)
   const [isCameraOpen, setIsCameraOpen] = useState(false)
   const [editorSource, setEditorSource] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null)
+  const [storyIdempotencyKey, setStoryIdempotencyKey] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const loadFriends = useCallback(async () => {
@@ -62,6 +64,8 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     setPreviewUrl(null)
     setImage(null)
     setIdempotencyKey(null)
+    setStoryIdempotencyKey(null)
+    setIsFriendSendOpen(false)
 
     if (!nextImage) return
     const validationError = validateImageFile(nextImage)
@@ -73,6 +77,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     setImage(nextImage)
     setPreviewUrl(createImagePreviewUrl(nextImage))
     setIdempotencyKey(crypto.randomUUID())
+    setStoryIdempotencyKey(crypto.randomUUID())
     setMessage('')
   }
 
@@ -105,6 +110,24 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     const editedFile = new File([result.blob], `blink-${Date.now()}.${extension}`, { type: result.type })
     setEditorSource(null)
     selectImage(editedFile)
+  }
+
+  async function handlePostToStory() {
+    if (!image || !storyIdempotencyKey) {
+      setMessage('Choose and edit a photo first.')
+      return
+    }
+
+    setIsBusy(true)
+    setMessage('')
+    try {
+      await createStory(user, image, storyIdempotencyKey)
+      setMessage('Story posted. It will expire after 24 hours.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Story could not be posted.')
+    } finally {
+      setIsBusy(false)
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -167,30 +190,41 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
             </button>
           </div>
         )}
-        <label>
-          Send to a friend
-          <select
-            value={recipientUid}
-            onChange={(event) => setRecipientUid(event.target.value)}
-            disabled={areFriendsLoading || friends.length === 0 || isBusy}
-            required
-          >
-            <option value="">{areFriendsLoading ? 'Loading friends...' : 'Choose a friend'}</option>
-            {friends.map((friend) => <option key={friend.uid} value={friend.uid}>{friend.displayName} (@{friend.username})</option>)}
-          </select>
-        </label>
-        {friendsMessage && <p className="status-message" role="alert">{friendsMessage}</p>}
-        {!areFriendsLoading && !friendsMessage && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
-        <button type="button" onClick={() => void loadFriends()} disabled={areFriendsLoading || isBusy}>Refresh friends</button>
-        <label>
-          View duration
-          <select value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))}>
-            {[1, 2, 5, 10].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
-          </select>
-        </label>
-        <button type="submit" disabled={isBusy}>
-          {isBusy ? 'Sending...' : 'Send Blink'}
-        </button>
+        <div className="destination-actions" aria-label="Choose where to share this photo">
+          <button type="button" onClick={() => void handlePostToStory()} disabled={isBusy || !image}>
+            {isBusy ? 'Working...' : 'Post to Story'}
+          </button>
+          <span>or</span>
+          <button type="button" onClick={() => setIsFriendSendOpen(true)} disabled={isBusy || !image}>
+            Send to a friend
+          </button>
+        </div>
+        {isFriendSendOpen && <div className="friend-send-options">
+          <label>
+            Friend
+            <select
+              value={recipientUid}
+              onChange={(event) => setRecipientUid(event.target.value)}
+              disabled={areFriendsLoading || friends.length === 0 || isBusy}
+              required
+            >
+              <option value="">{areFriendsLoading ? 'Loading friends...' : 'Choose a friend'}</option>
+              {friends.map((friend) => <option key={friend.uid} value={friend.uid}>{friend.displayName} (@{friend.username})</option>)}
+            </select>
+          </label>
+          {friendsMessage && <p className="status-message" role="alert">{friendsMessage}</p>}
+          {!areFriendsLoading && !friendsMessage && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
+          <button type="button" onClick={() => void loadFriends()} disabled={areFriendsLoading || isBusy}>Refresh friends</button>
+          <label>
+            View duration
+            <select value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))}>
+              {[1, 2, 5, 10].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
+            </select>
+          </label>
+          <button type="submit" disabled={isBusy}>
+            {isBusy ? 'Sending...' : 'Send Blink'}
+          </button>
+        </div>}
       </form>}
       {message && <p className="status-message" role="status">{message}</p>}
     </section>

@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth'
 import { BlinkComposer } from '../features/send/BlinkComposer'
 import { InboxPanel } from '../features/inbox/InboxPanel'
 import { RelationshipPanel } from '../features/friends/RelationshipPanel'
+import { StoryPanel } from '../features/stories/StoryPanel'
 
 interface AuthenticatedContentProps {
   user: User
@@ -16,6 +17,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   return (
     <>
       <BlinkComposer user={user} />
+      <StoryPanel user={user} />
       <RelationshipPanel user={user} />
       <InboxPanel user={user} />
     </>

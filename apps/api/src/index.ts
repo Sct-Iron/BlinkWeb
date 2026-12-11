@@ -7,6 +7,10 @@ import {
   imageAccessRequestSchema,
   imageAccessResponseSchema,
   inboxResponseSchema,
+  createStoryResponseSchema,
+  deleteStoryResponseSchema,
+  storiesResponseSchema,
+  storySchema,
 } from '@blinkweb/shared'
 import { parseBearerToken, verifyFirebaseIdToken, type AuthenticatedUser } from './auth.ts'
 import { BlinkDurableObject } from './blink-object.ts'
@@ -15,6 +19,7 @@ import { createFirestoreStore } from './firestore/rest-store.ts'
 import { hashImageToken } from './image-token.ts'
 import { createSupabaseMediaStore } from './media-store.ts'
 import { MediaValidationError, validateUploadedMedia } from './media-validation.ts'
+import type { ScheduledController } from '@cloudflare/workers-types'
 
 export type { Env } from './env.ts'
 export { BlinkDurableObject }
@@ -22,6 +27,8 @@ export { BlinkDurableObject }
 const preflightMaxAgeSeconds = 600
 const internalSecretHeader = 'X-Blink-Internal-Secret'
 const requestIdPattern = /^[A-Za-z0-9._-]{1,64}$/
+const storyCleanupRetryBaseMs = 60_000
+const storyCleanupRetryMaxMs = 60 * 60 * 1000
 
 function getRequestId(request: Request): string {
   const supplied = request.headers.get('X-Request-ID')?.trim()
@@ -55,7 +62,7 @@ function withCors(response: Response, origin: string | null, isPreflight = false
   headers.append('Vary', 'Origin')
   if (origin) headers.set('Access-Control-Allow-Origin', origin)
   headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Image-Token')
-  headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  headers.set('Access-Control-Allow-Methods', 'DELETE, GET, POST, OPTIONS')
   headers.set('Access-Control-Expose-Headers', 'X-Request-ID')
   if (isPreflight) headers.set('Access-Control-Max-Age', String(preflightMaxAgeSeconds))
   return new Response(response.body, { status: response.status, headers })
@@ -144,6 +151,11 @@ async function forwardTransition(
 async function deriveBlinkId(senderId: string, idempotencyKey: string): Promise<string> {
   const digest = await hashImageToken(`${senderId}:${idempotencyKey}`)
   return `blink-${digest.slice(0, 32)}`
+}
+
+async function deriveStoryId(ownerId: string, idempotencyKey: string): Promise<string> {
+  const digest = await hashImageToken(`story:${ownerId}:${idempotencyKey}`)
+  return `story-${digest.slice(0, 32)}`
 }
 
 async function createBlink(request: Request, env: Env, sender: AuthenticatedUser, origin: string | null): Promise<Response> {
@@ -273,6 +285,256 @@ async function getImage(request: Request, env: Env, actor: AuthenticatedUser, bl
   return withCors(new Response(object.body, { headers }), origin)
 }
 
+async function createStory(request: Request, env: Env, owner: AuthenticatedUser, origin: string | null): Promise<Response> {
+  const mediaStore = createSupabaseMediaStore(env)
+  const form = await request.formData()
+  const image = form.get('image')
+  if (!image || typeof image === 'string' || typeof image !== 'object') return errorResponse('INVALID_INPUT', 'An image file is required.', 400, origin)
+
+  const idempotencyKey = form.get('idempotencyKey')
+  if (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(idempotencyKey)) {
+    return errorResponse('INVALID_INPUT', 'A valid idempotency key is required.', 400, origin)
+  }
+
+  const imageFile = image as File
+  let validatedMedia: { contentType: string }
+  try {
+    validatedMedia = await validateUploadedMedia(imageFile)
+  } catch (error) {
+    if (error instanceof MediaValidationError) return errorResponse('INVALID_INPUT', error.message, 400, origin)
+    throw error
+  }
+
+  const storyId = await deriveStoryId(owner.uid, idempotencyKey)
+  const objectKey = `stories/${owner.uid}/${storyId}/image`
+  const firestore = createFirestoreStore(env)
+  const existing = await firestore.getStory(storyId)
+  if (existing) {
+    if (existing.ownerId !== owner.uid || existing.idempotencyKey !== idempotencyKey || existing.contentType !== validatedMedia.contentType || existing.sizeBytes !== imageFile.size) {
+      return errorResponse('CONFLICT', 'The idempotency key was already used with different Story data.', 409, origin)
+    }
+    return jsonResponse(createStoryResponseSchema.parse({ storyId: existing.storyId, expiresAt: existing.expiresAt }), 200, origin)
+  }
+
+  const createdAt = Date.now()
+  const expiresAt = createdAt + 24 * 60 * 60 * 1000
+  const story = storySchema.parse({
+    storyId,
+    ownerId: owner.uid,
+    objectKey,
+    contentType: validatedMedia.contentType,
+    sizeBytes: imageFile.size,
+    audience: 'FRIENDS',
+    createdAt,
+    expiresAt,
+    status: 'ACTIVE',
+    cleanupStatus: 'PENDING',
+    cleanupAttempts: 0,
+    nextCleanupAt: expiresAt,
+    idempotencyKey,
+    version: 1,
+  })
+
+  try {
+    await mediaStore.put(objectKey, imageFile.stream(), validatedMedia.contentType, false)
+  } catch (error) {
+    console.error('Story media upload failed.', {
+      storyId,
+      operation: 'put',
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('UNAVAILABLE', 'Story media storage is temporarily unavailable.', 503, origin)
+  }
+
+  try {
+    const created = await firestore.createStory(story)
+    if (!created) {
+      const raced = await firestore.getStory(storyId)
+      if (!raced || raced.ownerId !== owner.uid || raced.idempotencyKey !== idempotencyKey || raced.contentType !== story.contentType || raced.sizeBytes !== story.sizeBytes) {
+        return errorResponse('CONFLICT', 'The idempotency key was already used with different Story data.', 409, origin)
+      }
+      return jsonResponse(createStoryResponseSchema.parse({ storyId: raced.storyId, expiresAt: raced.expiresAt }), 200, origin)
+    }
+  } catch (error) {
+    try {
+      await mediaStore.delete(objectKey)
+    } catch (cleanupError) {
+      console.error('Failed to remove media after Story metadata failure.', {
+        storyId,
+        operation: 'delete',
+        reason: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+      })
+    }
+    console.error('Story metadata creation failed.', {
+      storyId,
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('UNAVAILABLE', 'Story creation is temporarily unavailable.', 503, origin)
+  }
+
+  return jsonResponse(createStoryResponseSchema.parse({ storyId, expiresAt }), 201, origin)
+}
+
+async function listStories(env: Env, viewer: AuthenticatedUser, origin: string | null): Promise<Response> {
+  const firestore = createFirestoreStore(env)
+  const now = Date.now()
+  const candidates = await firestore.listStories(50, 'ACTIVE')
+  const visible = await Promise.all(candidates.map(async (story) => {
+    if (story.status !== 'ACTIVE' || story.expiresAt <= now) return null
+    if (!(await firestore.canViewerAccessStory(viewer.uid, story.ownerId))) return null
+    const owner = await firestore.getPublicProfile(story.ownerId)
+    if (!owner) return null
+    return {
+      storyId: story.storyId,
+      owner,
+      contentType: story.contentType,
+      createdAt: story.createdAt,
+      expiresAt: story.expiresAt,
+      isOwner: story.ownerId === viewer.uid,
+    }
+  }))
+
+  return jsonResponse(storiesResponseSchema.parse({
+    items: visible.filter((item): item is NonNullable<typeof item> => item !== null),
+  }), 200, origin)
+}
+
+async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: string, origin: string | null): Promise<Response> {
+  const firestore = createFirestoreStore(env)
+  const story = await firestore.getStory(storyId)
+  if (!story) return errorResponse('NOT_FOUND', 'Story not found.', 404, origin)
+
+  if (story.status !== 'ACTIVE' || story.expiresAt <= Date.now()) {
+    return errorResponse('GONE', 'Story is no longer available.', 410, origin)
+  }
+  if (!(await firestore.canViewerAccessStory(viewer.uid, story.ownerId))) {
+    return errorResponse('FORBIDDEN', 'Access to this Story is forbidden.', 403, origin)
+  }
+
+  let object
+  try {
+    object = await createSupabaseMediaStore(env).get(story.objectKey)
+  } catch (error) {
+    console.error('Story media retrieval failed.', {
+      storyId,
+      operation: 'get',
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('UNAVAILABLE', 'Story media is temporarily unavailable.', 503, origin)
+  }
+  if (!object) return errorResponse('GONE', 'Story media is no longer available.', 410, origin)
+
+  const headers = new Headers({
+    'Content-Type': story.contentType,
+    'Cache-Control': 'no-store',
+  })
+  if (object.contentLength !== null) headers.set('Content-Length', String(object.contentLength))
+  return withCors(new Response(object.body, { headers }), origin)
+}
+
+async function deleteStory(env: Env, owner: AuthenticatedUser, storyId: string, origin: string | null): Promise<Response> {
+  const firestore = createFirestoreStore(env)
+  const story = await firestore.getStory(storyId)
+  if (!story) return errorResponse('NOT_FOUND', 'Story not found.', 404, origin)
+  if (story.ownerId !== owner.uid) return errorResponse('FORBIDDEN', 'Only the Story owner can delete it.', 403, origin)
+
+  if (story.status === 'EXPIRED') {
+    return jsonResponse(deleteStoryResponseSchema.parse({ storyId: story.storyId, status: story.status }), 200, origin)
+  }
+
+  const now = Date.now()
+  const expiredStory = storySchema.parse({
+    ...story,
+    status: 'EXPIRED',
+    cleanupStatus: 'PENDING',
+    cleanupAttempts: story.cleanupAttempts + 1,
+    nextCleanupAt: now,
+    version: story.version + 1,
+  })
+  if (!(await firestore.updateStoryIfVersion(expiredStory, story.version))) {
+    const current = await firestore.getStory(storyId)
+    if (!current || current.ownerId !== owner.uid) return errorResponse('CONFLICT', 'The Story changed while it was being deleted.', 409, origin)
+    return jsonResponse(deleteStoryResponseSchema.parse({ storyId: current.storyId, status: 'EXPIRED' }), 200, origin)
+  }
+
+  try {
+    await createSupabaseMediaStore(env).delete(expiredStory.objectKey)
+  } catch (error) {
+    console.error('Story early-deletion cleanup failed.', {
+      storyId,
+      operation: 'delete',
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return jsonResponse(deleteStoryResponseSchema.parse({ storyId, status: 'EXPIRED' }), 202, origin)
+  }
+
+  const completedStory = storySchema.parse({
+    ...expiredStory,
+    cleanupStatus: 'COMPLETE',
+    version: expiredStory.version + 1,
+  })
+  if (!(await firestore.updateStoryIfVersion(completedStory, expiredStory.version))) {
+    console.error('Story cleanup completed but metadata update conflicted.', { storyId })
+  }
+  return jsonResponse(deleteStoryResponseSchema.parse({ storyId, status: 'EXPIRED' }), 200, origin)
+}
+
+export async function cleanupStories(env: Env, now = Date.now()): Promise<void> {
+  const firestore = createFirestoreStore(env)
+  const [expiredByTime, explicitlyExpired] = await Promise.all([
+    firestore.listStories(50, undefined, now),
+    firestore.listStories(50, 'EXPIRED'),
+  ])
+  const candidates = new Map(expiredByTime.concat(explicitlyExpired).map((story) => [story.storyId, story]))
+
+  for (const candidate of candidates.values()) {
+    let story = candidate
+    if (story.status === 'ACTIVE') {
+      if (story.expiresAt > now) continue
+      const pending = storySchema.parse({
+        ...story,
+        status: 'EXPIRED',
+        cleanupStatus: 'PENDING',
+        cleanupAttempts: story.cleanupAttempts + 1,
+        nextCleanupAt: now,
+        version: story.version + 1,
+      })
+      if (!(await firestore.updateStoryIfVersion(pending, story.version))) continue
+      story = pending
+    } else if (story.cleanupStatus === 'COMPLETE' || story.nextCleanupAt > now) {
+      continue
+    }
+
+    try {
+      await createSupabaseMediaStore(env).delete(story.objectKey)
+    } catch (error) {
+      const retryDelay = Math.min(
+        storyCleanupRetryMaxMs,
+        storyCleanupRetryBaseMs * 2 ** Math.min(story.cleanupAttempts - 1, 6),
+      )
+      const retry = storySchema.parse({ ...story, nextCleanupAt: now + retryDelay, version: story.version + 1 })
+      await firestore.updateStoryIfVersion(retry, story.version)
+      console.error('Story cleanup failed; retry scheduled.', {
+        storyId: story.storyId,
+        operation: 'delete',
+        retryAt: retry.nextCleanupAt,
+        reason: error instanceof Error ? error.message : String(error),
+      })
+      continue
+    }
+
+    const complete = storySchema.parse({
+      ...story,
+      cleanupStatus: 'COMPLETE',
+      nextCleanupAt: now,
+      version: story.version + 1,
+    })
+    if (!(await firestore.updateStoryIfVersion(complete, story.version))) {
+      console.error('Story cleanup completed but metadata update conflicted.', { storyId: story.storyId })
+    }
+  }
+}
+
 async function getInbox(env: Env, user: AuthenticatedUser, origin: string | null): Promise<Response> {
   const items = await createFirestoreStore(env).listInbox(user.uid)
   return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin)
@@ -316,6 +578,32 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
       return finish(await createBlink(request, env, user, origin))
     }
 
+    if (request.method === 'POST' && url.pathname === '/stories') {
+      const user = await authenticate(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await createStory(request, env, user, origin))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/stories') {
+      const user = await authenticate(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await listStories(env, user, origin))
+    }
+
+    const storyImageMatch = /^\/stories\/([^/]+)\/image$/.exec(url.pathname)
+    if (request.method === 'GET' && storyImageMatch) {
+      const user = await authenticate(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await getStoryImage(env, user, storyImageMatch[1], origin))
+    }
+
+    const storyMatch = /^\/stories\/([^/]+)$/.exec(url.pathname)
+    if (request.method === 'DELETE' && storyMatch) {
+      const user = await authenticate(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await deleteStory(env, user, storyMatch[1], origin))
+    }
+
     if (request.method === 'GET' && url.pathname === '/inbox') {
       const user = await authenticate(request, env, origin)
       if (user instanceof Response) return finish(user)
@@ -347,4 +635,9 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
 }
 
-export default { fetch: handleRequest }
+export async function scheduled(controller: ScheduledController, env: Env): Promise<void> {
+  console.log('Story cleanup scheduled.', { cron: controller.cron })
+  await cleanupStories(env)
+}
+
+export default { fetch: handleRequest, scheduled }

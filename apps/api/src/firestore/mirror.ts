@@ -1,4 +1,4 @@
-import { mirrorOutboxEntrySchema, type BlinkRecord, type InboxItem, type MirrorOutboxEntry } from '@blinkweb/shared'
+import { mirrorOutboxEntrySchema, type BlinkRecord, type InboxItem, type MirrorOutboxEntry, type Story } from '@blinkweb/shared'
 
 export interface BlinkMirror {
   blinkId: string
@@ -23,6 +23,15 @@ export interface BlinkAuthorizationReader {
   authorizeBlinkRecipient(senderId: string, recipientInput: string): Promise<string | null>
 }
 
+export interface StoryStore {
+  getStory(storyId: string): Promise<Story | null>
+  createStory(story: Story): Promise<boolean>
+  listStories(limit: number, status?: Story['status'], expiresAtBefore?: number): Promise<Story[]>
+  canViewerAccessStory(viewerId: string, ownerId: string): Promise<boolean>
+  getPublicProfile(uid: string): Promise<{ username: string; displayName: string; photoURL: string | null } | null>
+  updateStoryIfVersion(story: Story, expectedVersion: number): Promise<boolean>
+}
+
 export interface BlinkMirrorStore extends BlinkMirrorWriter, BlinkInboxReader {}
 
 export function mirrorFromOutbox(entry: MirrorOutboxEntry, record: BlinkRecord): BlinkMirror {
@@ -39,7 +48,7 @@ export function mirrorFromOutbox(entry: MirrorOutboxEntry, record: BlinkRecord):
   }
 }
 
-export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuthorizationReader {
+export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuthorizationReader, StoryStore {
   async upsertBlink(): Promise<void> {
     throw new Error('Firestore mirror is not configured.')
   }
@@ -50,5 +59,29 @@ export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuth
 
   async authorizeBlinkRecipient(): Promise<string | null> {
     throw new Error('Firestore relationship authorization is not configured.')
+  }
+
+  async getStory(): Promise<Story | null> {
+    throw new Error('Firestore Story storage is not configured.')
+  }
+
+  async createStory(): Promise<boolean> {
+    throw new Error('Firestore Story storage is not configured.')
+  }
+
+  async listStories(): Promise<Story[]> {
+    throw new Error('Firestore Story storage is not configured.')
+  }
+
+  async canViewerAccessStory(): Promise<boolean> {
+    throw new Error('Firestore relationship authorization is not configured.')
+  }
+
+  async getPublicProfile(): Promise<{ username: string; displayName: string; photoURL: string | null }> {
+    throw new Error('Firestore profile storage is not configured.')
+  }
+
+  async updateStoryIfVersion(): Promise<boolean> {
+    throw new Error('Firestore Story storage is not configured.')
   }
 }

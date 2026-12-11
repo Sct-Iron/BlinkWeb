@@ -7,6 +7,9 @@
     "CORS_ORIGINS": "http://localhost:5173,https://blink-web01.vercel.app",
     "SUPABASE_STORAGE_BUCKET": "blink-media"
   },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
   "durable_objects": {
     "bindings": [
       { "name": "BLINKS", "class_name": "BlinkDurableObject" }

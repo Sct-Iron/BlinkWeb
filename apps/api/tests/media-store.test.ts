@@ -59,6 +59,24 @@ describe('Supabase media store', () => {
     }
   })
 
+  it('supports create-only uploads for idempotent Story creation', async () => {
+    const originalFetch = globalThis.fetch
+    let request: { init?: RequestInit } | undefined
+    globalThis.fetch = async (input, init) => {
+      request = { init }
+      assert.equal(String(input), 'https://project.supabase.co/storage/v1/object/blink-media/stories/story-1/image')
+      return new Response('{}', { status: 200 })
+    }
+
+    try {
+      await new SupabaseMediaStore(environment).put('stories/story-1/image', body(), 'image/webp', false)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+
+    assert.equal(new Headers(request?.init?.headers).get('x-upsert'), 'false')
+  })
+
   it('returns null for a missing object', async () => {
     const originalFetch = globalThis.fetch
     globalThis.fetch = async () => new Response('{}', { status: 404 })

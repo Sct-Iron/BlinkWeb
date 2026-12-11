@@ -15,6 +15,23 @@ const mirror = {
   version: 1,
 }
 
+const story = {
+  storyId: 'story-1',
+  ownerId: 'owner-1',
+  objectKey: 'stories/owner-1/story-1/image',
+  contentType: 'image/webp' as const,
+  sizeBytes: 100,
+  audience: 'FRIENDS' as const,
+  createdAt: 1_000,
+  expiresAt: 86_401_000,
+  status: 'ACTIVE' as const,
+  cleanupStatus: 'PENDING' as const,
+  cleanupAttempts: 0,
+  nextCleanupAt: 86_401_000,
+  idempotencyKey: 'story-request-1',
+  version: 1,
+}
+
 function privateKey(): string {
   const { privateKey: key } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   return key.export({ type: 'pkcs8', format: 'pem' }).toString()
@@ -208,6 +225,59 @@ describe('Firestore mirror REST adapter', () => {
     try {
       const store = new FirestoreRestStore('project-1', 'username@example.com', privateKey())
       assert.equal(await store.authorizeBlinkRecipient('alice', ' Bob '), 'user-b')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('creates and lists strict Story metadata', async () => {
+    const originalFetch = globalThis.fetch
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    globalThis.fetch = async (input, init) => {
+      const url = String(input)
+      calls.push({ url, init })
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'access-token', expires_in: 3600 }), { status: 200 })
+      }
+      if (init?.method === 'PATCH') return new Response('{}', { status: 200 })
+      if (init?.method === 'POST') return new Response(JSON.stringify([{ document: { fields: {
+        storyId: { stringValue: story.storyId }, ownerId: { stringValue: story.ownerId }, objectKey: { stringValue: story.objectKey },
+        contentType: { stringValue: story.contentType }, sizeBytes: { integerValue: String(story.sizeBytes) }, audience: { stringValue: story.audience },
+        createdAt: { integerValue: String(story.createdAt) }, expiresAt: { integerValue: String(story.expiresAt) }, status: { stringValue: story.status },
+        cleanupStatus: { stringValue: story.cleanupStatus }, cleanupAttempts: { integerValue: String(story.cleanupAttempts) }, nextCleanupAt: { integerValue: String(story.nextCleanupAt) },
+        idempotencyKey: { stringValue: story.idempotencyKey }, version: { integerValue: String(story.version) },
+      } } }]), { status: 200 })
+      return new Response('{}', { status: 404 })
+    }
+
+    try {
+      const store = new FirestoreRestStore('project-1', 'stories@example.com', privateKey())
+      assert.equal(await store.createStory(story), true)
+      const items = await store.listStories(50, 'ACTIVE')
+      assert.deepEqual(items, [story])
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+
+    assert.equal(calls.some((call) => call.init?.method === 'PATCH' && call.url.includes('/stories/story-1')), true)
+    const query = calls.find((call) => call.init?.method === 'POST' && call.url.endsWith('/documents:runQuery'))
+    assert.match(String(query?.init?.body), /"collectionId":"stories"/)
+  })
+
+  it('checks both friendship directions and blocks for Story access', async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = async (input) => {
+      const url = String(input)
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'access-token', expires_in: 3600 }), { status: 200 })
+      }
+      if (url.includes('/friends/viewer/list/owner') || url.includes('/friends/owner/list/viewer')) return new Response('{}', { status: 200 })
+      return new Response('{}', { status: 404 })
+    }
+
+    try {
+      const store = new FirestoreRestStore('project-1', 'story-auth@example.com', privateKey())
+      assert.equal(await store.canViewerAccessStory('viewer', 'owner'), true)
     } finally {
       globalThis.fetch = originalFetch
     }

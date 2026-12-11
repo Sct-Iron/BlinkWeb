@@ -137,6 +137,20 @@ The Worker must authenticate the caller, load the metadata, check server-side ex
 
 The Supabase bucket must remain private. Do not return public Supabase URLs.
 
+### Owner deletion before expiry
+
+Add an authenticated owner-only route:
+
+```text
+DELETE /stories/:storyId
+```
+
+The Worker must verify the Firebase ID token, derive the caller identity from it, and load the Story metadata. It must return `404` when the Story does not exist and `403` when the caller is not the owner.
+
+For an active Story, deletion must atomically mark the record as `EXPIRED` with `cleanupStatus: 'PENDING'`. This immediately denies subsequent image requests, even if physical deletion has not completed. The Worker then attempts Supabase deletion through the same cleanup path used by natural expiration, marks cleanup complete only after deletion succeeds, and schedules a retry when deletion fails.
+
+Deletion must be idempotent. Repeating the request for an already-expired Story owned by the caller must not recreate the Story or create duplicate cleanup work. Keep metadata until object deletion succeeds so failed cleanup remains discoverable and retryable. The client must never delete directly from Supabase or delete another user's Story.
+
 ### 8.6 — Expiry and cleanup
 
 Separate access expiry from physical cleanup:
@@ -151,6 +165,8 @@ For the first implementation, use a scheduled Worker cleanup job rather than one
 Cleanup should mark expired records as pending, attempt Supabase deletion, mark successful deletions complete, and retry failures using `cleanupAttempts` and `nextCleanupAt`.
 
 Do not remove metadata before successful Supabase deletion, otherwise an orphaned object may become difficult to locate and repair.
+
+Natural expiration and owner-requested deletion must share the same cleanup implementation. The only difference is what causes the record to become `EXPIRED`.
 
 ### 8.7 — Editor and composer integration
 
@@ -195,11 +211,11 @@ Cover unauthenticated creation, missing or oversized images, unsupported formats
 
 ### Cleanup tests
 
-Cover expiry marking, successful deletion, failed deletion, retry scheduling, active-record protection, and access denial while cleanup is pending.
+Cover expiry marking, owner-requested deletion, unauthorized deletion, idempotent repeated deletion, successful deletion, failed deletion, retry scheduling, active-record protection, and access denial while cleanup is pending.
 
 ### Browser tests
 
-Cover editor-to-Story flow, confirmation before upload, failed-post preservation, idempotent retry, successful cleanup, tray states, viewer object URL cleanup, viewer expiry, and refresh during creation or viewing.
+Cover editor-to-Story flow, confirmation before upload, failed-post preservation, idempotent retry, owner deletion, unauthorized deletion, successful cleanup, tray states, viewer object URL cleanup, viewer expiry, and refresh during creation or viewing.
 
 ## Security requirements
 
@@ -209,6 +225,8 @@ Cover editor-to-Story flow, confirmation before upload, failed-post preservation
 - Keep Supabase Storage private.
 - Generate object keys server-side.
 - Check expiry using server time.
+- Allow only the Story owner to request early deletion.
+- Make early deletion immediately deny media access and reuse retryable cleanup.
 - Keep cleanup fields server-controlled.
 - Do not log Firebase tokens, image tokens, private keys, image bytes, or multipart bodies.
 - Add rate limits before production launch.
@@ -237,12 +255,15 @@ Then manually verify:
 9. Confirm expired image access returns `410`.
 10. Confirm Supabase cleanup succeeds.
 11. Force cleanup failure and verify retry behavior.
-12. Refresh during Story creation and viewing.
-13. Confirm temporary object URLs and state are cleaned up.
+12. Delete an active Story as its owner and confirm it disappears immediately.
+13. Confirm another user cannot delete or access that Story.
+14. Repeat the delete request and confirm it is idempotent.
+15. Refresh during Story creation and viewing.
+16. Confirm temporary object URLs and state are cleaned up.
 
 ## Definition of done
 
-Phase 8 is complete when Stories can be created from the existing capture/editor flow, uploads are authenticated and idempotent, visibility is enforced server-side, Supabase Storage remains private, expired Stories cannot be read, cleanup is retryable, viewer resources are released, automated checks pass, and two-account manual verification succeeds.
+Phase 8 is complete when Stories can be created from the existing capture/editor flow, owners can delete them before expiry, uploads and deletion are authenticated and idempotent, visibility is enforced server-side, Supabase Storage remains private, expired or deleted Stories cannot be read, cleanup is retryable, viewer resources are released, automated checks pass, and two-account manual verification succeeds.
 
 The architectural boundary is:
 
