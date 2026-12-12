@@ -4,10 +4,10 @@ import { validateImageFile } from './image'
 
 interface CameraPanelProps {
   onCaptured: (file: File) => void
-  onCancel: () => void
+  onChooseFile: () => void
 }
 
-export function CameraPanel({ onCaptured, onCancel }: CameraPanelProps) {
+export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
   const {
     videoRef,
     state,
@@ -42,7 +42,7 @@ export function CameraPanel({ onCaptured, onCancel }: CameraPanelProps) {
     <div className="camera-panel">
       <div className="camera-heading">
         <h3>Take a photo</h3>
-        <button type="button" onClick={onCancel}>Use file instead</button>
+        <button type="button" onClick={onChooseFile}>Use file instead</button>
       </div>
       <video
         ref={videoRef}

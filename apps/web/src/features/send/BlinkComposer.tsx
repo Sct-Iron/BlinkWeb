@@ -173,7 +173,10 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
         <Suspense fallback={<p className="status-message" role="status">Loading camera...</p>}>
           <CameraPanel
             onCaptured={openEditor}
-            onCancel={() => setIsCameraOpen(false)}
+            onChooseFile={() => {
+              setIsCameraOpen(false)
+              fileInputRef.current?.click()
+            }}
           />
         </Suspense>
       ) : editorSource ? (
