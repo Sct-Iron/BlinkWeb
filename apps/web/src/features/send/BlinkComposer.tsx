@@ -1,12 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { User } from 'firebase/auth'
 import { createBlink, createStory } from '../auth/apiClient'
 import { listFriends } from '../auth/friendService'
 import { getPublicProfileByUid, type UsernameSearchResult } from '../auth/usernameSearchService'
-import { CameraPanel } from '../camera/CameraPanel'
 import { createImagePreviewUrl, revokeImagePreviewUrl, validateImageFile } from '../camera/image'
-import { CanvasEditor } from '../editor/components/CanvasEditor'
 import type { EditorResult } from '../editor/types'
+
+const CameraPanel = lazy(async () => {
+  const module = await import('../camera/CameraPanel')
+  return { default: module.CameraPanel }
+})
+
+const CanvasEditor = lazy(async () => {
+  const module = await import('../editor/components/CanvasEditor')
+  return { default: module.CanvasEditor }
+})
 
 interface BlinkComposerProps {
   user: User
@@ -162,12 +170,16 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     <section className="composer-panel" aria-labelledby="composer-title">
       <h2 id="composer-title">Send a Blink</h2>
       {isCameraOpen ? (
-        <CameraPanel
-          onCaptured={openEditor}
-          onCancel={() => setIsCameraOpen(false)}
-        />
+        <Suspense fallback={<p className="status-message" role="status">Loading camera...</p>}>
+          <CameraPanel
+            onCaptured={openEditor}
+            onCancel={() => setIsCameraOpen(false)}
+          />
+        </Suspense>
       ) : editorSource ? (
-        <CanvasEditor source={editorSource} onDone={handleEditorDone} onDiscard={discardImage} />
+        <Suspense fallback={<p className="status-message" role="status">Loading image editor...</p>}>
+          <CanvasEditor source={editorSource} onDone={handleEditorDone} onDiscard={discardImage} />
+        </Suspense>
       ) : (
         <button type="button" onClick={() => setIsCameraOpen(true)} disabled={isBusy}>Use camera</button>
       )}

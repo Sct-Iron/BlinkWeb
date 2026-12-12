@@ -1,8 +1,13 @@
+import { lazy, Suspense } from 'react'
 import { AppShell } from './AppShell'
-import { AuthenticatedContent } from './AuthenticatedContent'
 import { AuthPanel } from '../features/auth/AuthPanel'
 import { AuthProvider } from '../features/auth/AuthContext'
 import { useAuth } from '../features/auth/useAuth'
+
+const AuthenticatedContent = lazy(async () => {
+  const module = await import('./AuthenticatedContent')
+  return { default: module.AuthenticatedContent }
+})
 
 function AuthenticatedApp() {
   const { status, user } = useAuth()
@@ -18,7 +23,9 @@ function AuthenticatedApp() {
         </p>
         <AuthPanel />
         {status === 'ready' && user ? (
-          <AuthenticatedContent key={user.uid} user={user} />
+          <Suspense fallback={<p className="status-message" role="status">Loading your BlinkWeb workspace...</p>}>
+            <AuthenticatedContent key={user.uid} user={user} />
+          </Suspense>
         ) : null}
       </main>
     </AppShell>

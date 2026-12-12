@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { getFirebaseAuth, isFirebaseConfigured } from './authClient'
-import { subscribeToProfile, type BootstrapProfile } from './profileService'
+import type { BootstrapProfile } from './profileService'
 import { signOutCurrentUser } from './authService'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authState'
 
@@ -36,7 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       setStatus('loading')
-      try {
+      void import('./profileService').then(({ subscribeToProfile }) => {
+        if (sessionVersion !== sessionVersionRef.current) return
         profileUnsubscribeRef.current = subscribeToProfile(
           nextUser,
           (nextProfile) => {
@@ -50,10 +51,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error('Profile bootstrap failed.', { reason: profileError.message })
           },
         )
-      } catch (profileError) {
+      }).catch((profileError: unknown) => {
         if (sessionVersion !== sessionVersionRef.current) return
         setError(profileError instanceof Error ? profileError.message : 'Firestore is not configured.')
-      }
+      })
     })
     return () => {
       sessionVersionRef.current += 1

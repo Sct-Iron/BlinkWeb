@@ -28537,7 +28537,7 @@ async function getInbox(env, user, origin) {
   return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin);
 }
 __name(getInbox, "getInbox");
-async function handleRequest(request, env) {
+async function handleRequest(request, env, dependencies = {}) {
   let origin = null;
   const requestId = getRequestId(request);
   const startedAt = Date.now();
@@ -28560,47 +28560,48 @@ async function handleRequest(request, env) {
     origin = getRequestOrigin(request, env);
     if (request.method === "OPTIONS")
       return finish(withCors(new Response(null, { status: 204 }), origin, true));
+    const authenticateRequest = dependencies.authenticate ?? authenticate;
     const pathMatch = /^\/blinks\/([^/]+)(?:\/(claim|ack|close|image))?$/.exec(url2.pathname);
     if (request.method === "GET" && url2.pathname === "/health") {
-      const user = await authenticate(request, env, origin);
+      const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response)
         return finish(user);
       return finish(jsonResponse(healthResponseSchema.parse({ ok: true, userId: user.uid }), 200, origin));
     }
     if (request.method === "POST" && url2.pathname === "/blinks") {
-      const user = await authenticate(request, env, origin);
+      const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response)
         return finish(user);
       return finish(await createBlink(request, env, user, origin));
     }
     if (request.method === "POST" && url2.pathname === "/stories") {
-      const user = await authenticate(request, env, origin);
+      const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response)
         return finish(user);
       return finish(await createStory(request, env, user, origin));
     }
     if (request.method === "GET" && url2.pathname === "/stories") {
-      const user = await authenticate(request, env, origin);
+      const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response)
         return finish(user);
       return finish(await listStories(env, user, origin));
     }
     const storyImageMatch = /^\/stories\/([^/]+)\/image$/.exec(url2.pathname);
     if (request.method === "GET" && storyImageMatch) {
-      const user = await authenticate(request, env, origin);
+      const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response)
         return finish(user);
       return finish(await getStoryImage(env, user, storyImageMatch[1], origin));
     }
     const storyMatch = /^\/stories\/([^/]+)$/.exec(url2.pathname);
     if (request.method === "DELETE" && storyMatch) {
-      const user = await authenticate(request, env, origin);
+      const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response)
         return finish(user);
       return finish(await deleteStory(env, user, storyMatch[1], origin));
     }
     if (request.method === "GET" && url2.pathname === "/inbox") {
-      const user = await authenticate(request, env, origin);
+      const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response)
         return finish(user);
       return finish(await getInbox(env, user, origin));

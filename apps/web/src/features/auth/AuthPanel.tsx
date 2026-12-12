@@ -1,9 +1,13 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { isFirebaseConfigured } from './authClient'
 import { useAuth } from './useAuth'
 import { mapAuthError } from './authErrors'
 import { requestPasswordReset, signInWithEmail, signInWithGoogle, signUpWithEmail } from './authService'
-import { UsernameSetup } from './UsernameSetup'
+
+const UsernameSetup = lazy(async () => {
+  const module = await import('./UsernameSetup')
+  return { default: module.UsernameSetup }
+})
 
 export function AuthPanel() {
   const { status, user, profile, error, signOut } = useAuth()
@@ -34,7 +38,11 @@ export function AuthPanel() {
 
   if (user) {
     if (status === 'needsUsername') {
-      return <UsernameSetup user={user} onSignOut={signOut} />
+      return (
+        <Suspense fallback={<p className="status-message" role="status">Loading profile setup...</p>}>
+          <UsernameSetup user={user} onSignOut={signOut} />
+        </Suspense>
+      )
     }
 
     return (

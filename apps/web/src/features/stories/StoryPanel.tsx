@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ChangeEvent } from 'react'
 import type { User } from 'firebase/auth'
 import type { StoryListItem } from '@blinkweb/shared'
 import { createStory, deleteStory, getStories, getStoryImage } from '../auth/apiClient'
 import { validateImageFile } from '../camera/image'
-import { CanvasEditor } from '../editor/components/CanvasEditor'
 import type { EditorResult } from '../editor/types'
+
+const CanvasEditor = lazy(async () => {
+  const module = await import('../editor/components/CanvasEditor')
+  return { default: module.CanvasEditor }
+})
 
 interface StoryPanelProps {
   user: User
@@ -149,7 +153,11 @@ export function StoryPanel({ user }: StoryPanelProps) {
         </label>
       </div>
 
-      {editorSource && <CanvasEditor source={editorSource} onDone={finishStoryEditing} onDiscard={discardStoryDraft} />}
+      {editorSource && (
+        <Suspense fallback={<p className="status-message" role="status">Loading image editor...</p>}>
+          <CanvasEditor source={editorSource} onDone={finishStoryEditing} onDiscard={discardStoryDraft} />
+        </Suspense>
+      )}
       {editedImage && !editorSource && (
         <div className="story-draft-actions">
           <p className="status-message">Your edited Story is ready to publish.</p>

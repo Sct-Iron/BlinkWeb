@@ -97,6 +97,10 @@ async function authenticate(request: Request, env: Env, origin: string | null): 
   }
 }
 
+export interface WorkerDependencies {
+  authenticate?: (request: Request, env: Env, origin: string | null) => Promise<AuthenticatedUser | Response>
+}
+
 function requireBinding<T>(binding: T | undefined, name: string): T {
   if (!binding) throw new Error(`${name} binding is not configured.`)
   return binding
@@ -540,7 +544,7 @@ async function getInbox(env: Env, user: AuthenticatedUser, origin: string | null
   return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin)
 }
 
-export async function handleRequest(request: Request, env: Env): Promise<Response> {
+export async function handleRequest(request: Request, env: Env, dependencies: WorkerDependencies = {}): Promise<Response> {
   let origin: string | null = null
   const requestId = getRequestId(request)
   const startedAt = Date.now()
@@ -564,48 +568,50 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     origin = getRequestOrigin(request, env)
     if (request.method === 'OPTIONS') return finish(withCors(new Response(null, { status: 204 }), origin, true))
 
+    const authenticateRequest = dependencies.authenticate ?? authenticate
+
     const pathMatch = /^\/blinks\/([^/]+)(?:\/(claim|ack|close|image))?$/.exec(url.pathname)
 
     if (request.method === 'GET' && url.pathname === '/health') {
-      const user = await authenticate(request, env, origin)
+      const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(jsonResponse(healthResponseSchema.parse({ ok: true, userId: user.uid }), 200, origin))
     }
 
     if (request.method === 'POST' && url.pathname === '/blinks') {
-      const user = await authenticate(request, env, origin)
+      const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await createBlink(request, env, user, origin))
     }
 
     if (request.method === 'POST' && url.pathname === '/stories') {
-      const user = await authenticate(request, env, origin)
+      const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await createStory(request, env, user, origin))
     }
 
     if (request.method === 'GET' && url.pathname === '/stories') {
-      const user = await authenticate(request, env, origin)
+      const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await listStories(env, user, origin))
     }
 
     const storyImageMatch = /^\/stories\/([^/]+)\/image$/.exec(url.pathname)
     if (request.method === 'GET' && storyImageMatch) {
-      const user = await authenticate(request, env, origin)
+      const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await getStoryImage(env, user, storyImageMatch[1], origin))
     }
 
     const storyMatch = /^\/stories\/([^/]+)$/.exec(url.pathname)
     if (request.method === 'DELETE' && storyMatch) {
-      const user = await authenticate(request, env, origin)
+      const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await deleteStory(env, user, storyMatch[1], origin))
     }
 
     if (request.method === 'GET' && url.pathname === '/inbox') {
-      const user = await authenticate(request, env, origin)
+      const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await getInbox(env, user, origin))
     }
