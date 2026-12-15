@@ -4,6 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-07-18",
   "vars": {
+    "FIREBASE_PROJECT_ID": "blink-web-a7cb6",
     "CORS_ORIGINS": "http://localhost:5173,https://blink-web01.vercel.app",
     "SUPABASE_STORAGE_BUCKET": "blink-media"
   },

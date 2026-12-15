@@ -1,15 +1,37 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AppShell } from './AppShell'
 import { AuthPanel } from '../features/auth/AuthPanel'
 import { AuthProvider } from '../features/auth/AuthContext'
 import { useAuth } from '../features/auth/useAuth'
+
+const LandingPage = lazy(async () => {
+  const module = await import('../features/landing/LandingPage')
+  return { default: module.LandingPage }
+})
 
 const AuthenticatedContent = lazy(async () => {
   const module = await import('./AuthenticatedContent')
   return { default: module.AuthenticatedContent }
 })
 
-function AuthenticatedApp() {
+function usePathname() {
+  const [pathname, setPathname] = useState(() => window.location.pathname)
+
+  useEffect(() => {
+    const handlePopState = () => setPathname(window.location.pathname)
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const navigate = useCallback((nextPath: string) => {
+    window.history.pushState({}, '', nextPath)
+    setPathname(nextPath)
+  }, [])
+
+  return { pathname, navigate }
+}
+
+function Workspace() {
   const { status, user } = useAuth()
 
   return (
@@ -30,6 +52,28 @@ function AuthenticatedApp() {
       </main>
     </AppShell>
   )
+}
+
+function AuthenticatedApp() {
+  const { status, user } = useAuth()
+  const { pathname, navigate } = usePathname()
+
+  useEffect(() => {
+    if (pathname === '/auth' && user && status !== 'loading') navigate('/app')
+    if (pathname === '/app' && !user && status === 'signedOut') navigate('/auth')
+  }, [navigate, pathname, status, user])
+
+  if (pathname === '/auth') {
+    if (status === 'loading' && !user) return <div className="landing-loading" role="status">Loading BlinkWeb...</div>
+    return <AuthPanel />
+  }
+
+  if (pathname === '/app') {
+    if (status === 'loading' && !user) return <div className="landing-loading" role="status">Loading BlinkWeb...</div>
+    return user ? <Workspace /> : <div className="landing-loading" role="status">Taking you to sign in...</div>
+  }
+
+  return <Suspense fallback={<div className="landing-loading" role="status">Loading BlinkWeb...</div>}><LandingPage /></Suspense>
 }
 
 export function App() {
