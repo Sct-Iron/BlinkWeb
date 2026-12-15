@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { onAuthStateChanged, type User } from 'firebase/auth'
+import { onAuthStateChanged, reload, type User } from 'firebase/auth'
 import { getFirebaseAuth, isFirebaseConfigured } from './authClient'
 import type { BootstrapProfile } from './profileService'
 import { signOutCurrentUser } from './authService'
@@ -33,6 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null)
       if (!nextUser) {
         setStatus('signedOut')
+        return
+      }
+      if (nextUser.providerData.some((provider) => provider.providerId === 'password') && !nextUser.emailVerified) {
+        setStatus('needsVerification')
         return
       }
       setStatus('loading')
@@ -76,6 +80,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOutCurrentUser()
   }, [])
 
-  const value = useMemo<AuthContextValue>(() => ({ status, user, profile, error, signOut }), [error, profile, signOut, status, user])
+  const refreshVerification = useCallback(async () => {
+    const auth = getFirebaseAuth()
+    if (!auth?.currentUser) return false
+
+    await reload(auth.currentUser)
+    const refreshedUser = auth.currentUser
+    if (!refreshedUser || !refreshedUser.emailVerified) return false
+
+    const sessionVersion = sessionVersionRef.current + 1
+    sessionVersionRef.current = sessionVersion
+    profileUnsubscribeRef.current?.()
+    profileUnsubscribeRef.current = undefined
+    setUser(refreshedUser)
+    setProfile(null)
+    setError(null)
+    setStatus('loading')
+    void import('./profileService').then(({ subscribeToProfile }) => {
+      if (sessionVersion !== sessionVersionRef.current) return
+      profileUnsubscribeRef.current = subscribeToProfile(
+        refreshedUser,
+        (nextProfile) => {
+          if (sessionVersion !== sessionVersionRef.current) return
+          setProfile(nextProfile)
+          setStatus(nextProfile ? 'ready' : 'needsUsername')
+        },
+        () => {
+          if (sessionVersion === sessionVersionRef.current) setError('Your account profile could not be loaded. Check your connection and try again.')
+        },
+      )
+    })
+    return true
+  }, [])
+
+  const value = useMemo<AuthContextValue>(() => ({ status, user, profile, error, signOut, refreshVerification }), [error, profile, refreshVerification, signOut, status, user])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

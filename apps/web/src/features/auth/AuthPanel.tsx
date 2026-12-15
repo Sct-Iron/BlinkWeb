@@ -1,9 +1,11 @@
 import { lazy, Suspense, useId, useState, type FormEvent } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Eye, EyeOff } from 'lucide-react'
 import { BlinkLogo } from '../landing/BlinkLogo'
 import { isFirebaseConfigured } from './authClient'
 import { useAuth } from './useAuth'
 import { mapAuthError } from './authErrors'
-import { requestPasswordReset, signInWithEmail, signInWithGoogle, signUpWithEmail } from './authService'
+import { requestPasswordReset, sendVerificationEmail, signInWithEmail, signInWithGoogle, signUpWithEmail } from './authService'
 
 const UsernameSetup = lazy(async () => {
   const module = await import('./UsernameSetup')
@@ -12,21 +14,25 @@ const UsernameSetup = lazy(async () => {
 
 type AuthMode = 'signin' | 'signup' | 'reset'
 
-const copy: Record<AuthMode, { title: string; subtitle: string; action: string }> = {
-  signin: { title: 'Welcome back', subtitle: 'Sign in to share a moment with your friends.', action: 'Sign in' },
-  signup: { title: 'Create your account', subtitle: 'Start sharing photos that do not stick around.', action: 'Create account' },
-  reset: { title: 'Reset your password', subtitle: 'We will email you a link to choose a new one.', action: 'Send reset link' },
+const copy: Record<AuthMode, { title: string; subtitle: string; action: string; art: [string, string] }> = {
+  signin: { title: 'Welcome back', subtitle: 'Sign in to share a moment with your friends.', action: 'Sign in', art: ['Welcome', 'back'] },
+  signup: { title: 'Create your account', subtitle: 'Start sharing photos that do not stick around.', action: 'Create account', art: ['Join the', 'moment'] },
+  reset: { title: 'Reset your password', subtitle: 'We will email you a link to choose a new one.', action: 'Send reset link', art: ['Get back', 'in'] },
 }
 
 export function AuthPanel() {
-  const { status, user, profile, error, signOut } = useAuth()
+  const { status, user, profile, error, signOut, refreshVerification } = useAuth()
   const id = useId()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [mode, setMode] = useState<AuthMode>('signin')
+  const [wipe, setWipe] = useState(0)
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const reduceMotion = useReducedMotion() ?? false
 
   async function run(action: () => Promise<unknown>, successMessage?: string) {
     setIsBusy(true)
@@ -43,8 +49,11 @@ export function AuthPanel() {
 
   function switchMode(nextMode: AuthMode) {
     setMode(nextMode)
+    setWipe((value) => value + 1)
     setMessage('')
     setShowPassword(false)
+    setShowConfirmPassword(false)
+    setConfirmPassword('')
   }
 
   function submit(event: FormEvent) {
@@ -52,6 +61,10 @@ export function AuthPanel() {
     const normalizedEmail = email.trim()
     if (mode === 'reset') {
       void run(() => requestPasswordReset(normalizedEmail), 'If an account exists, a reset email was sent.')
+      return
+    }
+    if (mode === 'signup' && password !== confirmPassword) {
+      setMessage('Passwords do not match.')
       return
     }
     void run(() => mode === 'signup'
@@ -66,6 +79,23 @@ export function AuthPanel() {
   if (status === 'loading' && !user) return <p className="status-message">Restoring your session...</p>
 
   if (user) {
+    if (status === 'needsVerification') {
+      return (
+        <div className="auth-page">
+          <main className="auth-main auth-verification-main">
+            <div className="auth-mobile-logo"><BlinkLogo /></div>
+            <div className="auth-card" role="status">
+              <h1>Check your email</h1>
+              <p className="auth-sub">We sent a verification link to <strong>{user.email}</strong>. Verify your address, then return here.</p>
+              {message && <p className="auth-notice">{message}</p>}
+              <button type="button" className="auth-submit" disabled={isBusy} onClick={() => void run(() => refreshVerification().then((verified) => { if (!verified) throw new Error('Your email is not verified yet. Open the link in your email, then try again.') }))}>{isBusy ? 'Checking...' : 'I verified my email'}</button>
+              <button type="button" className="auth-link auth-verification-resend" disabled={isBusy} onClick={() => void run(() => sendVerificationEmail(user), 'A new verification email was sent.')}>Resend verification email</button>
+              <button type="button" className="auth-link auth-back" disabled={isBusy} onClick={() => void run(signOut)}>Use a different account</button>
+            </div>
+          </main>
+        </div>
+      )
+    }
     if (status === 'needsUsername') {
       return (
         <Suspense fallback={<p className="status-message" role="status">Loading profile setup...</p>}>
@@ -87,24 +117,23 @@ export function AuthPanel() {
   const authMessage = message || error
 
   return (
-    <div className="auth-page">
-      <aside className="auth-aside">
-        <BlinkLogo />
-        <div className="auth-aside-body">
-          <p className="auth-overline">Share moments, not permanent copies</p>
-          <h2>Some moments are better left <span>fleeting.</span></h2>
-          <p>Send a photo, choose how long it can be viewed, and let it go. Recipients can open a Blink in their browser without an account.</p>
+    <motion.div className="auth-page" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
+      <motion.div className="auth-dots" aria-hidden="true" animate={reduceMotion ? undefined : { backgroundPosition: ['0 0', '140px 70px'] }} transition={reduceMotion ? undefined : { duration: 14, repeat: Infinity, ease: 'linear' }} />
+      <motion.div className="auth-slab auth-slab-deep" aria-hidden="true" initial={reduceMotion ? false : { x: '-105%' }} animate={{ x: 0 }} transition={{ duration: 0.7, delay: 0.18, ease: [0.2, 0.9, 0.2, 1] }} />
+      <motion.div className="auth-slab auth-slab-bright" aria-hidden="true" initial={reduceMotion ? false : { x: '-105%' }} animate={{ x: 0 }} transition={{ duration: 0.7, delay: 0.05, ease: [0.2, 0.9, 0.2, 1] }} />
+      <motion.svg className="auth-star" viewBox="0 0 100 100" aria-hidden="true" focusable="false" animate={reduceMotion ? undefined : { rotate: 360 }} transition={reduceMotion ? undefined : { duration: 24, repeat: Infinity, ease: 'linear' }}>
+        <path d="M50 0L58 38L100 50L58 58L50 100L42 58L0 50L42 38Z" />
+      </motion.svg>
+      {wipe > 0 && <motion.span key={wipe} className="auth-slash" aria-hidden="true" initial={reduceMotion ? false : { x: '-130%', skewX: -18 }} animate={reduceMotion ? undefined : { x: '190%', skewX: -18 }} transition={reduceMotion ? undefined : { duration: 0.6, ease: [0.7, 0, 0.3, 1] }} />}
+      <motion.div className="auth-badge" initial={reduceMotion ? false : { opacity: 0, x: -60 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, delay: 0.3 }}><BlinkLogo /></motion.div>
+      <div className="auth-stage">
+        <div className="auth-art" aria-hidden="true">
+          <motion.p key={`${mode}-a`} className="auth-art-line" initial={reduceMotion ? false : { opacity: 0, x: -90, skewX: -18 }} animate={{ opacity: 1, x: 0, skewX: -8 }} transition={{ duration: 0.55, ease: [0.2, 1, 0.3, 1] }}>{currentCopy.art[0]}</motion.p>
+          <motion.p key={`${mode}-b`} className="auth-art-line auth-art-line-2" initial={reduceMotion ? false : { opacity: 0, x: -90, skewX: -18 }} animate={{ opacity: 1, x: 0, skewX: -8 }} transition={{ duration: 0.55, delay: 0.09, ease: [0.2, 1, 0.3, 1] }}>{currentCopy.art[1]}</motion.p>
         </div>
-        <div className="auth-ticket" aria-hidden="true">
-          <span>FROM MAYA</span>
-          <strong>A Blink is waiting</strong>
-          <small>View once · 15 seconds</small>
-        </div>
-      </aside>
-
-      <main className="auth-main">
-        <div className="auth-mobile-logo"><BlinkLogo /></div>
-        <div className="auth-card">
+        <motion.div className="auth-card-wrap" initial={reduceMotion ? false : { opacity: 0, x: 70, rotate: 2.5, scale: 0.95 }} animate={{ opacity: 1, x: 0, rotate: 0, scale: 1 }} transition={{ duration: 0.65, delay: 0.25, ease: [0.2, 1.3, 0.4, 1] }}>
+          <main className="auth-card">
+          <motion.div key={mode} className="auth-card-body" initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.2, 1, 0.3, 1] }}>
           {mode !== 'reset' && (
             <div className="auth-tabs" role="tablist" aria-label="Account">
               <button type="button" role="tab" aria-selected={mode === 'signin'} onClick={() => switchMode('signin')}>Sign in</button>
@@ -115,12 +144,12 @@ export function AuthPanel() {
           <h1>{currentCopy.title}</h1>
           <p className="auth-sub">{currentCopy.subtitle}</p>
 
-          {authMessage && <p className="auth-alert" role="alert">{authMessage}</p>}
+          {authMessage && <motion.p className="auth-alert" role="alert" initial={reduceMotion ? false : { x: 0 }} animate={reduceMotion ? undefined : { x: [0, -6, 6, -6, 6, 0] }} transition={reduceMotion ? undefined : { duration: 0.4 }}>{authMessage}</motion.p>}
 
           {mode !== 'reset' && (
             <>
               <button type="button" className="auth-google" disabled={isBusy} onClick={() => void run(signInWithGoogle)}>
-                {isBusy ? 'One moment...' : 'Continue with Google'}
+                <span>{isBusy ? 'One moment...' : 'Continue with Google'}</span>
               </button>
               <div className="auth-divider"><span>or use email</span></div>
             </>
@@ -140,20 +169,60 @@ export function AuthPanel() {
                 </div>
                 <div className="auth-password">
                   <input id={`${id}-password`} type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={(event) => setPassword(event.target.value)} />
-                  <button type="button" className="auth-toggle" aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>{showPassword ? 'Hide' : 'Show'}</button>
+                  <button
+                    type="button"
+                    className="auth-toggle"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword((value) => !value)}
+                  >
+                    {showPassword ? <EyeOff aria-hidden="true" size={18} strokeWidth={2} /> : <Eye aria-hidden="true" size={18} strokeWidth={2} />}
+                  </button>
                 </div>
                 {mode === 'signup' && <p className="auth-hint">At least 8 characters.</p>}
               </div>
             )}
 
-            <button type="submit" className="auth-submit" disabled={isBusy}>{isBusy ? 'One moment...' : currentCopy.action}</button>
+            {mode === 'signup' && (
+              <div className="auth-field">
+                <label htmlFor={`${id}-confirm-password`}>Confirm password</label>
+                <div className="auth-password">
+                  <input
+                    id={`${id}-confirm-password`}
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="auth-toggle"
+                    aria-label={showConfirmPassword ? 'Hide confirmed password' : 'Show confirmed password'}
+                    aria-pressed={showConfirmPassword}
+                    title={showConfirmPassword ? 'Hide confirmed password' : 'Show confirmed password'}
+                    onClick={() => setShowConfirmPassword((value) => !value)}
+                  >
+                    {showConfirmPassword ? <EyeOff aria-hidden="true" size={18} strokeWidth={2} /> : <Eye aria-hidden="true" size={18} strokeWidth={2} />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <motion.button type="submit" className="auth-submit" data-busy={isBusy ? 'true' : 'false'} disabled={isBusy} animate={isBusy && !reduceMotion ? { backgroundPosition: ['0 0', '40px 0'] } : undefined} transition={isBusy && !reduceMotion ? { duration: 0.6, repeat: Infinity, ease: 'linear' } : undefined}><span>{isBusy ? 'One moment...' : currentCopy.action}</span></motion.button>
           </form>
 
-          {mode === 'reset' && <button type="button" className="auth-link auth-back" onClick={() => switchMode('signin')}>← Back to sign in</button>}
+          {mode === 'reset' && <button type="button" className="auth-link auth-back" onClick={() => switchMode('signin')}>&larr; Back to sign in</button>}
           {mode === 'signup' && <p className="auth-fine">Next, you will choose a unique username.</p>}
-        </div>
-        <p className="auth-fine auth-privacy">Temporary sharing controls availability. It cannot prevent screenshots or external copies.</p>
-      </main>
-    </div>
+          </motion.div>
+          </main>
+        </motion.div>
+      </div>
+      <p className="auth-fine auth-privacy">Temporary sharing controls availability. It cannot prevent screenshots or external copies.</p>
+    </motion.div>
   )
 }
+
+

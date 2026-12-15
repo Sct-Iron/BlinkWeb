@@ -2,7 +2,7 @@ import { createContext } from 'react'
 import type { User } from 'firebase/auth'
 import type { BootstrapProfile } from './profileService'
 
-export type AuthStatus = 'loading' | 'signedOut' | 'needsUsername' | 'ready'
+export type AuthStatus = 'loading' | 'signedOut' | 'needsVerification' | 'needsUsername' | 'ready'
 
 export interface AuthContextValue {
   status: AuthStatus
@@ -10,6 +10,7 @@ export interface AuthContextValue {
   profile: BootstrapProfile | null
   error: string | null
   signOut: () => Promise<void>
+  refreshVerification: () => Promise<boolean>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

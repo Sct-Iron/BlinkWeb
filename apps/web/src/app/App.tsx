@@ -59,8 +59,8 @@ function AuthenticatedApp() {
   const { pathname, navigate } = usePathname()
 
   useEffect(() => {
-    if (pathname === '/auth' && user && status !== 'loading') navigate('/app')
-    if (pathname === '/app' && !user && status === 'signedOut') navigate('/auth')
+    if (pathname === '/auth' && user && (status === 'ready' || status === 'needsUsername')) navigate('/app')
+    if (pathname === '/app' && (!user || status === 'needsVerification') && status !== 'loading') navigate('/auth')
   }, [navigate, pathname, status, user])
 
   if (pathname === '/auth') {

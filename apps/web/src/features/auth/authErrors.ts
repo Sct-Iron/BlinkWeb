@@ -6,6 +6,7 @@ export type AuthErrorCode =
   | 'POPUP_BLOCKED'
   | 'TOO_MANY_REQUESTS'
   | 'NETWORK'
+  | 'VERIFICATION'
   | 'UNKNOWN'
 
 export interface AuthErrorInfo {
