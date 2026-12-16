@@ -27957,18 +27957,20 @@ __name(validateUploadedMedia, "validateUploadedMedia");
 // src/email.ts
 init_modules_watch_stub();
 var googleTokenUrl = "https://oauth2.googleapis.com/token";
-var identityToolkitUrl = "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode";
-var resendUrl = "https://api.resend.com/emails";
+var identityToolkitUrl = "https://identitytoolkit.googleapis.com/v1/projects";
+var brevoUrl = "https://api.brevo.com/v3/smtp/email";
 var identityToolkitScope = "https://www.googleapis.com/auth/identitytoolkit";
 var FirebaseActionLinkError = class extends Error {
   static {
     __name(this, "FirebaseActionLinkError");
   }
   status;
-  constructor(status) {
-    super(`Firebase action-link request failed with ${status}.`);
+  providerCode;
+  constructor(status, providerCode) {
+    super(`Firebase action-link request failed with ${status}${providerCode ? ` (${providerCode})` : ""}.`);
     this.name = "FirebaseActionLinkError";
     this.status = status;
+    this.providerCode = providerCode;
   }
 };
 function requireValue(value, name) {
@@ -28008,39 +28010,66 @@ __name(getGoogleAccessToken, "getGoogleAccessToken");
 async function generateFirebaseActionLink(env, action, email3) {
   const apiKey = requireValue(env.FIREBASE_WEB_API_KEY, "FIREBASE_WEB_API_KEY");
   const accessToken = await getGoogleAccessToken(env);
-  const response = await fetch(`${identityToolkitUrl}?key=${encodeURIComponent(apiKey)}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      requestType: action,
-      email: email3,
-      continueUrl: requireValue(env.AUTH_ACTION_CONTINUE_URL, "AUTH_ACTION_CONTINUE_URL"),
-      returnOobLink: true,
-      targetProjectId: env.FIREBASE_PROJECT_ID
-    })
-  });
-  if (!response.ok) throw new FirebaseActionLinkError(response.status);
+  const response = await fetch(
+    `${identityToolkitUrl}/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:sendOobCode?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        requestType: action,
+        email: email3,
+        continueUrl: requireValue(env.AUTH_ACTION_CONTINUE_URL, "AUTH_ACTION_CONTINUE_URL"),
+        returnOobLink: true
+      })
+    }
+  );
+  if (!response.ok) {
+    const providerCode = await firebaseErrorCode(response);
+    throw new FirebaseActionLinkError(response.status, providerCode);
+  }
   const payload = await response.json();
   return requireValue(payload.oobLink, "Firebase action link");
 }
 __name(generateFirebaseActionLink, "generateFirebaseActionLink");
+async function firebaseErrorCode(response) {
+  try {
+    const payload = await response.clone().json();
+    const code = payload.error?.status ?? payload.error?.message;
+    return typeof code === "string" ? code.slice(0, 120) : void 0;
+  } catch {
+    return void 0;
+  }
+}
+__name(firebaseErrorCode, "firebaseErrorCode");
 async function sendBrandedEmail(env, recipient, subject, html) {
-  const apiKey = requireValue(env.RESEND_API_KEY, "RESEND_API_KEY");
-  const from = requireValue(env.RESEND_FROM_EMAIL, "RESEND_FROM_EMAIL");
-  const response = await fetch(resendUrl, {
+  const apiKey = requireValue(env.BREVO_API_KEY, "BREVO_API_KEY");
+  const from = requireValue(env.BREVO_FROM_EMAIL, "BREVO_FROM_EMAIL");
+  const sender = parseSender(from);
+  const response = await fetch(brevoUrl, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      "api-key": apiKey,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({ from, to: [recipient], subject, html })
+    body: JSON.stringify({
+      sender,
+      to: [{ email: recipient }],
+      subject,
+      htmlContent: html
+    })
   });
-  if (!response.ok) throw new Error(`Resend email request failed with ${response.status}.`);
+  if (!response.ok) throw new Error(`Brevo email request failed with ${response.status}.`);
 }
 __name(sendBrandedEmail, "sendBrandedEmail");
+function parseSender(value) {
+  const match = value.match(/^\s*(.*?)\s*<([^<>\s]+)>\s*$/);
+  if (match) return { name: match[1].trim() || void 0, email: match[2] };
+  return { email: value.trim() };
+}
+__name(parseSender, "parseSender");
 
 // src/email-templates.ts
 init_modules_watch_stub();

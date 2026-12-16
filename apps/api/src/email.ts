@@ -1,19 +1,21 @@
 import { SignJWT, importPKCS8 } from 'jose'
 
 const googleTokenUrl = 'https://oauth2.googleapis.com/token'
-const identityToolkitUrl = 'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode'
-const resendUrl = 'https://api.resend.com/emails'
+const identityToolkitUrl = 'https://identitytoolkit.googleapis.com/v1/projects'
+const brevoUrl = 'https://api.brevo.com/v3/smtp/email'
 const identityToolkitScope = 'https://www.googleapis.com/auth/identitytoolkit'
 
 export type EmailAction = 'VERIFY_EMAIL' | 'PASSWORD_RESET'
 
 export class FirebaseActionLinkError extends Error {
   readonly status: number
+  readonly providerCode?: string
 
-  constructor(status: number) {
-    super(`Firebase action-link request failed with ${status}.`)
+  constructor(status: number, providerCode?: string) {
+    super(`Firebase action-link request failed with ${status}${providerCode ? ` (${providerCode})` : ''}.`)
     this.name = 'FirebaseActionLinkError'
     this.status = status
+    this.providerCode = providerCode
   }
 }
 
@@ -25,8 +27,8 @@ export interface EmailEnvironment {
   FIRESTORE_CLIENT_EMAIL?: string
   FIRESTORE_PRIVATE_KEY?: string
   AUTH_ACTION_CONTINUE_URL?: string
-  RESEND_API_KEY?: string
-  RESEND_FROM_EMAIL?: string
+  BREVO_API_KEY?: string
+  BREVO_FROM_EMAIL?: string
 }
 
 interface OAuthTokenResponse {
@@ -87,24 +89,41 @@ export async function generateFirebaseActionLink(
 ): Promise<string> {
   const apiKey = requireValue(env.FIREBASE_WEB_API_KEY, 'FIREBASE_WEB_API_KEY')
   const accessToken = await getGoogleAccessToken(env)
-  const response = await fetch(`${identityToolkitUrl}?key=${encodeURIComponent(apiKey)}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+  const response = await fetch(
+    `${identityToolkitUrl}/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:sendOobCode?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        requestType: action,
+        email,
+        continueUrl: requireValue(env.AUTH_ACTION_CONTINUE_URL, 'AUTH_ACTION_CONTINUE_URL'),
+        returnOobLink: true,
+      }),
     },
-    body: JSON.stringify({
-      requestType: action,
-      email,
-      continueUrl: requireValue(env.AUTH_ACTION_CONTINUE_URL, 'AUTH_ACTION_CONTINUE_URL'),
-      returnOobLink: true,
-      targetProjectId: env.FIREBASE_PROJECT_ID,
-    }),
-  })
+  )
 
-  if (!response.ok) throw new FirebaseActionLinkError(response.status)
+  if (!response.ok) {
+    const providerCode = await firebaseErrorCode(response)
+    throw new FirebaseActionLinkError(response.status, providerCode)
+  }
   const payload = await response.json() as OobResponse
   return requireValue(payload.oobLink, 'Firebase action link')
+}
+
+async function firebaseErrorCode(response: Response): Promise<string | undefined> {
+  try {
+    const payload = await response.clone().json() as {
+      error?: { status?: unknown; message?: unknown }
+    }
+    const code = payload.error?.status ?? payload.error?.message
+    return typeof code === 'string' ? code.slice(0, 120) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 export async function sendBrandedEmail(
@@ -113,16 +132,28 @@ export async function sendBrandedEmail(
   subject: string,
   html: string,
 ): Promise<void> {
-  const apiKey = requireValue(env.RESEND_API_KEY, 'RESEND_API_KEY')
-  const from = requireValue(env.RESEND_FROM_EMAIL, 'RESEND_FROM_EMAIL')
-  const response = await fetch(resendUrl, {
+  const apiKey = requireValue(env.BREVO_API_KEY, 'BREVO_API_KEY')
+  const from = requireValue(env.BREVO_FROM_EMAIL, 'BREVO_FROM_EMAIL')
+  const sender = parseSender(from)
+  const response = await fetch(brevoUrl, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      'api-key': apiKey,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ from, to: [recipient], subject, html }),
+    body: JSON.stringify({
+      sender,
+      to: [{ email: recipient }],
+      subject,
+      htmlContent: html,
+    }),
   })
 
-  if (!response.ok) throw new Error(`Resend email request failed with ${response.status}.`)
+  if (!response.ok) throw new Error(`Brevo email request failed with ${response.status}.`)
+}
+
+function parseSender(value: string): { name?: string; email: string } {
+  const match = value.match(/^\s*(.*?)\s*<([^<>\s]+)>\s*$/)
+  if (match) return { name: match[1].trim() || undefined, email: match[2] }
+  return { email: value.trim() }
 }

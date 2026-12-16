@@ -88,7 +88,7 @@ describe('custom authentication email routes', () => {
       {
         generateFirebaseActionLink: async () => 'https://firebase.example/reset?oobCode=secret',
         sendBrandedEmail: async () => {
-          throw new Error('Resend unavailable')
+          throw new Error('Brevo unavailable')
         },
       },
     )

@@ -67,7 +67,10 @@ export function AuthPanel() {
     event.preventDefault()
     const normalizedEmail = email.trim()
     if (mode === 'reset') {
-      void run(() => requestPasswordReset(normalizedEmail), 'If an account exists, a reset email was sent.')
+      void run(
+        () => requestPasswordReset(normalizedEmail),
+        'If an account exists, a reset email was sent. Check your spam or junk folder if it does not appear in your inbox.',
+      )
       return
     }
     if (mode === 'signup' && password !== confirmPassword) {
@@ -96,6 +99,9 @@ export function AuthPanel() {
               <p className="auth-sub">
                 We sent a verification link to <strong>{user.email}</strong>.
                 Verify your address, then return here.
+              </p>
+              <p className="auth-email-help">
+                If you do not see it in your inbox, check your spam or junk folder.
               </p>
 
               {message && (

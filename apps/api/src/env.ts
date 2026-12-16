@@ -14,8 +14,8 @@ export interface Env {
   FIREBASE_SERVICE_ACCOUNT_EMAIL?: string
   FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY?: string
   AUTH_ACTION_CONTINUE_URL?: string
-  RESEND_API_KEY?: string
-  RESEND_FROM_EMAIL?: string
+  BREVO_API_KEY?: string
+  BREVO_FROM_EMAIL?: string
   EMAIL_RATE_LIMITER?: RateLimit
   BLINKS?: DurableObjectNamespace
 }

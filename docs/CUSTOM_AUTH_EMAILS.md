@@ -27,9 +27,9 @@ The continue URL must be an authorized Firebase domain. The Firebase action hand
 
 ## Resend setup
 
-1. Create a Resend account and API key.
-2. Verify the domain that will send BlinkWeb mail. Add the DNS records Resend provides.
-3. Set `RESEND_FROM_EMAIL` to a sender on that verified domain, for example `BlinkWeb <noreply@example.com>`.
+1. Create a Brevo account and API key.
+2. Add a sender under **Settings → Senders**, then verify it using the code Brevo sends to that address. Domain authentication is optional for initial testing.
+3. Add and verify an individual sender email in Brevo. A custom domain is optional for testing. Set `BREVO_FROM_EMAIL` to that sender, for example `BlinkWeb <your-verified-email@example.com>`.
 4. Store the API key only as a Cloudflare Worker secret.
 
 From the repository root, configure production secrets with Wrangler:
@@ -38,8 +38,8 @@ From the repository root, configure production secrets with Wrangler:
 npx wrangler secret put BLINK_INTERNAL_SECRET --config apps/api/wrangler.jsonc
 npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_EMAIL --config apps/api/wrangler.jsonc
 npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY --config apps/api/wrangler.jsonc
-npx wrangler secret put RESEND_API_KEY --config apps/api/wrangler.jsonc
-npx wrangler secret put RESEND_FROM_EMAIL --config apps/api/wrangler.jsonc
+npx wrangler secret put BREVO_API_KEY --config apps/api/wrangler.jsonc
+npx wrangler secret put BREVO_FROM_EMAIL --config apps/api/wrangler.jsonc
 ```
 
 Do not paste secrets into `wrangler.jsonc`. For local development, put them in `apps/api/.dev.vars`, which is ignored by Git, using the placeholders in `.dev.vars.example` as a guide.
@@ -77,4 +77,4 @@ If email delivery fails after account creation, the Firebase account still exist
 
 The route tests cover malformed payloads, authenticated verification, enumeration-safe unknown reset addresses, delivery failure handling, and rate limiting. The full repository test suite also covers existing Blink, Story, Firestore, storage, and authentication behavior.
 
-Firebase action links are official Firebase links, but Resend delivery is external infrastructure and can fail. `file-type`-style binary validation is unrelated to these emails. The templates do not claim that email itself is a secure identity channel; users should still protect their account and ignore unexpected reset messages.
+Firebase action links are official Firebase links, but Brevo delivery is external infrastructure and can fail. `file-type`-style binary validation is unrelated to these emails. The templates do not claim that email itself is a secure identity channel; users should still protect their account and ignore unexpected reset messages.
