@@ -1,21 +1,36 @@
 /* Auth: Persona-inspired stage. Same palette as the app, flat colours only. */
 .auth-page {
-  --bg: #101d22; --surface: #192b31; --raised: #22383e;
-  --teal: #20b9c9; --teal-hi: #35c5d2; --deep: #147d8b; --pale: #ddf5f7;
-  --ink: #17323a; --on-teal: #0b2e35; --line: #dce9eb; --soft: #5f767c;
-  --logo-navy: #0a5e7a; --logo-cyan: #12c4d6;
+  --bg: #101d22;
+  --surface: #192b31;
+  --raised: #22383e;
+  --teal: #20b9c9;
+  --teal-hi: #35c5d2;
+  --deep: #147d8b;
+  --pale: #ddf5f7;
+  --ink: #17323a;
+  --on-teal: #0b2e35;
+  --line: #dce9eb;
+  --soft: #5f767c;
+  --logo-navy: #0a5e7a;
+  --logo-cyan: #12c4d6;
   --display: Impact, 'Arial Narrow Bold', 'Arial Black', system-ui, sans-serif;
-  position: relative; min-height: 100vh; overflow: hidden; color: var(--ink); background: var(--bg);
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--bg);
 }
+
 /* Layers */
 .auth-dots {
-  position: absolute; inset: 0;
+  position: absolute;
+  inset: 0;
   background-image: radial-gradient(var(--raised) 1.7px, transparent 1.8px);
   background-size: 14px 14px;
 }
 .auth-slab { position: absolute; inset: 0; }
-.auth-slab-bright { background: var(--teal); clip-path: polygon(0 12%, 59% 0, 56% 100%, 0 100%); animation-delay: 0.05s; }
-.auth-slab-deep { background: var(--deep); clip-path: polygon(0 20%, 52% 5%, 49% 100%, 0 100%); z-index: 1; animation-delay: 0.18s; }
+.auth-slab-bright { background: var(--teal); clip-path: polygon(0 12%, 59% 0, 56% 100%, 0 100%); }
+.auth-slab-deep { z-index: 1; background: var(--deep); clip-path: polygon(0 20%, 52% 5%, 49% 100%, 0 100%); }
 .auth-star { position: absolute; z-index: 1; top: 7%; right: 8%; width: clamp(90px, 11vw, 170px); fill: var(--teal-hi); }
 
 /* Logo badge */
@@ -80,8 +95,11 @@
 .auth-submit::before { background: var(--deep); }
 .auth-google:hover:not(:disabled), .auth-submit:hover:not(:disabled) { color: #fff; }
 .auth-google:hover:not(:disabled)::before, .auth-submit:hover:not(:disabled)::before { transform: translateX(0) skewX(-18deg); }
-.auth-submit > span { position: relative; }
-.auth-google > span { position: relative; }
+.auth-submit > span,
+.auth-google > span {
+  position: relative;
+  z-index: 1;
+}
 .auth-google:disabled, .auth-submit:disabled { cursor: not-allowed; opacity: 0.7; }
 .auth-submit[data-busy='true'] { background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.3) 0 10px, transparent 10px 20px); background-size: 40px 40px; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--soft); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -106,7 +124,21 @@
 .auth-back { margin-top: 14px; }
 .auth-fine { margin: 14px 0 0; color: var(--soft); font-size: 0.74rem; text-align: center; }
 .auth-privacy { position: absolute; z-index: 2; right: 0; bottom: 16px; left: 0; margin: 0; padding: 0 20px; color: #a8bec2; font-size: 0.72rem; text-align: center; }
-.auth-tabs button:focus-visible, .auth-google:focus-visible, .auth-submit:focus-visible, .auth-toggle:focus-visible, .auth-link:focus-visible, .auth-badge a:focus-visible { outline: 3px solid var(--teal-hi); outline-offset: 3px; }
+.auth-tabs button:focus-visible,
+.auth-google:focus-visible,
+.auth-submit:focus-visible,
+.auth-toggle:focus-visible,
+.auth-link:focus-visible,
+.auth-badge a:focus-visible {
+  outline: 3px solid var(--teal-hi);
+  outline-offset: 3px;
+}
+
+/* The verification action uses the same dark hover treatment as the main form. */
+.auth-verification-main .auth-submit:hover:not(:disabled),
+.auth-verification-main .auth-submit:focus-visible {
+  color: #fff;
+}
 
 /* Transition slash on mode change */
 .auth-slash { position: fixed; z-index: 5; top: 0; bottom: 0; left: 0; width: 65vw; background: var(--teal); pointer-events: none; }

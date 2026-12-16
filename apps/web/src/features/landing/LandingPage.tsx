@@ -69,25 +69,75 @@ export function LandingPage() {
                 <a className="lp-underlink" href="#how-it-works">See how it works <span aria-hidden="true">&darr;</span></a>
               </motion.div>
             </div>
-            <motion.div className="lp-lifecycle" initial={reduceMotion ? false : { opacity: 0, x: 60, rotate: 3 }} animate={{ opacity: 1, x: 0, rotate: 0 }} transition={{ duration: 0.7, delay: 0.25, ease: [0.2, 1.3, 0.4, 1] }}>
+            <motion.div
+              className="lp-lifecycle"
+              initial={reduceMotion ? false : { opacity: 0, x: 60, rotate: 3 }}
+              animate={{ opacity: 1, x: 0, rotate: 0 }}
+              transition={{
+                duration: 0.7,
+                delay: 0.25,
+                ease: [0.2, 1.3, 0.4, 1],
+              }}
+            >
               <div className="lp-lifecycle-card">
-                <div className="lp-lifecycle-head"><span>BLINK STATUS</span><b className="lp-lifecycle-live"><i /> LIVE</b></div>
+                <div className="lp-lifecycle-head">
+                  <span>BLINK STATUS</span>
+                  <b className="lp-lifecycle-live"><i /> LIVE</b>
+                </div>
+
                 <div className="lp-lifecycle-photo">
                   <span className="lp-lifecycle-word" aria-hidden="true">BLINK</span>
                   <span className="lp-lifecycle-sun" />
                   <span className="lp-lifecycle-hill lp-lifecycle-hill-a" />
                   <span className="lp-lifecycle-hill lp-lifecycle-hill-b" />
-                  <span className="lp-lifecycle-photo-copy"><small>FOR MAYA</small><strong>See you<br />in a moment.</strong></span>
+                  <span className="lp-lifecycle-photo-copy">
+                    <small>FOR MAYA</small>
+                    <strong>See you<br />in a moment.</strong>
+                  </span>
                 </div>
-                <div className="lp-lifecycle-status"><span>Sent just now</span><b>15 sec view</b></div>
+
+                <div className="lp-lifecycle-status">
+                  <span>Sent just now</span>
+                  <b>15 sec view</b>
+                </div>
               </div>
-              <motion.div className="lp-lifecycle-note" aria-hidden="true" initial={reduceMotion ? false : { opacity: 0, y: -12, rotate: 8 }} animate={{ opacity: 1, y: [0, -5, 0], rotate: 4 }} transition={reduceMotion ? undefined : { opacity: { duration: 0.35, delay: 0.8 }, y: { duration: 4, repeat: Infinity, ease: 'easeInOut', delay: 1.1 }, rotate: { duration: 0.45, delay: 0.8 } }}>
-                <span>VIEW ONCE</span><b>15s</b>
+
+              <motion.div
+                className="lp-lifecycle-note"
+                aria-hidden="true"
+                initial={reduceMotion ? false : { opacity: 0, y: -12, rotate: 8 }}
+                animate={{ opacity: 1, y: [0, -5, 0], rotate: 4 }}
+                transition={reduceMotion ? undefined : {
+                  opacity: { duration: 0.35, delay: 0.8 },
+                  y: { duration: 4, repeat: Infinity, ease: 'easeInOut', delay: 1.1 },
+                  rotate: { duration: 0.45, delay: 0.8 },
+                }}
+              >
+                <span>VIEW ONCE</span>
+                <b>15s</b>
               </motion.div>
+
               <div className="lp-lifecycle-track" aria-label="Blink lifecycle">
-                <motion.span className="lp-lifecycle-progress" aria-hidden="true" initial={reduceMotion ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.1, delay: reduceMotion ? 0 : 0.75, ease: 'easeOut' }} />
+                <motion.span
+                  className="lp-lifecycle-progress"
+                  aria-hidden="true"
+                  initial={reduceMotion ? false : { scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{
+                    duration: 1.1,
+                    delay: reduceMotion ? 0 : 0.75,
+                    ease: 'easeOut',
+                  }}
+                />
+
                 {['Captured', 'Sent', 'Viewed', 'Gone'].map((stage, index) => (
-                  <motion.div key={stage} className="lp-lifecycle-step" initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduceMotion ? 0 : 0.65 + index * 0.12 }}>
+                  <motion.div
+                    key={stage}
+                    className="lp-lifecycle-step"
+                    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: reduceMotion ? 0 : 0.65 + index * 0.12 }}
+                  >
                     <span className="lp-lifecycle-dot" />
                     <small>{stage}</small>
                   </motion.div>

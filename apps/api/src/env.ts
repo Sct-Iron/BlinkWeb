@@ -1,4 +1,4 @@
-import type { DurableObjectNamespace } from '@cloudflare/workers-types'
+import type { DurableObjectNamespace, RateLimit } from '@cloudflare/workers-types'
 
 export interface Env {
   FIREBASE_PROJECT_ID: string
@@ -10,5 +10,12 @@ export interface Env {
   SUPABASE_URL: string
   SUPABASE_SERVICE_ROLE_KEY: string
   SUPABASE_STORAGE_BUCKET: string
+  FIREBASE_WEB_API_KEY?: string
+  FIREBASE_SERVICE_ACCOUNT_EMAIL?: string
+  FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY?: string
+  AUTH_ACTION_CONTINUE_URL?: string
+  RESEND_API_KEY?: string
+  RESEND_FROM_EMAIL?: string
+  EMAIL_RATE_LIMITER?: RateLimit
   BLINKS?: DurableObjectNamespace
 }

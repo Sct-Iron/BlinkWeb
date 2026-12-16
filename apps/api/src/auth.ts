@@ -14,6 +14,7 @@ let certificateFetch: Promise<CertificateCache> | null = null
 
 export interface AuthenticatedUser {
   uid: string
+  email?: string
 }
 
 export function parseBearerToken(header: string | null): string | null {
@@ -41,7 +42,10 @@ function assertFirebasePayload(payload: JWTPayload): AuthenticatedUser {
     throw new Error('Firebase token has an invalid iat.')
   }
 
-  return { uid: subject }
+  return {
+    uid: subject,
+    email: typeof payload.email === 'string' ? payload.email : undefined,
+  }
 }
 
 function getMaxAgeMs(cacheControl: string | null): number {

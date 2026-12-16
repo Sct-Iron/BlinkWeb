@@ -1,8 +1,6 @@
 import {
   createUserWithEmailAndPassword,
-  sendEmailVerification,
   GoogleAuthProvider,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
@@ -10,6 +8,7 @@ import {
   type User,
 } from 'firebase/auth'
 import { getFirebaseAuth } from './authClient'
+import { requestPasswordResetEmail, sendVerificationEmail as sendVerificationEmailFromApi } from './apiClient'
 
 function requireAuth() {
   const auth = getFirebaseAuth()
@@ -36,15 +35,17 @@ export async function signInWithEmail(email: string, password: string): Promise<
 }
 
 export async function signUpWithEmail(email: string, password: string): Promise<User> {
-  return (await createUserWithEmailAndPassword(requireAuth(), email, password)).user
+  const user = (await createUserWithEmailAndPassword(requireAuth(), email, password)).user
+  await sendVerificationEmailFromApi(user)
+  return user
 }
 
 export async function sendVerificationEmail(user: User): Promise<void> {
-  await sendEmailVerification(user)
+  await sendVerificationEmailFromApi(user)
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
-  await sendPasswordResetEmail(requireAuth(), email)
+  await requestPasswordResetEmail(email)
 }
 
 export async function signOutCurrentUser(): Promise<void> {

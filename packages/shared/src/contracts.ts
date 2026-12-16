@@ -179,6 +179,14 @@ export const apiErrorSchema = z.object({
   message: z.string().min(1),
 })
 
+export const passwordResetRequestSchema = z.object({
+  email: z.string().trim().email().max(320),
+}).strict()
+
+export const emailDeliveryResponseSchema = z.object({
+  accepted: z.literal(true),
+}).strict()
+
 export const claimResponseSchema = z.object({
   blinkId: z.string().min(1),
   imageToken: z.string().min(1),

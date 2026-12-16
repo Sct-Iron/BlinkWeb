@@ -11,6 +11,8 @@ import {
   deleteStoryResponseSchema,
   storiesResponseSchema,
   storySchema,
+  emailDeliveryResponseSchema,
+  passwordResetRequestSchema,
 } from '@blinkweb/shared'
 import { parseBearerToken, verifyFirebaseIdToken, type AuthenticatedUser } from './auth.ts'
 import { BlinkDurableObject } from './blink-object.ts'
@@ -20,6 +22,8 @@ import { hashImageToken } from './image-token.ts'
 import { createSupabaseMediaStore } from './media-store.ts'
 import { MediaValidationError, validateUploadedMedia } from './media-validation.ts'
 import type { ScheduledController } from '@cloudflare/workers-types'
+import { FirebaseActionLinkError, generateFirebaseActionLink, sendBrandedEmail } from './email.ts'
+import { passwordResetEmailHtml, verificationEmailHtml } from './email-templates.ts'
 
 export type { Env } from './env.ts'
 export { BlinkDurableObject }
@@ -99,6 +103,75 @@ async function authenticate(request: Request, env: Env, origin: string | null): 
 
 export interface WorkerDependencies {
   authenticate?: (request: Request, env: Env, origin: string | null) => Promise<AuthenticatedUser | Response>
+  generateFirebaseActionLink?: typeof generateFirebaseActionLink
+  sendBrandedEmail?: typeof sendBrandedEmail
+}
+
+async function allowEmailRequest(env: Env, key: string): Promise<boolean> {
+  if (!env.EMAIL_RATE_LIMITER) return true
+  return (await env.EMAIL_RATE_LIMITER.limit({ key })).success
+}
+
+function emailEnvironment(env: Env) {
+  return env
+}
+
+async function sendVerificationEmail(
+  env: Env,
+  user: AuthenticatedUser,
+  origin: string | null,
+  dependencies: WorkerDependencies,
+): Promise<Response> {
+  if (!user.email) return errorResponse('INVALID_INPUT', 'The authenticated account has no email address.', 400, origin)
+  if (!(await allowEmailRequest(env, `verification:${user.uid}`))) {
+    return errorResponse('TOO_MANY_REQUESTS', 'Please wait before requesting another email.', 429, origin)
+  }
+
+  const generateLink = dependencies.generateFirebaseActionLink ?? generateFirebaseActionLink
+  const sendEmail = dependencies.sendBrandedEmail ?? sendBrandedEmail
+  const link = await generateLink(emailEnvironment(env), 'VERIFY_EMAIL', user.email)
+  await sendEmail(env, user.email, 'Verify your BlinkWeb email', verificationEmailHtml(link))
+  return jsonResponse(emailDeliveryResponseSchema.parse({ accepted: true }), 202, origin)
+}
+
+async function sendPasswordResetEmail(
+  request: Request,
+  env: Env,
+  origin: string | null,
+  dependencies: WorkerDependencies,
+): Promise<Response> {
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return errorResponse('INVALID_INPUT', 'A valid email address is required.', 400, origin)
+  }
+
+  const payload = passwordResetRequestSchema.safeParse(body)
+  if (!payload.success) return errorResponse('INVALID_INPUT', 'A valid email address is required.', 400, origin)
+
+  const email = payload.data.email.toLowerCase()
+  const key = await hashImageToken(`password-reset:${email}`)
+  const clientIp = request.headers.get('CF-Connecting-IP')
+  const emailAllowed = await allowEmailRequest(env, `password-reset:${key}`)
+  const ipAllowed = clientIp
+    ? await allowEmailRequest(env, `password-reset:ip:${clientIp}`)
+    : true
+  if (!emailAllowed || !ipAllowed) {
+    return jsonResponse(emailDeliveryResponseSchema.parse({ accepted: true }), 202, origin)
+  }
+
+  try {
+    const generateLink = dependencies.generateFirebaseActionLink ?? generateFirebaseActionLink
+    const sendEmail = dependencies.sendBrandedEmail ?? sendBrandedEmail
+    const link = await generateLink(emailEnvironment(env), 'PASSWORD_RESET', email)
+    await sendEmail(env, email, 'Reset your BlinkWeb password', passwordResetEmailHtml(link))
+  } catch (error) {
+    if (!(error instanceof FirebaseActionLinkError) || ![400, 404].includes(error.status)) throw error
+    console.info('Password reset requested for an unavailable account.')
+  }
+
+  return jsonResponse(emailDeliveryResponseSchema.parse({ accepted: true }), 202, origin)
 }
 
 function requireBinding<T>(binding: T | undefined, name: string): T {
@@ -582,6 +655,16 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
       const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await createBlink(request, env, user, origin))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/auth/send-verification') {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await sendVerificationEmail(env, user, origin, dependencies))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/auth/request-password-reset') {
+      return finish(await sendPasswordResetEmail(request, env, origin, dependencies))
     }
 
     if (request.method === 'POST' && url.pathname === '/stories') {

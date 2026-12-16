@@ -86,11 +86,50 @@ export function AuthPanel() {
             <div className="auth-mobile-logo"><BlinkLogo /></div>
             <div className="auth-card" role="status">
               <h1>Check your email</h1>
-              <p className="auth-sub">We sent a verification link to <strong>{user.email}</strong>. Verify your address, then return here.</p>
+              <p className="auth-sub">
+                We sent a verification link to <strong>{user.email}</strong>.
+                Verify your address, then return here.
+              </p>
+
               {message && <p className="auth-notice">{message}</p>}
-              <button type="button" className="auth-submit" disabled={isBusy} onClick={() => void run(() => refreshVerification().then((verified) => { if (!verified) throw new Error('Your email is not verified yet. Open the link in your email, then try again.') }))}>{isBusy ? 'Checking...' : 'I verified my email'}</button>
-              <button type="button" className="auth-link auth-verification-resend" disabled={isBusy} onClick={() => void run(() => sendVerificationEmail(user), 'A new verification email was sent.')}>Resend verification email</button>
-              <button type="button" className="auth-link auth-back" disabled={isBusy} onClick={() => void run(signOut)}>Use a different account</button>
+
+              <button
+                type="button"
+                className="auth-submit"
+                disabled={isBusy}
+                onClick={() => void run(async () => {
+                  const verified = await refreshVerification()
+
+                  if (!verified) {
+                    throw new Error(
+                      'Your email is not verified yet. Open the link in your email, then try again.',
+                    )
+                  }
+                })}
+              >
+                <span>{isBusy ? 'Checking...' : 'I verified my email'}</span>
+              </button>
+
+              <button
+                type="button"
+                className="auth-link auth-verification-resend"
+                disabled={isBusy}
+                onClick={() => void run(
+                  () => sendVerificationEmail(user),
+                  'A new verification email was sent.',
+                )}
+              >
+                Resend verification email
+              </button>
+
+              <button
+                type="button"
+                className="auth-link auth-back"
+                disabled={isBusy}
+                onClick={() => void run(signOut)}
+              >
+                Use a different account
+              </button>
             </div>
           </main>
         </div>

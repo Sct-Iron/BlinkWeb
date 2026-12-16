@@ -9,6 +9,7 @@ import {
   createStoryResponseSchema,
   deleteStoryResponseSchema,
   storiesResponseSchema,
+  emailDeliveryResponseSchema,
 } from '@blinkweb/shared'
 import type { User } from 'firebase/auth'
 
@@ -25,6 +26,28 @@ export async function getHealth(user: User) {
   }
 
   return healthResponseSchema.parse(await response.json())
+}
+
+export async function requestPasswordResetEmail(email: string) {
+  const response = await fetch(`${apiBaseUrl}/auth/request-password-reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  })
+
+  if (!response.ok) throw new Error(`Password reset request failed with status ${response.status}.`)
+  return emailDeliveryResponseSchema.parse(await response.json())
+}
+
+export async function sendVerificationEmail(user: User) {
+  const token = await user.getIdToken()
+  const response = await fetch(`${apiBaseUrl}/auth/send-verification`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) throw new Error(`Verification email request failed with status ${response.status}.`)
+  return emailDeliveryResponseSchema.parse(await response.json())
 }
 
 export async function createBlink(user: User, input: {
