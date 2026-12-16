@@ -27,6 +27,7 @@ export function AuthPanel() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [message, setMessage] = useState('')
+  const [messageKind, setMessageKind] = useState<'success' | 'error' | ''>('')
   const [isBusy, setIsBusy] = useState(false)
   const [mode, setMode] = useState<AuthMode>('signin')
   const [wipe, setWipe] = useState(0)
@@ -37,11 +38,16 @@ export function AuthPanel() {
   async function run(action: () => Promise<unknown>, successMessage?: string) {
     setIsBusy(true)
     setMessage('')
+    setMessageKind('')
     try {
       await action()
-      if (successMessage) setMessage(successMessage)
+      if (successMessage) {
+        setMessage(successMessage)
+        setMessageKind('success')
+      }
     } catch (caughtError) {
       setMessage(mapAuthError(caughtError).message)
+      setMessageKind('error')
     } finally {
       setIsBusy(false)
     }
@@ -51,6 +57,7 @@ export function AuthPanel() {
     setMode(nextMode)
     setWipe((value) => value + 1)
     setMessage('')
+    setMessageKind('')
     setShowPassword(false)
     setShowConfirmPassword(false)
     setConfirmPassword('')
@@ -91,7 +98,11 @@ export function AuthPanel() {
                 Verify your address, then return here.
               </p>
 
-              {message && <p className="auth-notice">{message}</p>}
+              {message && (
+                <p className={`auth-notice auth-verification-message ${messageKind === 'error' ? 'auth-notice-error' : ''}`} role={messageKind === 'error' ? 'alert' : 'status'}>
+                  {message}
+                </p>
+              )}
 
               <button
                 type="button"

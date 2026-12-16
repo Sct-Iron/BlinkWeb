@@ -82,6 +82,7 @@
 .auth-alert, .auth-notice { margin: 0 0 16px; padding: 11px 13px; border-left: 5px solid; font-size: 0.82rem; font-weight: 600; line-height: 1.45; }
 .auth-alert { border-color: #b42318; color: #b42318; background: #fef3f2; }
 .auth-notice { border-color: var(--deep); color: #0f5f6b; background: var(--pale); }
+.auth-verification-message.auth-notice-error { border-color: #b42318; color: #9f1d14; background: #fef3f2; }
 
 /* Buttons */
 .auth-google, .auth-submit {
