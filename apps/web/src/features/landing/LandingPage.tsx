@@ -9,9 +9,10 @@ const steps = [
 
 const questions = [
   ['What is a Blink?', 'A Blink is a temporary photo link. You choose how long it can be viewed, then share the link with a friend.'],
-  ['Does the recipient need an account?', 'No. A recipient can open a shared Blink in their browser without creating an account.'],
+  ['Does the recipient need an account?', 'Yes. A recipient can open a shared Blink in their browser without creating an account.'],
   ['How long do Stories stay up?', 'Stories are available to your friends for 24 hours. You can also delete one sooner if you change your mind.'],
-  ['Can someone take a screenshot?', 'Temporary sharing controls availability, but it cannot prevent screenshots, screen recording, or external copies.'],
+  ['Can someone take a screenshot?', 'Temporary sharing controls availability, but it cannot prevent screenshots, screen recording, or external copies. This is because of web browser limitations in blocking these actions.'],
+  ['Can you text on BlinkWeb?', 'BlinkWeb is designed for sharing photos, not messaging. Although, Full messaging features and video sharing is expected to be added in the future.'],
 ]
 
 const Star = ({ className, reduceMotion }: { className: string; reduceMotion: boolean }) => (
@@ -61,7 +62,7 @@ export function LandingPage() {
               <motion.p className="lp-tag" initial={reduceMotion ? false : { x: -50, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.5, delay: 0.2 }}>A quieter way to share photos</motion.p>
               <h1>
                 <motion.span className="lp-line" initial={reduceMotion ? false : { x: -90, opacity: 0, skewX: -18 }} animate={{ x: 0, opacity: 1, skewX: -8 }} transition={{ duration: 0.55, ease: [0.2, 1, 0.3, 1] }}>Share the moment.</motion.span>
-                <motion.span className="lp-line lp-line-2" initial={reduceMotion ? false : { x: -90, opacity: 0, skewX: -18 }} animate={{ x: 0, opacity: 1, skewX: -8 }} transition={{ duration: 0.55, delay: 0.1, ease: [0.2, 1, 0.3, 1] }}>Leave less behind.</motion.span>
+                <motion.span className="lp-line lp-line-2" initial={reduceMotion ? false : { x: -90, opacity: 0, skewX: -18 }} animate={{ x: 0, opacity: 1, skewX: -8 }} transition={{ duration: 0.55, delay: 0.1, ease: [0.2, 1, 0.3, 1] }}></motion.span>
               </h1>
               <motion.p className="lp-lede" initial={reduceMotion ? false : { y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.5, delay: 0.35 }}>Take a picture, make it yours, and send it to a friend. BlinkWeb is for the photos that matter now, without asking them to last forever.</motion.p>
               <motion.div className="lp-actions" initial={reduceMotion ? false : { y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.5, delay: 0.45 }}>
@@ -179,7 +180,7 @@ export function LandingPage() {
               </motion.article>
               <motion.article className="lp-feature lp-feature-wide" {...reveal(reduceMotion, 0.24)}>
                 <div><span className="lp-fnum">03</span><h3>Editing before sharing.</h3><p>Capture or upload a picture, add the finishing touch, then decide whether it belongs in a Story or with one friend.</p></div>
-                <div className="lp-ticket lp-ticket-edit" aria-hidden="true"><div>add a little<br /><em>you</em></div><span>caption &middot; draw &middot; send</span></div>
+                <div className="lp-ticket lp-ticket-edit" aria-hidden="true"><div>add a little<br /><em>you</em></div><span>Caption &middot; Draw &middot; Send</span></div>
               </motion.article>
             </div>
           </div>
@@ -203,7 +204,6 @@ export function LandingPage() {
             <motion.div {...reveal(reduceMotion)}>
               <p className="lp-kicker lp-kicker-light">Whenever you are ready</p>
               <h2 className="lp-final-title">Make the moment.<br />Send it on.</h2>
-              <p className="lp-final-sub">Start with a photo. The rest can stay simple.</p>
             </motion.div>
             <motion.a className="lp-btn lp-btn-light" href="/auth" {...reveal(reduceMotion, 0.12)}><span>Get started &rarr;</span></motion.a>
           </div>
@@ -213,7 +213,6 @@ export function LandingPage() {
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-inner">
           <div className="lp-badge lp-badge-static"><BlinkLogo /></div>
-          <p>Share moments, not permanent copies.</p>
           <div className="lp-footer-links"><a href="#how-it-works">How it works</a><a href="#features">Features</a><a href="#questions">Questions</a><a href="/auth">Sign in</a></div>
           <small>&copy; 2026 BlinkWeb</small>
         </div>

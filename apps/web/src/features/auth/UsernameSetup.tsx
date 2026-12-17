@@ -136,8 +136,8 @@ export function UsernameSetup({ user, onSignOut, onComplete }: UsernameSetupProp
 
       <div className="auth-stage">
         <div className="auth-art" aria-hidden="true">
-          <motion.p className="auth-art-line" initial={reduceMotion ? false : { opacity: 0, x: -90, skewX: -18 }} animate={{ opacity: 1, x: 0, skewX: -8 }} transition={{ duration: 0.55, ease: [0.2, 1, 0.3, 1] }}>Pick your</motion.p>
-          <motion.p className="auth-art-line auth-art-line-2" initial={reduceMotion ? false : { opacity: 0, x: -90, skewX: -18 }} animate={{ opacity: 1, x: 0, skewX: -8 }} transition={{ duration: 0.55, delay: 0.09, ease: [0.2, 1, 0.3, 1] }}>name</motion.p>
+          <motion.p className="auth-art-line" initial={reduceMotion ? false : { opacity: 0, x: -90, skewX: -18 }} animate={{ opacity: 1, x: 0, skewX: -8 }} transition={{ duration: 0.55, ease: [0.2, 1, 0.3, 1] }}>You'll need a name,</motion.p>
+          <motion.p className="auth-art-line auth-art-line-2" initial={reduceMotion ? false : { opacity: 0, x: -90, skewX: -18 }} animate={{ opacity: 1, x: 0, skewX: -8 }} transition={{ duration: 0.55, delay: 0.09, ease: [0.2, 1, 0.3, 1] }}>Right?</motion.p>
         </div>
 
         <motion.div className="auth-card-wrap" initial={reduceMotion ? false : { opacity: 0, x: 70, rotate: 2.5, scale: 0.95 }} animate={{ opacity: 1, x: 0, rotate: 0, scale: 1 }} transition={{ duration: 0.65, delay: 0.25, ease: [0.2, 1.3, 0.4, 1] }}>
@@ -162,7 +162,7 @@ export function UsernameSetup({ user, onSignOut, onComplete }: UsernameSetupProp
                       autoCorrect="off"
                       spellCheck={false}
                       maxLength={20}
-                      placeholder="alex_7"
+                      placeholder="iron_x5"
                       aria-describedby={`${id}-rules ${id}-status`}
                       aria-invalid={username ? !valid : undefined}
                       value={value}

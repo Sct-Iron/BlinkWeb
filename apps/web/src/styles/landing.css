@@ -466,7 +466,6 @@ html {
 .lp-star-final { top: 12%; right: 6%; fill: var(--bg); opacity: 0.35; }
 .lp-final-inner { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 40px; }
 .lp-final-title { margin: 0; font-family: var(--display); font-size: clamp(2.8rem, 7vw, 5.6rem); font-style: italic; font-weight: 900; line-height: 0.92; text-shadow: 5px 5px 0 var(--on-teal); text-transform: uppercase; }
-.lp-final-sub { margin: 18px 0 0; color: #dff6f8; font-size: 0.98rem; }
 
 .lp-footer { padding: 34px 0; color: var(--soft-dark); background: var(--bg); }
 .lp-footer-inner { display: flex; align-items: center; gap: 24px; }
