@@ -3,6 +3,7 @@ import { AppShell } from './AppShell'
 import { AuthPanel } from '../features/auth/AuthPanel'
 import { AuthProvider } from '../features/auth/AuthContext'
 import { useAuth } from '../features/auth/useAuth'
+import { LoadingScreen } from '../components/ui/LoadingScreen'
 
 const LandingPage = lazy(async () => {
   const module = await import('../features/landing/LandingPage')
@@ -34,18 +35,16 @@ function usePathname() {
 function Workspace() {
   const { status, user } = useAuth()
 
+  // Username setup is a full-screen auth experience. Keep it outside the
+  // workspace's 720px page-content container so its layout can use the viewport.
+  if (status === 'needsUsername' && user) return <AuthPanel />
+
   return (
     <AppShell>
       <main className="page-content">
-        <p className="eyebrow">BlinkWeb</p>
-        <h1>Ephemeral photo sharing</h1>
-        <p className="intro">
-          The foundation is ready. Sign in to verify the browser-to-Worker
-          authentication boundary before we build the Blink lifecycle.
-        </p>
         <AuthPanel />
         {status === 'ready' && user ? (
-          <Suspense fallback={<p className="status-message" role="status">Loading your BlinkWeb workspace...</p>}>
+          <Suspense fallback={<p className="status-message" role="status">Loading your workspace...</p>}>
             <AuthenticatedContent key={user.uid} user={user} />
           </Suspense>
         ) : null}
@@ -64,16 +63,16 @@ function AuthenticatedApp() {
   }, [navigate, pathname, status, user])
 
   if (pathname === '/auth') {
-    if (status === 'loading' && !user) return <div className="landing-loading" role="status">Loading BlinkWeb...</div>
+    if (status === 'loading' && !user) return <LoadingScreen label="Restoring your session" />
     return <AuthPanel />
   }
 
   if (pathname === '/app') {
-    if (status === 'loading' && !user) return <div className="landing-loading" role="status">Loading BlinkWeb...</div>
-    return user ? <Workspace /> : <div className="landing-loading" role="status">Taking you to sign in...</div>
+    if (status === 'loading' && !user) return <LoadingScreen label="Restoring your session" />
+    return user ? <Workspace /> : <LoadingScreen label="Taking you to sign in" />
   }
 
-  return <Suspense fallback={<div className="landing-loading" role="status">Loading BlinkWeb...</div>}><LandingPage /></Suspense>
+  return <Suspense fallback={<LoadingScreen label="Loading BlinkWeb" />}><LandingPage /></Suspense>
 }
 
 export function App() {

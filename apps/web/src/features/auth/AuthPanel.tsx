@@ -6,6 +6,7 @@ import { isFirebaseConfigured } from './authClient'
 import { useAuth } from './useAuth'
 import { mapAuthError } from './authErrors'
 import { requestPasswordReset, sendVerificationEmail, signInWithEmail, signInWithGoogle, signUpWithEmail } from './authService'
+import { LoadingScreen } from '../../components/ui/LoadingScreen'
 
 const UsernameSetup = lazy(async () => {
   const module = await import('./UsernameSetup')
@@ -86,7 +87,11 @@ export function AuthPanel() {
     return <p className="status-message">Copy `.env.example` to `.env` and add Firebase configuration.</p>
   }
 
-  if (status === 'loading' && !user) return <p className="status-message">Restoring your session...</p>
+  if (isBusy && !user && mode === 'signin') {
+    return <LoadingScreen label="Signing you in" />
+  }
+
+  if (status === 'loading' && !user) return <p className="status-message" role="status">Restoring your session...</p>
 
   if (user) {
     if (status === 'needsVerification') {
