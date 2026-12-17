@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { onAuthStateChanged, reload, type User } from 'firebase/auth'
 import { getFirebaseAuth, isFirebaseConfigured } from './authClient'
 import type { BootstrapProfile } from './profileService'
+import { initializeProfile } from './apiClient'
 import { signOutCurrentUser } from './authService'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authState'
 
@@ -10,9 +11,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<BootstrapProfile | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const profileUnsubscribeRef = useRef<(() => void) | undefined>(undefined)
   const sessionVersionRef = useRef(0)
   const signOutRequestedRef = useRef(false)
+
+  const refreshProfile = useCallback(async () => {
+    const currentUser = getFirebaseAuth()?.currentUser
+    if (!currentUser) return
+    const sessionVersion = sessionVersionRef.current
+    const nextProfile = await initializeProfile(currentUser)
+    if (sessionVersion !== sessionVersionRef.current) return
+    const bootstrap: BootstrapProfile | null = nextProfile.username
+      ? { username: nextProfile.username, displayName: nextProfile.displayName, photoURL: null }
+      : null
+    setProfile(bootstrap)
+    setStatus(bootstrap ? 'ready' : 'needsUsername')
+  }, [])
 
   useEffect(() => {
     if (!isFirebaseConfigured()) {
@@ -26,8 +39,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!nextUser) signOutRequestedRef.current = false
       const sessionVersion = sessionVersionRef.current + 1
       sessionVersionRef.current = sessionVersion
-      profileUnsubscribeRef.current?.()
-      profileUnsubscribeRef.current = undefined
       setError(null)
       setUser(nextUser)
       setProfile(null)
@@ -40,30 +51,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       setStatus('loading')
-      void import('./profileService').then(({ subscribeToProfile }) => {
+      void initializeProfile(nextUser).then((nextProfile) => {
         if (sessionVersion !== sessionVersionRef.current) return
-        profileUnsubscribeRef.current = subscribeToProfile(
-          nextUser,
-          (nextProfile) => {
-            if (sessionVersion !== sessionVersionRef.current) return
-            setProfile(nextProfile)
-            setStatus(nextProfile ? 'ready' : 'needsUsername')
-          },
-          (profileError) => {
-            if (sessionVersion !== sessionVersionRef.current) return
-            setError('Your account profile could not be loaded. Check your connection and try again.')
-            console.error('Profile bootstrap failed.', { reason: profileError.message })
-          },
-        )
+        const bootstrap: BootstrapProfile | null = nextProfile.username
+          ? { username: nextProfile.username, displayName: nextProfile.displayName, photoURL: null }
+          : null
+        setProfile(bootstrap)
+        setStatus(bootstrap ? 'ready' : 'needsUsername')
       }).catch((profileError: unknown) => {
         if (sessionVersion !== sessionVersionRef.current) return
-        setError(profileError instanceof Error ? profileError.message : 'Firestore is not configured.')
+        setError('Your account profile could not be loaded. Check your connection and try again.')
+        console.error('Profile bootstrap failed.', { reason: profileError instanceof Error ? profileError.message : String(profileError) })
       })
     })
     return () => {
       sessionVersionRef.current += 1
-      profileUnsubscribeRef.current?.()
-      profileUnsubscribeRef.current = undefined
       unsubscribeAuth()
     }
   }, [])
@@ -71,8 +73,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     signOutRequestedRef.current = true
     sessionVersionRef.current += 1
-    profileUnsubscribeRef.current?.()
-    profileUnsubscribeRef.current = undefined
     setStatus('signedOut')
     setUser(null)
     setProfile(null)
@@ -90,29 +90,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const sessionVersion = sessionVersionRef.current + 1
     sessionVersionRef.current = sessionVersion
-    profileUnsubscribeRef.current?.()
-    profileUnsubscribeRef.current = undefined
     setUser(refreshedUser)
     setProfile(null)
     setError(null)
     setStatus('loading')
-    void import('./profileService').then(({ subscribeToProfile }) => {
+    void initializeProfile(refreshedUser).then((nextProfile) => {
       if (sessionVersion !== sessionVersionRef.current) return
-      profileUnsubscribeRef.current = subscribeToProfile(
-        refreshedUser,
-        (nextProfile) => {
-          if (sessionVersion !== sessionVersionRef.current) return
-          setProfile(nextProfile)
-          setStatus(nextProfile ? 'ready' : 'needsUsername')
-        },
-        () => {
-          if (sessionVersion === sessionVersionRef.current) setError('Your account profile could not be loaded. Check your connection and try again.')
-        },
-      )
+      const bootstrap: BootstrapProfile | null = nextProfile.username
+        ? { username: nextProfile.username, displayName: nextProfile.displayName, photoURL: null }
+        : null
+      setProfile(bootstrap)
+      setStatus(bootstrap ? 'ready' : 'needsUsername')
+    }).catch(() => {
+      if (sessionVersion === sessionVersionRef.current) setError('Your account profile could not be loaded. Check your connection and try again.')
     })
     return true
   }, [])
 
-  const value = useMemo<AuthContextValue>(() => ({ status, user, profile, error, signOut, refreshVerification }), [error, profile, refreshVerification, signOut, status, user])
+  const value = useMemo<AuthContextValue>(() => ({ status, user, profile, error, signOut, refreshVerification, refreshProfile }), [error, profile, refreshProfile, refreshVerification, signOut, status, user])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

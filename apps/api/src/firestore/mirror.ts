@@ -1,4 +1,4 @@
-import { mirrorOutboxEntrySchema, type BlinkRecord, type InboxItem, type MirrorOutboxEntry, type Story } from '@blinkweb/shared'
+import { mirrorOutboxEntrySchema, type BlinkRecord, type InboxItem, type MirrorOutboxEntry, type Story, type UserProfile } from '@blinkweb/shared'
 
 export interface BlinkMirror {
   blinkId: string
@@ -32,6 +32,14 @@ export interface StoryStore {
   updateStoryIfVersion(story: Story, expectedVersion: number): Promise<boolean>
 }
 
+export interface ProfileStore {
+  getProfile(uid: string): Promise<UserProfile | null>
+  initializeProfile(uid: string, displayName: string, avatarPath?: string | null): Promise<UserProfile>
+  isUsernameAvailable(username: string, uid: string): Promise<boolean>
+  updateUsername(uid: string, username: string): Promise<UserProfile>
+  updateAvatarPath(uid: string, avatarPath: string | null): Promise<UserProfile>
+}
+
 export interface BlinkMirrorStore extends BlinkMirrorWriter, BlinkInboxReader {}
 
 export function mirrorFromOutbox(entry: MirrorOutboxEntry, record: BlinkRecord): BlinkMirror {
@@ -48,7 +56,7 @@ export function mirrorFromOutbox(entry: MirrorOutboxEntry, record: BlinkRecord):
   }
 }
 
-export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuthorizationReader, StoryStore {
+export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuthorizationReader, StoryStore, ProfileStore {
   async upsertBlink(): Promise<void> {
     throw new Error('Firestore mirror is not configured.')
   }
@@ -78,6 +86,26 @@ export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuth
   }
 
   async getPublicProfile(): Promise<{ username: string; displayName: string; photoURL: string | null }> {
+    throw new Error('Firestore profile storage is not configured.')
+  }
+
+  async getProfile(): Promise<UserProfile | null> {
+    throw new Error('Firestore profile storage is not configured.')
+  }
+
+  async initializeProfile(): Promise<UserProfile> {
+    throw new Error('Firestore profile storage is not configured.')
+  }
+
+  async isUsernameAvailable(): Promise<boolean> {
+    throw new Error('Firestore profile storage is not configured.')
+  }
+
+  async updateUsername(): Promise<UserProfile> {
+    throw new Error('Firestore profile storage is not configured.')
+  }
+
+  async updateAvatarPath(): Promise<UserProfile> {
     throw new Error('Firestore profile storage is not configured.')
   }
 

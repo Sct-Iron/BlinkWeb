@@ -225,6 +225,39 @@ export const publicProfileSchema = z.object({
   createdAt: z.number().int().nonnegative(),
 }).strict()
 
+export const userProfileSchema = z.object({
+  uid: z.string().min(1),
+  username: z.string().min(3).max(20).nullable(),
+  normalizedUsername: z.string().min(3).max(20).nullable(),
+  displayName: z.string().min(1).max(80),
+  avatarPath: z.string().min(1).nullable(),
+  createdAt: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative(),
+}).strict()
+
+export const usernameAvailabilityResponseSchema = z.object({
+  username: z.string().min(3).max(20),
+  available: z.boolean(),
+}).strict()
+
+export const avatarUploadRequestSchema = z.object({
+  sizeBytes: z.number().int().positive().max(5 * 1024 * 1024),
+}).strict()
+
+export const avatarUploadResponseSchema = z.object({
+  objectKey: z.string().min(1),
+  uploadUrl: z.string().url(),
+  expiresIn: z.number().int().positive(),
+}).strict()
+
+export const avatarConfirmRequestSchema = z.object({
+  objectKey: z.string().min(1),
+}).strict()
+
+export const avatarRemoveResponseSchema = z.object({
+  removed: z.literal(true),
+}).strict()
+
 export const usernameDocumentSchema = z.object({
   uid: z.string().min(1),
   createdAt: z.number().int().nonnegative(),
@@ -290,6 +323,10 @@ export type ImageAccessRequest = z.infer<typeof imageAccessRequestSchema>
 export type ImageAccessResponse = z.infer<typeof imageAccessResponseSchema>
 export type HealthResponse = z.infer<typeof healthResponseSchema>
 export type PublicProfile = z.infer<typeof publicProfileSchema>
+export type UserProfile = z.infer<typeof userProfileSchema>
+export type UsernameAvailabilityResponse = z.infer<typeof usernameAvailabilityResponseSchema>
+export type AvatarUploadRequest = z.infer<typeof avatarUploadRequestSchema>
+export type AvatarUploadResponse = z.infer<typeof avatarUploadResponseSchema>
 export type UsernameDocument = z.infer<typeof usernameDocumentSchema>
 export type FriendRequestStatus = z.infer<typeof friendRequestStatusSchema>
 export type FriendRequest = z.infer<typeof friendRequestSchema>

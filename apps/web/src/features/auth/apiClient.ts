@@ -10,6 +10,9 @@ import {
   deleteStoryResponseSchema,
   storiesResponseSchema,
   emailDeliveryResponseSchema,
+  userProfileSchema,
+  usernameAvailabilityResponseSchema,
+  avatarUploadResponseSchema,
 } from '@blinkweb/shared'
 import type { User } from 'firebase/auth'
 
@@ -48,6 +51,72 @@ export async function sendVerificationEmail(user: User) {
 
   if (!response.ok) throw new Error(`Verification email request failed with status ${response.status}.`)
   return emailDeliveryResponseSchema.parse(await response.json())
+}
+
+async function authenticatedRequest(user: User, path: string, init: RequestInit = {}) {
+  const token = await user.getIdToken()
+  const headers = new Headers(init.headers)
+  headers.set('Authorization', `Bearer ${token}`)
+  return fetch(`${apiBaseUrl}${path}`, { ...init, headers })
+}
+
+export async function initializeProfile(user: User) {
+  const response = await authenticatedRequest(user, '/profile/initialize', { method: 'POST' })
+  if (!response.ok) throw new Error(`Profile initialization failed with status ${response.status}.`)
+  return userProfileSchema.parse(await response.json())
+}
+
+export async function getProfile(user: User) {
+  const response = await authenticatedRequest(user, '/profile/me')
+  if (!response.ok) throw new Error(`Profile request failed with status ${response.status}.`)
+  return userProfileSchema.parse(await response.json())
+}
+
+export async function checkUsernameAvailability(user: User, username: string) {
+  const response = await authenticatedRequest(user, `/profile/username/availability?username=${encodeURIComponent(username)}`)
+  if (!response.ok) throw new Error(`Username availability request failed with status ${response.status}.`)
+  return usernameAvailabilityResponseSchema.parse(await response.json())
+}
+
+export async function updateUsername(user: User, username: string) {
+  const response = await authenticatedRequest(user, '/profile/username', {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }),
+  })
+  if (!response.ok) throw new Error(`Username update failed with status ${response.status}.`)
+  return userProfileSchema.parse(await response.json())
+}
+
+export async function requestAvatarUpload(user: User, sizeBytes: number) {
+  const response = await authenticatedRequest(user, '/profile/avatar/upload', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sizeBytes }),
+  })
+  if (!response.ok) throw new Error(`Avatar upload authorization failed with status ${response.status}.`)
+  return avatarUploadResponseSchema.parse(await response.json())
+}
+
+export async function uploadAvatar(user: User, file: File) {
+  const grant = await requestAvatarUpload(user, file.size)
+  const upload = await fetch(grant.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  })
+  if (!upload.ok) throw new Error(`Avatar upload failed with status ${upload.status}.`)
+  return confirmAvatar(user, grant.objectKey)
+}
+
+export async function confirmAvatar(user: User, objectKey: string) {
+  const response = await authenticatedRequest(user, '/profile/avatar/confirm', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ objectKey }),
+  })
+  if (!response.ok) throw new Error(`Avatar confirmation failed with status ${response.status}.`)
+  return userProfileSchema.parse(await response.json())
+}
+
+export async function removeAvatar(user: User) {
+  const response = await authenticatedRequest(user, '/profile/avatar', { method: 'DELETE' })
+  if (!response.ok) throw new Error(`Avatar removal failed with status ${response.status}.`)
+  return response.json() as Promise<{ removed: true }>
 }
 
 export async function createBlink(user: User, input: {

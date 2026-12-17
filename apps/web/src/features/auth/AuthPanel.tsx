@@ -21,7 +21,7 @@ const copy: Record<AuthMode, { title: string; subtitle: string; action: string; 
 }
 
 export function AuthPanel() {
-  const { status, user, profile, error, signOut, refreshVerification } = useAuth()
+  const { status, user, profile, error, signOut, refreshVerification, refreshProfile } = useAuth()
   const id = useId()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -155,7 +155,7 @@ export function AuthPanel() {
     if (status === 'needsUsername') {
       return (
         <Suspense fallback={<p className="status-message" role="status">Loading profile setup...</p>}>
-          <UsernameSetup user={user} onSignOut={signOut} />
+          <UsernameSetup user={user} onSignOut={signOut} onComplete={refreshProfile} />
         </Suspense>
       )
     }
@@ -200,7 +200,17 @@ export function AuthPanel() {
           <h1>{currentCopy.title}</h1>
           <p className="auth-sub">{currentCopy.subtitle}</p>
 
-          {authMessage && <motion.p className="auth-alert" role="alert" initial={reduceMotion ? false : { x: 0 }} animate={reduceMotion ? undefined : { x: [0, -6, 6, -6, 6, 0] }} transition={reduceMotion ? undefined : { duration: 0.4 }}>{authMessage}</motion.p>}
+          {authMessage && (
+            <motion.p
+              className={`auth-alert ${messageKind === 'success' ? 'auth-alert-success' : ''}`}
+              role={messageKind === 'success' ? 'status' : 'alert'}
+              initial={reduceMotion ? false : { x: 0 }}
+              animate={reduceMotion ? undefined : { x: [0, -6, 6, -6, 6, 0] }}
+              transition={reduceMotion ? undefined : { duration: 0.4 }}
+            >
+              {authMessage}
+            </motion.p>
+          )}
 
           {mode !== 'reset' && (
             <>

@@ -42,13 +42,16 @@ service cloud.firestore {
     }
 
     function validProfile(profile) {
-      return profile.keys().hasOnly(['username', 'displayName', 'photoURL', 'createdAt'])
-        && validUsername(profile.username)
+      return profile.keys().hasOnly(['uid', 'username', 'normalizedUsername', 'avatarPath', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && profile.uid is string
+        && (profile.username is string || profile.username == null)
+        && (profile.normalizedUsername is string || profile.normalizedUsername == null)
         && profile.displayName is string
         && profile.displayName.size() >= 1
         && profile.displayName.size() <= 80
         && (profile.photoURL is string || profile.photoURL == null)
-        && profile.createdAt is timestamp;
+        && profile.createdAt is timestamp
+        && profile.updatedAt is timestamp;
     }
 
     function validUsernameReservation(reservation) {
@@ -71,11 +74,9 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
 
-      allow create: if isUser(uid)
-        && validProfile(request.resource.data)
-        && existsAfter(usernamePath(request.resource.data.username))
-        && getAfter(usernamePath(request.resource.data.username)).data.uid == uid
-        && getAfter(usernamePath(request.resource.data.username)).data.createdAt == request.resource.data.createdAt;
+      // Profile mutations are performed by the Worker service account after
+      // Firebase ID-token authorization. The browser is read-only here.
+      allow create, update, delete: if false;
 
       allow update, delete: if false;
     }
@@ -84,13 +85,7 @@ service cloud.firestore {
       allow get: if signedIn() && validUsername(username);
       allow list: if false;
 
-      allow create: if signedIn()
-        && validUsername(username)
-        && validUsernameReservation(request.resource.data)
-        && request.resource.data.uid == request.auth.uid
-        && existsAfter(userPath(request.auth.uid))
-        && getAfter(userPath(request.auth.uid)).data.username == username
-        && getAfter(userPath(request.auth.uid)).data.createdAt == request.resource.data.createdAt;
+      allow create, update, delete: if false;
 
       allow update, delete: if false;
     }

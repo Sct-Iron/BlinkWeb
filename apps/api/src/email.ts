@@ -87,31 +87,41 @@ export async function generateFirebaseActionLink(
   action: EmailAction,
   email: string,
 ): Promise<string> {
-  const apiKey = requireValue(env.FIREBASE_WEB_API_KEY, 'FIREBASE_WEB_API_KEY')
-  const accessToken = await getGoogleAccessToken(env)
-  const response = await fetch(
-    `${identityToolkitUrl}/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:sendOobCode?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
+  try {
+    const apiKey = requireValue(env.FIREBASE_WEB_API_KEY, 'FIREBASE_WEB_API_KEY')
+    const accessToken = await getGoogleAccessToken(env)
+    const response = await fetch(
+      `${identityToolkitUrl}/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:sendOobCode?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          requestType: action,
+          email,
+          continueUrl: requireValue(env.AUTH_ACTION_CONTINUE_URL, 'AUTH_ACTION_CONTINUE_URL'),
+          returnOobLink: true,
+        }),
       },
-      body: JSON.stringify({
-        requestType: action,
-        email,
-        continueUrl: requireValue(env.AUTH_ACTION_CONTINUE_URL, 'AUTH_ACTION_CONTINUE_URL'),
-        returnOobLink: true,
-      }),
-    },
-  )
+    )
 
-  if (!response.ok) {
-    const providerCode = await firebaseErrorCode(response)
-    throw new FirebaseActionLinkError(response.status, providerCode)
+    if (!response.ok) {
+      const providerCode = await firebaseErrorCode(response)
+      throw new FirebaseActionLinkError(response.status, providerCode)
+    }
+    const payload = await response.json() as OobResponse
+    return requireValue(payload.oobLink, 'Firebase action link')
+  } catch (error) {
+    console.error('Firebase action-link generation failed.', {
+      action,
+      status: error instanceof FirebaseActionLinkError ? error.status : undefined,
+      providerCode: error instanceof FirebaseActionLinkError ? error.providerCode : undefined,
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    throw error
   }
-  const payload = await response.json() as OobResponse
-  return requireValue(payload.oobLink, 'Firebase action link')
 }
 
 async function firebaseErrorCode(response: Response): Promise<string | undefined> {

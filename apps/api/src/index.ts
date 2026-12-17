@@ -13,6 +13,13 @@ import {
   storySchema,
   emailDeliveryResponseSchema,
   passwordResetRequestSchema,
+  userProfileSchema,
+  usernameClaimSchema,
+  usernameAvailabilityResponseSchema,
+  avatarUploadRequestSchema,
+  avatarUploadResponseSchema,
+  avatarConfirmRequestSchema,
+  avatarRemoveResponseSchema,
 } from '@blinkweb/shared'
 import { parseBearerToken, verifyFirebaseIdToken, type AuthenticatedUser } from './auth.ts'
 import { BlinkDurableObject } from './blink-object.ts'
@@ -24,6 +31,8 @@ import { MediaValidationError, validateUploadedMedia } from './media-validation.
 import type { ScheduledController } from '@cloudflare/workers-types'
 import { FirebaseActionLinkError, generateFirebaseActionLink, sendBrandedEmail } from './email.ts'
 import { passwordResetEmailHtml, verificationEmailHtml } from './email-templates.ts'
+import type { ProfileStore } from './firestore/mirror.ts'
+import { SupabaseAvatarStore, type AvatarStore } from './avatar-store.ts'
 
 export type { Env } from './env.ts'
 export { BlinkDurableObject }
@@ -66,7 +75,7 @@ function withCors(response: Response, origin: string | null, isPreflight = false
   headers.append('Vary', 'Origin')
   if (origin) headers.set('Access-Control-Allow-Origin', origin)
   headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Image-Token')
-  headers.set('Access-Control-Allow-Methods', 'DELETE, GET, POST, OPTIONS')
+  headers.set('Access-Control-Allow-Methods', 'DELETE, GET, PATCH, POST, OPTIONS')
   headers.set('Access-Control-Expose-Headers', 'X-Request-ID')
   if (isPreflight) headers.set('Access-Control-Max-Age', String(preflightMaxAgeSeconds))
   return new Response(response.body, { status: response.status, headers })
@@ -105,6 +114,8 @@ export interface WorkerDependencies {
   authenticate?: (request: Request, env: Env, origin: string | null) => Promise<AuthenticatedUser | Response>
   generateFirebaseActionLink?: typeof generateFirebaseActionLink
   sendBrandedEmail?: typeof sendBrandedEmail
+  profileStore?: ProfileStore
+  avatarStore?: AvatarStore
 }
 
 async function allowEmailRequest(env: Env, key: string): Promise<boolean> {
@@ -114,6 +125,119 @@ async function allowEmailRequest(env: Env, key: string): Promise<boolean> {
 
 function emailEnvironment(env: Env) {
   return env
+}
+
+function profileStore(env: Env, dependencies: WorkerDependencies): ProfileStore {
+  return dependencies.profileStore ?? createFirestoreStore(env)
+}
+
+function profileDisplayName(user: AuthenticatedUser): string {
+  const displayName = user.displayName?.trim()
+  return displayName ? displayName.slice(0, 80) : 'BlinkWeb user'
+}
+
+async function initializeProfile(
+  env: Env,
+  user: AuthenticatedUser,
+  origin: string | null,
+  dependencies: WorkerDependencies,
+): Promise<Response> {
+  const profile = await profileStore(env, dependencies).initializeProfile(user.uid, profileDisplayName(user))
+  return jsonResponse(userProfileSchema.parse(profile), 200, origin)
+}
+
+async function getProfile(
+  env: Env,
+  user: AuthenticatedUser,
+  origin: string | null,
+  dependencies: WorkerDependencies,
+): Promise<Response> {
+  const profile = await profileStore(env, dependencies).getProfile(user.uid)
+  if (!profile) return errorResponse('NOT_FOUND', 'Profile not found.', 404, origin)
+  return jsonResponse(userProfileSchema.parse(profile), 200, origin)
+}
+
+async function usernameAvailability(request: Request, env: Env, user: AuthenticatedUser, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+  const value = new URL(request.url).searchParams.get('username') ?? ''
+  const parsed = usernameClaimSchema.safeParse({ username: value })
+  if (!parsed.success) return errorResponse('INVALID_INPUT', 'Choose a valid username.', 400, origin)
+  const available = await profileStore(env, dependencies).isUsernameAvailable(parsed.data.username, user.uid)
+  return jsonResponse(usernameAvailabilityResponseSchema.parse({ username: parsed.data.username, available }), 200, origin)
+}
+
+async function updateUsername(request: Request, env: Env, user: AuthenticatedUser, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+  let body: unknown
+  try { body = await request.json() } catch { return errorResponse('INVALID_INPUT', 'Choose a valid username.', 400, origin) }
+  const parsed = usernameClaimSchema.safeParse(body)
+  if (!parsed.success) return errorResponse('INVALID_INPUT', 'Choose a valid username.', 400, origin)
+  try {
+    return jsonResponse(userProfileSchema.parse(await profileStore(env, dependencies).updateUsername(user.uid, parsed.data.username)), 200, origin)
+  } catch (error) {
+    if (error instanceof Error && error.message === 'USERNAME_TAKEN') return errorResponse('USERNAME_TAKEN', 'That username is already taken.', 409, origin)
+    if (error instanceof Error && error.message === 'PROFILE_EXISTS') return errorResponse('PROFILE_EXISTS', 'This account already has a username.', 409, origin)
+    if (error instanceof Error && error.message === 'PROFILE_NOT_FOUND') return errorResponse('NOT_FOUND', 'Profile not found.', 404, origin)
+    throw error
+  }
+}
+
+function avatarStore(env: Env, dependencies: WorkerDependencies): AvatarStore {
+  return dependencies.avatarStore ?? new SupabaseAvatarStore(env)
+}
+
+async function createAvatarUpload(request: Request, env: Env, user: AuthenticatedUser, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+  let body: unknown
+  try { body = await request.json() } catch { return errorResponse('INVALID_INPUT', 'A valid avatar size is required.', 400, origin) }
+  const parsed = avatarUploadRequestSchema.safeParse(body)
+  if (!parsed.success) return errorResponse('INVALID_INPUT', 'The avatar must be 5 MB or smaller.', 400, origin)
+  const grant = await avatarStore(env, dependencies).createUploadGrant(user.uid)
+  return jsonResponse(avatarUploadResponseSchema.parse(grant), 201, origin)
+}
+
+async function confirmAvatar(request: Request, env: Env, user: AuthenticatedUser, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+  let body: unknown
+  try { body = await request.json() } catch { return errorResponse('INVALID_INPUT', 'A valid avatar upload is required.', 400, origin) }
+  const parsed = avatarConfirmRequestSchema.safeParse(body)
+  if (!parsed.success || !parsed.data.objectKey.startsWith(`avatars/${user.uid}/`)) return errorResponse('INVALID_INPUT', 'The avatar upload is invalid.', 400, origin)
+  const store = avatarStore(env, dependencies)
+  const media = await store.get(parsed.data.objectKey)
+  if (!media) return errorResponse('INVALID_INPUT', 'The avatar upload could not be found.', 400, origin)
+  const reader = media.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const next = await reader.read()
+      if (next.done) break
+      total += next.value.byteLength
+      if (total > 5 * 1024 * 1024) return errorResponse('INVALID_INPUT', 'The avatar must be 5 MB or smaller.', 400, origin)
+      chunks.push(next.value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  try {
+    await validateUploadedMedia(new File([bytes], 'avatar'))
+  } catch (error) {
+    if (error instanceof MediaValidationError) return errorResponse('INVALID_INPUT', 'Only valid JPEG, PNG, and WebP avatars are supported.', 400, origin)
+    throw error
+  }
+  const profile = await profileStore(env, dependencies).getProfile(user.uid)
+  if (!profile) return errorResponse('NOT_FOUND', 'Profile not found.', 404, origin)
+  const updated = await profileStore(env, dependencies).updateAvatarPath(user.uid, parsed.data.objectKey)
+  if (profile.avatarPath && profile.avatarPath !== parsed.data.objectKey) await store.delete(profile.avatarPath)
+  return jsonResponse(userProfileSchema.parse(updated), 200, origin)
+}
+
+async function removeAvatar(env: Env, user: AuthenticatedUser, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+  const profiles = profileStore(env, dependencies)
+  const profile = await profiles.getProfile(user.uid)
+  if (!profile) return errorResponse('NOT_FOUND', 'Profile not found.', 404, origin)
+  await profiles.updateAvatarPath(user.uid, null)
+  if (profile.avatarPath) await avatarStore(env, dependencies).delete(profile.avatarPath)
+  return jsonResponse(avatarRemoveResponseSchema.parse({ removed: true }), 200, origin)
 }
 
 async function sendVerificationEmail(
@@ -665,6 +789,48 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
 
     if (request.method === 'POST' && url.pathname === '/auth/request-password-reset') {
       return finish(await sendPasswordResetEmail(request, env, origin, dependencies))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/profile/initialize') {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await initializeProfile(env, user, origin, dependencies))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/profile/me') {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await getProfile(env, user, origin, dependencies))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/profile/username/availability') {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await usernameAvailability(request, env, user, origin, dependencies))
+    }
+
+    if (request.method === 'PATCH' && url.pathname === '/profile/username') {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await updateUsername(request, env, user, origin, dependencies))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/profile/avatar/upload') {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await createAvatarUpload(request, env, user, origin, dependencies))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/profile/avatar/confirm') {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await confirmAvatar(request, env, user, origin, dependencies))
+    }
+
+    if (request.method === 'DELETE' && url.pathname === '/profile/avatar') {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await removeAvatar(env, user, origin, dependencies))
     }
 
     if (request.method === 'POST' && url.pathname === '/stories') {

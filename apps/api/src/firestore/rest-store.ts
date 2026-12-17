@@ -1,6 +1,7 @@
 import { importPKCS8, SignJWT } from 'jose'
-import { inboxItemSchema, storySchema, type InboxItem, type Story } from '@blinkweb/shared'
-import { UnconfiguredBlinkMirrorStore, type BlinkAuthorizationReader, type BlinkMirror, type BlinkMirrorStore, type StoryStore } from './mirror.ts'
+import { inboxItemSchema, storySchema, type InboxItem, type Story, normalizeUsername } from '@blinkweb/shared'
+import { UnconfiguredBlinkMirrorStore, type BlinkAuthorizationReader, type BlinkMirror, type BlinkMirrorStore, type ProfileStore, type StoryStore } from './mirror.ts'
+import { userProfileSchema, type UserProfile } from '@blinkweb/shared'
 
 const tokenUrl = 'https://oauth2.googleapis.com/token'
 const firestoreScope = 'https://www.googleapis.com/auth/datastore'
@@ -13,7 +14,7 @@ interface AccessToken {
 
 interface FirestoreDocument {
   name?: string
-  fields?: Record<string, { stringValue?: string; integerValue?: string }>
+  fields?: Record<string, { stringValue?: string; integerValue?: string; timestampValue?: string; nullValue?: string }>
   createTime?: string
   updateTime?: string
 }
@@ -33,6 +34,10 @@ function required(value: string | undefined, name: string): string {
 
 function firestoreValue(value: string | number) {
   return typeof value === 'number' ? { integerValue: String(value) } : { stringValue: value }
+}
+
+function firestoreTimestamp(value: number) {
+  return { timestampValue: new Date(value).toISOString() }
 }
 
 function documentFields(mirror: BlinkMirror): FirestoreDocument['fields'] {
@@ -80,6 +85,45 @@ function fieldString(document: FirestoreDocument, name: string): string | undefi
 function fieldNumber(document: FirestoreDocument, name: string): number | undefined {
   const value = document.fields?.[name]?.integerValue
   return value === undefined ? undefined : Number(value)
+}
+
+function fieldTimestamp(document: FirestoreDocument, name: string): number | undefined {
+  const value = document.fields?.[name]?.timestampValue
+  if (!value) return undefined
+  const parsed = Date.parse(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function profileFromDocument(document: FirestoreDocument, uid: string): UserProfile {
+  const username = fieldString(document, 'username') ?? null
+  const displayName = fieldString(document, 'displayName') ?? 'BlinkWeb user'
+  const createdAt = fieldTimestamp(document, 'createdAt') ?? fieldNumber(document, 'createdAt')
+  const updatedAt = fieldTimestamp(document, 'updatedAt') ?? fieldNumber(document, 'updatedAt') ?? createdAt
+  return userProfileSchema.parse({
+    uid,
+    username,
+    normalizedUsername: username ? username.toLowerCase() : null,
+    displayName,
+    avatarPath: fieldString(document, 'avatarPath') ?? null,
+    createdAt,
+    updatedAt,
+  })
+}
+
+function profileDocumentFields(uid: string, displayName: string, avatarPath: string | null, now: number): FirestoreDocument['fields'] {
+  return {
+    uid: firestoreValue(uid),
+    username: { nullValue: 'NULL_VALUE' },
+    normalizedUsername: { nullValue: 'NULL_VALUE' },
+    avatarPath: avatarPath ? firestoreValue(avatarPath) : { nullValue: 'NULL_VALUE' },
+    displayName: firestoreValue(displayName),
+    createdAt: firestoreTimestamp(now),
+    updatedAt: firestoreTimestamp(now),
+  }
+}
+
+function usernameDocumentFields(uid: string, createdAt: number): FirestoreDocument['fields'] {
+  return { uid: firestoreValue(uid), createdAt: firestoreTimestamp(createdAt) }
 }
 
 function documentMatchesMirror(document: FirestoreDocument, mirror: BlinkMirror): boolean {
@@ -155,7 +199,22 @@ async function getAccessToken(clientEmail: string, privateKey: string, forceRefr
   return body.access_token
 }
 
-export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationReader, StoryStore {
+async function fetchWithFirestoreAuth(
+  endpoint: string,
+  clientEmail: string,
+  privateKey: string,
+  init: RequestInit & { search?: Record<string, string | string[]> } = {},
+): Promise<Response> {
+  const url = new URL(endpoint)
+  for (const [key, value] of Object.entries(init.search ?? {})) {
+    for (const item of Array.isArray(value) ? value : [value]) url.searchParams.append(key, item)
+  }
+  const headers = new Headers(init.headers)
+  headers.set('Authorization', `Bearer ${await getAccessToken(clientEmail, privateKey)}`)
+  return fetch(url, { ...init, headers })
+}
+
+export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationReader, StoryStore, ProfileStore {
   private readonly projectId: string
   private readonly clientEmail: string
   private readonly privateKey: string
@@ -368,6 +427,91 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
     return username && displayName ? { username, displayName, photoURL } : null
   }
 
+  async getProfile(uid: string): Promise<UserProfile | null> {
+    const document = await this.readDocument(`users/${encodeURIComponent(uid)}`)
+    return document ? profileFromDocument(document, uid) : null
+  }
+
+  async initializeProfile(uid: string, displayName: string, avatarPath: string | null = null): Promise<UserProfile> {
+    const existing = await this.getProfile(uid)
+    if (existing) return existing
+
+    const now = Date.now()
+    const documentUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents/users/${encodeURIComponent(uid)}`
+    const url = new URL(documentUrl)
+    url.searchParams.set('currentDocument.exists', 'false')
+    const token = await getAccessToken(this.clientEmail, this.privateKey)
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: documentUrl.split('/v1/')[1], fields: profileDocumentFields(uid, displayName, avatarPath, now) }),
+    })
+
+    if (response.status === 409 || response.status === 412) {
+      const racedProfile = await this.getProfile(uid)
+      if (racedProfile) return racedProfile
+    }
+    if (!response.ok) throw new Error(`Firestore profile initialization failed with ${response.status}.`)
+    return profileFromDocument(await response.json() as FirestoreDocument, uid)
+  }
+
+  async isUsernameAvailable(username: string, uid: string): Promise<boolean> {
+    const reservation = await this.readDocument(`usernames/${encodeURIComponent(normalizeUsername(username))}`)
+    return !reservation || fieldString(reservation, 'uid') === uid
+  }
+
+  async updateUsername(uid: string, username: string): Promise<UserProfile> {
+    const normalized = normalizeUsername(username)
+    const current = await this.getProfile(uid)
+    if (!current) throw new Error('PROFILE_NOT_FOUND')
+    if (current.normalizedUsername) throw new Error('PROFILE_EXISTS')
+
+    const reservationPath = `usernames/${encodeURIComponent(normalized)}`
+    const existingReservation = await this.readDocument(reservationPath)
+    if (existingReservation && fieldString(existingReservation, 'uid') !== uid) throw new Error('USERNAME_TAKEN')
+
+    const profileDocument = await this.readDocument(`users/${encodeURIComponent(uid)}`)
+    if (!profileDocument?.updateTime) throw new Error('PROFILE_NOT_FOUND')
+    const profileUrl = this.profileDocumentUrl(uid)
+    const reservationUrl = this.documentUrl(reservationPath)
+    const fields: FirestoreDocument['fields'] = {
+      username: firestoreValue(normalized),
+      normalizedUsername: firestoreValue(normalized),
+      displayName: firestoreValue(normalized),
+      updatedAt: firestoreTimestamp(Date.now()),
+    }
+    const writes: unknown[] = [{
+      update: { name: reservationUrl.split('/v1/')[1], fields: usernameDocumentFields(uid, Date.now()) },
+      currentDocument: { exists: false },
+    }, {
+      update: { name: profileUrl.split('/v1/')[1], fields },
+      updateMask: { fieldPaths: ['username', 'normalizedUsername', 'displayName', 'updatedAt'] },
+      currentDocument: { updateTime: profileDocument.updateTime },
+    }]
+    await this.commit(writes)
+    return (await this.getProfile(uid)) ?? { ...current, username: normalized, normalizedUsername: normalized, displayName: normalized, updatedAt: Date.now() }
+  }
+
+  async updateAvatarPath(uid: string, avatarPath: string | null): Promise<UserProfile> {
+    const current = await this.getProfile(uid)
+    if (!current) throw new Error('PROFILE_NOT_FOUND')
+    const profileDocument = await this.readDocument(`users/${encodeURIComponent(uid)}`)
+    if (!profileDocument?.updateTime) throw new Error('PROFILE_NOT_FOUND')
+    const url = this.profileDocumentUrl(uid)
+    const response = await fetchWithFirestoreAuth(url, this.clientEmail, this.privateKey, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: url.split('/v1/')[1],
+        fields: { avatarPath: avatarPath ? firestoreValue(avatarPath) : { nullValue: 'NULL_VALUE' }, updatedAt: firestoreTimestamp(Date.now()) },
+      }),
+      search: { 'updateMask.fieldPaths': ['avatarPath', 'updatedAt'], 'currentDocument.updateTime': profileDocument.updateTime },
+    })
+    if (response.status === 409 || response.status === 412) throw new Error('PROFILE_CONFLICT')
+    if (!response.ok) throw new Error(`Firestore avatar update failed with ${response.status}.`)
+    return profileFromDocument(await response.json() as FirestoreDocument, uid)
+  }
+
   async updateStoryIfVersion(story: Story, expectedVersion: number): Promise<boolean> {
     const currentDocument = await this.readDocument(`stories/${encodeURIComponent(story.storyId)}`)
     if (!currentDocument || fieldNumber(currentDocument, 'version') !== expectedVersion) return false
@@ -400,6 +544,23 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
 
   private storyDocumentUrl(storyId: string): string {
     return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents/stories/${encodeURIComponent(storyId)}`
+  }
+
+  private profileDocumentUrl(uid: string): string {
+    return this.documentUrl(`users/${encodeURIComponent(uid)}`)
+  }
+
+  private documentUrl(path: string): string {
+    return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents/${path}`
+  }
+
+  private async commit(writes: unknown[]): Promise<void> {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents:commit`
+    const response = await fetchWithFirestoreAuth(url, this.clientEmail, this.privateKey, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }),
+    })
+    if (response.status === 409 || response.status === 412) throw new Error('USERNAME_TAKEN')
+    if (!response.ok) throw new Error(`Firestore profile commit failed with ${response.status}.`)
   }
 
   private storyFieldNames(): string[] {
@@ -453,7 +614,7 @@ export function createFirestoreStore(env: {
   FIRESTORE_PROJECT_ID?: string
   FIRESTORE_CLIENT_EMAIL?: string
   FIRESTORE_PRIVATE_KEY?: string
-}): BlinkMirrorStore & BlinkAuthorizationReader & StoryStore {
+}): BlinkMirrorStore & BlinkAuthorizationReader & StoryStore & ProfileStore {
   if (!env.FIRESTORE_PROJECT_ID || !env.FIRESTORE_CLIENT_EMAIL || !env.FIRESTORE_PRIVATE_KEY) {
     return new UnconfiguredBlinkMirrorStore()
   }

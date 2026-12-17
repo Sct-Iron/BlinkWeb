@@ -5,6 +5,7 @@ import { claimUsername, IdentityServiceError } from './identityService'
 interface UsernameSetupProps {
   user: User
   onSignOut: () => Promise<void>
+  onComplete: () => Promise<void>
 }
 
 function usernameError(error: unknown): string {
@@ -17,7 +18,7 @@ function usernameError(error: unknown): string {
   return 'We could not save your username. Check your connection and try again.'
 }
 
-export function UsernameSetup({ user, onSignOut }: UsernameSetupProps) {
+export function UsernameSetup({ user, onSignOut, onComplete }: UsernameSetupProps) {
   const [username, setUsername] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [isBusy, setIsBusy] = useState(false)
@@ -28,6 +29,7 @@ export function UsernameSetup({ user, onSignOut }: UsernameSetupProps) {
     setMessage(null)
     try {
       await claimUsername(user, username)
+      await onComplete()
     } catch (error) {
       setMessage(usernameError(error))
     } finally {

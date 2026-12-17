@@ -11,6 +11,7 @@ export interface AuthContextValue {
   error: string | null
   signOut: () => Promise<void>
   refreshVerification: () => Promise<boolean>
+  refreshProfile: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
