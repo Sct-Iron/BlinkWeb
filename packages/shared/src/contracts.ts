@@ -225,6 +225,13 @@ export const publicProfileSchema = z.object({
   createdAt: z.number().int().nonnegative(),
 }).strict()
 
+export const publicProfileResultSchema = z.object({
+  uid: z.string().min(1),
+  username: z.string().min(3).max(20),
+  displayName: z.string().min(1).max(80),
+  photoURL: z.string().url().nullable(),
+}).strict()
+
 export const userProfileSchema = z.object({
   uid: z.string().min(1),
   username: z.string().min(3).max(20).nullable(),
@@ -323,6 +330,7 @@ export type ImageAccessRequest = z.infer<typeof imageAccessRequestSchema>
 export type ImageAccessResponse = z.infer<typeof imageAccessResponseSchema>
 export type HealthResponse = z.infer<typeof healthResponseSchema>
 export type PublicProfile = z.infer<typeof publicProfileSchema>
+export type PublicProfileResult = z.infer<typeof publicProfileResultSchema>
 export type UserProfile = z.infer<typeof userProfileSchema>
 export type UsernameAvailabilityResponse = z.infer<typeof usernameAvailabilityResponseSchema>
 export type AvatarUploadRequest = z.infer<typeof avatarUploadRequestSchema>

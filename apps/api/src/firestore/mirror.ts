@@ -38,6 +38,8 @@ export interface ProfileStore {
   isUsernameAvailable(username: string, uid: string): Promise<boolean>
   updateUsername(uid: string, username: string): Promise<UserProfile>
   updateAvatarPath(uid: string, avatarPath: string | null): Promise<UserProfile>
+  getPublicProfile(uid: string): Promise<{ username: string; displayName: string; photoURL: string | null } | null>
+  findPublicProfile(username: string): Promise<{ uid: string; username: string; displayName: string; photoURL: string | null } | null>
 }
 
 export interface BlinkMirrorStore extends BlinkMirrorWriter, BlinkInboxReader {}
@@ -85,10 +87,6 @@ export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuth
     throw new Error('Firestore relationship authorization is not configured.')
   }
 
-  async getPublicProfile(): Promise<{ username: string; displayName: string; photoURL: string | null }> {
-    throw new Error('Firestore profile storage is not configured.')
-  }
-
   async getProfile(): Promise<UserProfile | null> {
     throw new Error('Firestore profile storage is not configured.')
   }
@@ -106,6 +104,14 @@ export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuth
   }
 
   async updateAvatarPath(): Promise<UserProfile> {
+    throw new Error('Firestore profile storage is not configured.')
+  }
+
+  async getPublicProfile(): Promise<{ username: string; displayName: string; photoURL: string | null } | null> {
+    throw new Error('Firestore profile storage is not configured.')
+  }
+
+  async findPublicProfile(): Promise<{ uid: string; username: string; displayName: string; photoURL: string | null } | null> {
     throw new Error('Firestore profile storage is not configured.')
   }
 

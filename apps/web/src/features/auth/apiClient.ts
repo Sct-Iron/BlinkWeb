@@ -119,6 +119,12 @@ export async function removeAvatar(user: User) {
   return response.json() as Promise<{ removed: true }>
 }
 
+export async function getAvatar(user: User): Promise<Blob> {
+  const response = await authenticatedRequest(user, '/profile/avatar')
+  if (!response.ok) throw new Error(`Avatar request failed with status ${response.status}.`)
+  return response.blob()
+}
+
 export async function createBlink(user: User, input: {
   image: File
   recipientId: string

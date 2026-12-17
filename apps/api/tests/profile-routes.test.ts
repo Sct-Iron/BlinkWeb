@@ -135,5 +135,8 @@ describe('profile routes', () => {
     const confirmed = await handleRequest(new Request('http://localhost/profile/avatar/confirm', { method: 'POST', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' }, body: JSON.stringify({ objectKey: 'avatars/user-1/avatar-test' }) }), env, dependencies)
     assert.equal(confirmed.status, 200)
     assert.equal((await confirmed.json()).avatarPath, 'avatars/user-1/avatar-test')
+    const retrieved = await handleRequest(new Request('http://localhost/profile/avatar', { headers: { Authorization: 'Bearer test-token' } }), env, dependencies)
+    assert.equal(retrieved.status, 200)
+    assert.equal(retrieved.headers.get('Content-Type'), 'image/jpeg')
   })
 })

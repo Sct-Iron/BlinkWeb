@@ -71,7 +71,7 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if signedIn();
+      allow get: if false;
       allow list: if false;
 
       // Profile mutations are performed by the Worker service account after

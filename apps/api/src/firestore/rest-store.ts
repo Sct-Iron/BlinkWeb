@@ -427,6 +427,14 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
     return username && displayName ? { username, displayName, photoURL } : null
   }
 
+  async findPublicProfile(username: string): Promise<{ uid: string; username: string; displayName: string; photoURL: string | null } | null> {
+    const reservation = await this.readDocument(`usernames/${encodeURIComponent(normalizeUsername(username))}`)
+    const uid = reservation ? fieldString(reservation, 'uid') : undefined
+    if (!uid) return null
+    const profile = await this.getPublicProfile(uid)
+    return profile ? { uid, ...profile } : null
+  }
+
   async getProfile(uid: string): Promise<UserProfile | null> {
     const document = await this.readDocument(`users/${encodeURIComponent(uid)}`)
     return document ? profileFromDocument(document, uid) : null
@@ -464,7 +472,7 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
     const normalized = normalizeUsername(username)
     const current = await this.getProfile(uid)
     if (!current) throw new Error('PROFILE_NOT_FOUND')
-    if (current.normalizedUsername) throw new Error('PROFILE_EXISTS')
+    if (current.normalizedUsername === normalized) return current
 
     const reservationPath = `usernames/${encodeURIComponent(normalized)}`
     const existingReservation = await this.readDocument(reservationPath)
@@ -488,6 +496,14 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
       updateMask: { fieldPaths: ['username', 'normalizedUsername', 'displayName', 'updatedAt'] },
       currentDocument: { updateTime: profileDocument.updateTime },
     }]
+    if (current.normalizedUsername) {
+      const oldReservation = await this.readDocument(`usernames/${encodeURIComponent(current.normalizedUsername)}`)
+      const oldDelete: { delete: string; currentDocument?: { updateTime: string } } = {
+        delete: this.documentUrl(`usernames/${encodeURIComponent(current.normalizedUsername)}`).split('/v1/')[1],
+      }
+      if (oldReservation?.updateTime) oldDelete.currentDocument = { updateTime: oldReservation.updateTime }
+      writes.push(oldDelete)
+    }
     await this.commit(writes)
     return (await this.getProfile(uid)) ?? { ...current, username: normalized, normalizedUsername: normalized, displayName: normalized, updatedAt: Date.now() }
   }

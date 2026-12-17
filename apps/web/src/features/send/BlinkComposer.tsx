@@ -43,7 +43,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
       const friendRecords = await listFriends(user.uid)
       const profiles = await Promise.all(friendRecords.map(async (friend) => {
         try {
-          return await getPublicProfileByUid(friend.uid)
+          return await getPublicProfileByUid(user, friend.uid)
         } catch {
           return null
         }
@@ -56,7 +56,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     } finally {
       setAreFriendsLoading(false)
     }
-  }, [user.uid])
+  }, [user])
 
   useEffect(() => {
     void Promise.resolve().then(() => loadFriends())

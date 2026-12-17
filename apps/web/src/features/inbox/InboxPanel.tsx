@@ -27,7 +27,7 @@ export function InboxPanel({ user }: InboxPanelProps) {
         const senderIds = [...new Set(result.items.map((item) => item.senderId))]
         const profiles = await Promise.all(senderIds.map(async (senderId) => {
           try {
-            const profile = await getPublicProfileByUid(senderId)
+            const profile = await getPublicProfileByUid(user, senderId)
             return profile ? [senderId, profile] as const : null
           } catch {
             return null

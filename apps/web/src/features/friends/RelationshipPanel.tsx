@@ -60,7 +60,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
       ])]
       const profileEntries = await Promise.all(relatedUids.map(async (uid) => {
         try {
-          const profile = await getPublicProfileByUid(uid)
+          const profile = await getPublicProfileByUid(user, uid)
           return profile ? [uid, profile] as const : null
         } catch {
           return null
@@ -73,7 +73,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
     } finally {
       setIsLoading(false)
     }
-  }, [user.uid])
+  }, [user])
 
   useEffect(() => {
     void Promise.resolve().then(() => refreshRelationships())
@@ -116,7 +116,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
     setSearchMessage(null)
     setResult(null)
     try {
-      const nextResult = await findUserByUsername(search)
+      const nextResult = await findUserByUsername(user, search)
       if (!nextResult) setSearchMessage('No user was found with that username.')
       else setResult(nextResult)
     } catch {
