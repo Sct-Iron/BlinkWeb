@@ -80,7 +80,6 @@ export function ProfileTestPanel({ user }: ProfileTestPanelProps) {
 
       <div className="profile-test-values">
         <span>Email: {user.email ?? 'Unavailable'}</span>
-        <span>UID: {user.uid}</span>
         <span>Stored username: {profile?.username ?? 'Not set'}</span>
         <span>Display name: {profile?.displayName ?? 'Not loaded'}</span>
       </div>

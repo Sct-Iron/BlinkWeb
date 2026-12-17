@@ -60,21 +60,33 @@ async function authenticatedRequest(user: User, path: string, init: RequestInit 
   return fetch(`${apiBaseUrl}${path}`, { ...init, headers })
 }
 
+async function apiError(response: Response, fallback: string): Promise<Error> {
+  try {
+    const body = await response.json() as { message?: unknown; code?: unknown }
+    if (typeof body.message === 'string' && body.message.length > 0) {
+      return new Error(`${body.message} (HTTP ${response.status}${typeof body.code === 'string' ? `, ${body.code}` : ''}).`)
+    }
+  } catch {
+    // Some provider responses are not JSON. The HTTP status remains useful.
+  }
+  return new Error(`${fallback} (HTTP ${response.status}).`)
+}
+
 export async function initializeProfile(user: User) {
   const response = await authenticatedRequest(user, '/profile/initialize', { method: 'POST' })
-  if (!response.ok) throw new Error(`Profile initialization failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Profile initialization failed.')
   return userProfileSchema.parse(await response.json())
 }
 
 export async function getProfile(user: User) {
   const response = await authenticatedRequest(user, '/profile/me')
-  if (!response.ok) throw new Error(`Profile request failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Profile request failed.')
   return userProfileSchema.parse(await response.json())
 }
 
 export async function checkUsernameAvailability(user: User, username: string) {
   const response = await authenticatedRequest(user, `/profile/username/availability?username=${encodeURIComponent(username)}`)
-  if (!response.ok) throw new Error(`Username availability request failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Username availability request failed.')
   return usernameAvailabilityResponseSchema.parse(await response.json())
 }
 
@@ -82,7 +94,7 @@ export async function updateUsername(user: User, username: string) {
   const response = await authenticatedRequest(user, '/profile/username', {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }),
   })
-  if (!response.ok) throw new Error(`Username update failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Username update failed.')
   return userProfileSchema.parse(await response.json())
 }
 
@@ -90,7 +102,7 @@ export async function requestAvatarUpload(user: User, sizeBytes: number) {
   const response = await authenticatedRequest(user, '/profile/avatar/upload', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sizeBytes }),
   })
-  if (!response.ok) throw new Error(`Avatar upload authorization failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Avatar upload authorization failed.')
   return avatarUploadResponseSchema.parse(await response.json())
 }
 
@@ -101,7 +113,17 @@ export async function uploadAvatar(user: User, file: File) {
     headers: { 'Content-Type': file.type || 'application/octet-stream' },
     body: file,
   })
-  if (!upload.ok) throw new Error(`Avatar upload failed with status ${upload.status}.`)
+  if (!upload.ok) {
+    let detail = ''
+    try {
+      const body = await upload.json() as { message?: unknown; error?: unknown }
+      const value = typeof body.message === 'string' ? body.message : typeof body.error === 'string' ? body.error : ''
+      if (value) detail = ` ${value}`
+    } catch {
+      // Supabase may return a non-JSON error body.
+    }
+    throw new Error(`Avatar upload failed with status ${upload.status}.${detail}`)
+  }
   return confirmAvatar(user, grant.objectKey)
 }
 
@@ -109,19 +131,19 @@ export async function confirmAvatar(user: User, objectKey: string) {
   const response = await authenticatedRequest(user, '/profile/avatar/confirm', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ objectKey }),
   })
-  if (!response.ok) throw new Error(`Avatar confirmation failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Avatar confirmation failed.')
   return userProfileSchema.parse(await response.json())
 }
 
 export async function removeAvatar(user: User) {
   const response = await authenticatedRequest(user, '/profile/avatar', { method: 'DELETE' })
-  if (!response.ok) throw new Error(`Avatar removal failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Avatar removal failed.')
   return response.json() as Promise<{ removed: true }>
 }
 
 export async function getAvatar(user: User): Promise<Blob> {
   const response = await authenticatedRequest(user, '/profile/avatar')
-  if (!response.ok) throw new Error(`Avatar request failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Avatar request failed.')
   return response.blob()
 }
 
