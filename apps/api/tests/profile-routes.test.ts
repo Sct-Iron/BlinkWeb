@@ -139,4 +139,12 @@ describe('profile routes', () => {
     assert.equal(retrieved.status, 200)
     assert.equal(retrieved.headers.get('Content-Type'), 'image/jpeg')
   })
+
+  it('adds the requesting origin to the private avatar response', async () => {
+    const store = profileStore({ uid: 'user-1', username: 'blinkuser', normalizedUsername: 'blinkuser', displayName: 'A user', avatarPath: 'avatars/user-1/avatar-test', createdAt: 1, updatedAt: 1 })
+    const dependencies = { authenticate: async () => ({ uid: 'user-1' }), profileStore: store, avatarStore: avatarStore() }
+    const response = await handleRequest(new Request('http://localhost/profile/avatar', { headers: { Authorization: 'Bearer test-token', Origin: 'http://localhost:5173' } }), env, dependencies)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173')
+  })
 })

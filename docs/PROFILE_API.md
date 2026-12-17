@@ -15,6 +15,8 @@ Profile reads and mutations are mediated by the authenticated Worker. The browse
 - `DELETE /profile/avatar` removes the profile reference and deletes the private object.
 - `GET /profile/avatar` streams the authenticated user’s private avatar through the Worker.
 
+The avatar response is returned by the Worker rather than a public Supabase URL. The deployed frontend origin must therefore be present in `CORS_ORIGINS` (alongside the local origin when needed). The browser should never request the private Supabase bucket directly.
+
 All routes require a Firebase ID token. Avatar paths are constrained to `avatars/{uid}/avatar-{randomId}` and the bucket is private.
 
 ## Supabase setup

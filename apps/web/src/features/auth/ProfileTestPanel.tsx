@@ -21,6 +21,7 @@ export function ProfileTestPanel({ user }: ProfileTestPanelProps) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
+  const [availability, setAvailability] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle')
 
   useEffect(() => {
     let active = true
@@ -48,6 +49,21 @@ export function ProfileTestPanel({ user }: ProfileTestPanelProps) {
       active = false
     }
   }, [user])
+
+  useEffect(() => {
+    const value = username.trim().toLowerCase()
+    const isValid = /^[a-z0-9_]{3,20}$/.test(value) && !/^\d+$/.test(value)
+    setAvailability(value.length === 0 ? 'idle' : isValid ? 'checking' : 'invalid')
+    if (!isValid) return undefined
+
+    const timer = window.setTimeout(() => {
+      void checkUsernameAvailability(user, value)
+        .then((result) => setAvailability(result.available ? 'available' : 'taken'))
+        .catch(() => setAvailability('invalid'))
+    }, 350)
+
+    return () => window.clearTimeout(timer)
+  }, [user, username])
 
   useEffect(() => {
     return () => {
@@ -92,19 +108,19 @@ export function ProfileTestPanel({ user }: ProfileTestPanelProps) {
           placeholder="username"
           disabled={isBusy}
         />
-        <button type="button" disabled={isBusy || !username.trim()} onClick={() => void run(async () => {
-          const result = await checkUsernameAvailability(user, username)
-          setMessage(result.available ? 'Username is available.' : 'Username is already taken.')
-        })}>
-          Check username
-        </button>
-        <button type="button" disabled={isBusy || !username.trim()} onClick={() => void run(async () => {
+        <span className={`profile-username-status profile-username-status-${availability}`} aria-live="polite">
+          {availability === 'checking' ? '…' : availability === 'available' ? '✓' : availability === 'taken' ? '×' : availability === 'invalid' ? '!' : ''}
+          <span className="profile-username-status-text">
+            {availability === 'checking' ? 'Checking' : availability === 'available' ? 'Available' : availability === 'taken' ? 'Taken' : availability === 'invalid' ? 'Invalid username' : ''}
+          </span>
+        </span>
+        <button type="button" disabled={isBusy || availability !== 'available'} onClick={() => void run(async () => {
           const nextProfile = await updateUsername(user, username)
           setProfile(nextProfile)
           setUsername(nextProfile.username ?? '')
           setMessage('Username updated.')
         })}>
-          Save username
+          {profile?.username ? 'Change username' : 'Save username'}
         </button>
       </div>
 

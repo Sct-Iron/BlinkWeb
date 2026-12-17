@@ -151,6 +151,26 @@ h1 {
   cursor: not-allowed;
   opacity: 0.55;
 }
+.profile-username-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 86px;
+  color: #6b7280;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.profile-username-status-available {
+  color: #15803d;
+}
+.profile-username-status-taken,
+.profile-username-status-invalid {
+  color: #b91c1c;
+}
+.profile-username-status-text {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
 .profile-test-avatar {
   width: 96px;
   height: 96px;

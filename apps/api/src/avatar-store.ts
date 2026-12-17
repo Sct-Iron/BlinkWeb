@@ -49,9 +49,18 @@ export class SupabaseAvatarStore implements AvatarStore {
     const body = await response.json() as { url?: string; signedURL?: string; token?: string }
     const path = body.url ?? body.signedURL
     if (!path || !body.token) throw new Error('Supabase did not return a signed avatar upload token.')
-    const uploadUrl = new URL(path.startsWith('http') ? path : `${this.baseUrl}${path}`)
+    const uploadUrl = new URL(this.normalizeSignedUploadUrl(path))
     uploadUrl.searchParams.set('token', body.token)
     return { objectKey, uploadUrl: uploadUrl.toString(), expiresIn: 600 }
+  }
+
+  private normalizeSignedUploadUrl(path: string): string {
+    if (path.startsWith('http://') || path.startsWith('https://')) return path
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`
+    const storagePath = normalizedPath.startsWith('/storage/v1/')
+      ? normalizedPath
+      : `/storage/v1${normalizedPath}`
+    return `${this.baseUrl}${storagePath}`
   }
 
   async get(objectKey: string): Promise<StoredMedia | null> {

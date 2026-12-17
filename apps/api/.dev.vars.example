@@ -1,5 +1,5 @@
 FIREBASE_PROJECT_ID="your-firebase-project-id"
-CORS_ORIGINS="http://localhost:5173"
+CORS_ORIGINS="http://localhost:5173,http://127.0.0.1:5173"
 BLINK_INTERNAL_SECRET="replace-with-a-long-random-secret"
 # Only required when testing real Firestore mirror delivery.
 FIRESTORE_PROJECT_ID="your-firebase-project-id"
