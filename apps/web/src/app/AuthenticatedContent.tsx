@@ -3,6 +3,7 @@ import { BlinkComposer } from '../features/send/BlinkComposer'
 import { InboxPanel } from '../features/inbox/InboxPanel'
 import { RelationshipPanel } from '../features/friends/RelationshipPanel'
 import { StoryPanel } from '../features/stories/StoryPanel'
+import { ProfileTestPanel } from '../features/auth/ProfileTestPanel'
 
 interface AuthenticatedContentProps {
   user: User
@@ -16,6 +17,7 @@ interface AuthenticatedContentProps {
 export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   return (
     <>
+      <ProfileTestPanel user={user} />
       <BlinkComposer user={user} />
       <StoryPanel user={user} />
       <RelationshipPanel user={user} />
