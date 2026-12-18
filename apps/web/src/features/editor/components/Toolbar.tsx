@@ -27,7 +27,7 @@ export function Toolbar({
   return (
     <div className="editor-toolbar">
       <fieldset className="editor-colors" disabled={disabled}>
-        <legend>Brush color</legend>
+        <legend><WorkspaceIcon name="brush" size={18} /><span>Brush color</span></legend>
         {editorBrushColors.map((color) => (
           <label key={color} className="editor-color-option">
             <input

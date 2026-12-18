@@ -31,6 +31,14 @@ const navigation: Array<{ id: WorkspaceTab; label: string; icon: WorkspaceIconNa
   { id: 'profile', label: 'You', icon: 'user' },
 ]
 
+const mobileTitles: Record<WorkspaceTab, string> = {
+  camera: 'Send a Blink',
+  stories: 'Stories',
+  inbox: 'Your inbox',
+  friends: 'Friends',
+  profile: 'User profile',
+}
+
 function useMediaQuery(query: string) {
   const [matches, setMatches] = useState(false)
 
@@ -190,6 +198,9 @@ function MobileShell({ props }: { props: AppShellProps }) {
         </header>
       )}
       <main className="workspace-pane">
+        {!props.immersive && !props.storyImmersive && (
+          <h1 className="workspace-mobile-section-title">{mobileTitles[tab]}</h1>
+        )}
         <div hidden={tab !== 'inbox' || props.immersive || props.storyImmersive}>{props.inbox}</div>
         {tab !== 'inbox' || props.immersive || props.storyImmersive ? content : null}
       </main>

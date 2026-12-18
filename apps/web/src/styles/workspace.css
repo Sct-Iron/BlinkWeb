@@ -965,6 +965,9 @@
   }
 }
 @media (max-width: 899px) {
+  .workspace-mobile .workspace-navigation-camera-button span {
+    display: none;
+  }
   .workspace-desktop {
     display: none;
   }
@@ -1083,6 +1086,18 @@
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
+  .workspace-mobile .workspace-mobile-section-title {
+    flex: none;
+    margin: 2px 4px 12px;
+    color: var(--text);
+    font-family: var(--display);
+    font-size: clamp(1.35rem, 7vw, 1.65rem);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: 3px 3px 0 var(--on-teal);
+    text-transform: uppercase;
+  }
   .workspace-mobile .workspace-pane > *,
   .workspace-mobile .workspace-feature-slot,
   .workspace-mobile .stories-panel,
@@ -1136,11 +1151,9 @@
   }
   .workspace-mobile .stories-heading,
   .workspace-mobile .relationship-heading h2,
-  .workspace-mobile .inbox-heading h2,
   .workspace-mobile .workspace-panel-head,
   .workspace-mobile .composer-panel > h2,
   .workspace-mobile .camera-heading h3,
-  .workspace-mobile .editor-heading h2,
   .workspace-mobile .viewer-heading h2 {
     display: none;
   }

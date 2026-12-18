@@ -465,7 +465,21 @@
     height: 0;
   }
   .workspace-mobile .stories-actions {
-    flex-wrap: wrap;
+    position: static;
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+  }
+  .workspace-mobile .stories-panel {
+    gap: 10px;
+  }
+  .workspace-mobile .workspace-story-own-row {
+    padding-bottom: 10px;
+  }
+  .workspace-mobile .workspace-story-add-control {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
   }
 }
 @media (max-width: 420px) {

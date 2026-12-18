@@ -110,23 +110,25 @@ export function CanvasEditor({ source, onDone, onDiscard }: CanvasEditorProps) {
           <WorkspaceIcon name="undo" size={20} />
         </button>
       </div>
-      <canvas
-        ref={canvasRef}
-        className="editor-canvas"
-        onPointerDown={drawing.onPointerDown}
-        onPointerMove={drawing.onPointerMove}
-        onPointerUp={drawing.onPointerUp}
-        onPointerCancel={drawing.onPointerCancel}
-        aria-label="Photo editor canvas"
-      />
+      <div className="editor-workarea">
+        <canvas
+          ref={canvasRef}
+          className="editor-canvas"
+          onPointerDown={drawing.onPointerDown}
+          onPointerMove={drawing.onPointerMove}
+          onPointerUp={drawing.onPointerUp}
+          onPointerCancel={drawing.onPointerCancel}
+          aria-label="Photo editor canvas"
+        />
+        <Toolbar
+          selectedColor={state.brushColor}
+          disabled={isExporting}
+          onColorChange={setBrushColor}
+          onDone={() => void handleDone()}
+          onDiscard={onDiscard}
+        />
+      </div>
       <CaptionInput value={state.caption} onChange={setCaption} />
-      <Toolbar
-        selectedColor={state.brushColor}
-        disabled={isExporting}
-        onColorChange={setBrushColor}
-        onDone={() => void handleDone()}
-        onDiscard={onDiscard}
-      />
       {exportError && <p className="status-message" role="alert">{exportError}</p>}
       {previewPoints.length > 0 && <span className="visually-hidden">Drawing in progress</span>}
     </section>

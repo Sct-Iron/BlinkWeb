@@ -84,6 +84,80 @@
   .workspace-mobile .inbox-item {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) auto;
+    width: 100%;
+    min-height: 72px;
+    padding: 9px 10px;
+    border: 0;
+    border-left: 5px solid var(--line);
+    color: var(--text);
+    background: var(--surface);
+    text-align: left;
+  }
+  .workspace-mobile .inbox-list {
+    gap: 8px;
+  }
+  .workspace-mobile .inbox-list > li {
+    margin: 0;
+  }
+  .workspace-mobile .inbox-heading {
+    position: absolute;
+    z-index: 3;
+    top: 8px;
+    right: 12px;
+    height: 44px;
+  }
+  .workspace-mobile .inbox-heading h2 {
+    display: none;
+  }
+  .workspace-mobile .inbox-heading > button {
+    width: 44px;
+    height: 44px;
+  }
+  .workspace-mobile .inbox-item[data-status='delivered'] {
+    border-left-color: var(--teal-hi);
+  }
+  .workspace-mobile .inbox-item[data-status='expired'] {
+    opacity: 0.62;
+  }
+  .workspace-mobile .workspace-inbox-copy strong {
+    font-size: 0.9rem;
+  }
+  .workspace-mobile .workspace-inbox-copy small {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 0.72rem;
+  }
+  .workspace-mobile .workspace-inbox-copy small svg {
+    color: var(--teal-hi);
+  }
+  .workspace-mobile .workspace-inbox-meta {
+    display: grid;
+    justify-items: end;
+    gap: 5px;
+  }
+  .workspace-mobile .workspace-inbox-meta > small {
+    color: var(--muted);
+    font-size: 0.68rem;
+  }
+  .workspace-mobile .workspace-inbox-status {
+    min-width: 48px;
+    padding: 4px 7px;
+    text-align: center;
+  }
+  .workspace-mobile .workspace-inbox-status-opened {
+    color: var(--muted);
+  }
+  .workspace-mobile .workspace-inbox-status-expired {
+    color: #899a9e;
+    background: var(--raised);
+  }
+  .workspace-mobile .workspace-inbox-avatar {
+    width: 44px;
+    height: 44px;
+  }
+  .workspace-mobile .workspace-inbox-copy p {
     min-width: 0;
     gap: 8px;
   }

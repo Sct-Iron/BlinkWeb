@@ -32,6 +32,14 @@
   touch-action: none;
   cursor: crosshair;
 }
+.workspace-app .editor-workarea {
+  display: grid;
+  gap: 12px;
+}
+.workspace-app .editor-toolbar {
+  display: grid;
+  gap: 12px;
+}
 .workspace-app .editor-caption {
   display: grid;
   gap: 7px;
@@ -103,6 +111,134 @@
   flex: 1;
 }
 @media (max-width: 899px) {
+  .workspace-mobile .editor-panel {
+    position: relative;
+    grid-template-rows: 52px minmax(0, 1fr) 52px;
+    height: 100%;
+    min-height: 0;
+    gap: 10px;
+    padding: 8px 12px 68px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 100% 100%, rgba(53, 197, 210, 0.14), transparent 36%),
+      var(--bg);
+  }
+  .workspace-mobile .editor-heading {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    height: 52px;
+  }
+  .workspace-mobile .editor-heading h2 {
+    display: block;
+    justify-self: center;
+    font-size: 1.35rem;
+  }
+  .workspace-mobile .editor-icon-button {
+    height: 44px;
+    min-height: 44px;
+  }
+  .workspace-mobile .editor-workarea {
+    position: relative;
+    display: grid;
+    min-height: 0;
+    place-items: center;
+    padding: 10px 58px 10px 10px;
+    border: 2px solid var(--teal);
+    background:
+      linear-gradient(135deg, rgba(32, 185, 201, 0.12), transparent 55%),
+      #102329;
+  }
+  .workspace-mobile .editor-canvas {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 100%;
+    margin: 0;
+    object-fit: contain;
+  }
+  .workspace-mobile .editor-toolbar {
+    display: contents;
+  }
+  .workspace-mobile .editor-colors {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    display: grid;
+    grid-template-rows: 34px repeat(3, 34px);
+    align-content: start;
+    justify-items: center;
+    width: 42px;
+    gap: 8px;
+    padding: 6px 0;
+    border: 1px solid var(--line);
+    background: #162d34;
+  }
+  .workspace-mobile .editor-colors legend {
+    display: grid;
+    width: 30px;
+    height: 34px;
+    margin: 0;
+    place-items: center;
+    color: var(--teal-hi);
+  }
+  .workspace-mobile .editor-colors legend > span {
+    display: none;
+  }
+  .workspace-mobile .editor-color-option {
+    width: 34px;
+    height: 34px;
+  }
+  .workspace-mobile .editor-color-option > span:not(.visually-hidden) {
+    width: 30px;
+    height: 30px;
+    border: 3px solid #4f6870;
+  }
+  .workspace-mobile .editor-caption {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: 52px;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .workspace-mobile .editor-caption-label {
+    display: grid;
+    place-items: center;
+  }
+  .workspace-mobile .editor-caption input {
+    min-height: 42px;
+    border: 0;
+    background: transparent;
+  }
+  .workspace-mobile .editor-caption input:focus {
+    box-shadow: none;
+    transform: none;
+  }
+  .workspace-mobile .editor-caption > span:last-child {
+    color: var(--text);
+  }
+  .workspace-mobile .editor-actions {
+    position: absolute;
+    right: 12px;
+    bottom: 8px;
+    left: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 52px;
+  }
+  .workspace-mobile .editor-actions button {
+    width: 100%;
+    min-height: 52px;
+  }
+  .workspace-mobile .editor-actions .workspace-button-ghost {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  }
+  .workspace-mobile .editor-actions .editor-done {
+    clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
+  }
   .workspace-app .editor-actions {
     display: grid;
     grid-template-columns: auto 1fr;

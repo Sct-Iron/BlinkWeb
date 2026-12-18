@@ -38,11 +38,6 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
     return senderProfiles[senderId]?.displayName ?? 'Unavailable user'
   }
 
-  function senderHandle(senderId: string): string {
-    const username = senderProfiles[senderId]?.username
-    return username ? `@${username}` : 'Profile unavailable'
-  }
-
   function timeAgo(timestamp: number): string {
     const minutes = Math.max(1, Math.floor((Date.now() - timestamp) / 60_000))
     if (minutes < 60) return `${minutes}m ago`
@@ -52,9 +47,30 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
   }
 
   function statusLabel(status: InboxItem['status']): string {
-    if (status === 'DELIVERED') return 'New'
-    if (status === 'CLAIMED') return 'Opening'
-    return 'Opened'
+    if (status === 'DELIVERED') return 'NEW'
+    if (status === 'CLAIMED') return 'OPENING'
+    return 'OPENED'
+  }
+
+  function displayStatus(item: InboxItem): InboxItem['status'] | 'EXPIRED' {
+    if (item.status === 'OPENED' && item.updatedAt + item.durationSeconds * 1000 <= Date.now()) return 'EXPIRED'
+    return item.status
+  }
+
+  function remainingLabel(item: InboxItem): string {
+    const status = displayStatus(item)
+    if (status === 'DELIVERED') {
+      const remainingMs = item.createdAt + 24 * 60 * 60 * 1000 - Date.now()
+      if (remainingMs <= 0) return 'Expired'
+      const hours = Math.ceil(remainingMs / 3_600_000)
+      return `${hours}h left`
+    }
+    if (status === 'OPENED') return timeAgo(item.updatedAt).replace(' ago', '')
+    if (status === 'EXPIRED') {
+      const age = Math.floor((Date.now() - item.updatedAt) / 86_400_000)
+      return age <= 1 ? 'Yesterday' : `${age}d ago`
+    }
+    return `${item.durationSeconds}s left`
   }
 
   function senderAvatar(senderId: string) {
@@ -98,22 +114,26 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
       {!isLoading && items.length > 0 && (
         <ul className="inbox-list">
           {items.map((item) => (
-            <li key={item.blinkId} className="inbox-item" data-status={item.status.toLowerCase()}>
-              {senderAvatar(item.senderId)}
-              <div className="workspace-inbox-copy">
-                <strong>Blink from {senderLabel(item.senderId)}</strong>
-                <p><WorkspaceIcon name="camera" size={14} />Photo · {timeAgo(item.createdAt)} · {item.durationSeconds}s view · {senderHandle(item.senderId)}</p>
-              </div>
-              <span className={`workspace-inbox-status workspace-inbox-status-${item.status.toLowerCase()}`}>
-                {statusLabel(item.status)}
-              </span>
+            <li key={item.blinkId}>
               <button
                 type="button"
-                className={`workspace-button workspace-button-small${item.status === 'DELIVERED' ? ' workspace-button-primary' : ' workspace-button-ghost'}`}
+                className="inbox-item"
+                data-status={displayStatus(item).toLowerCase()}
                 onClick={() => setSelectedItem(item)}
+                disabled={displayStatus(item) === 'EXPIRED'}
                 aria-label={`Open Blink from ${senderLabel(item.senderId)}`}
               >
-                Open
+                {senderAvatar(item.senderId)}
+                <span className="workspace-inbox-copy">
+                  <strong>{senderLabel(item.senderId)}</strong>
+                  <small><WorkspaceIcon name="camera" size={14} />Photo</small>
+                </span>
+                <span className="workspace-inbox-meta">
+                  <strong className={`workspace-inbox-status workspace-inbox-status-${displayStatus(item).toLowerCase()}`}>
+                    {displayStatus(item) === 'EXPIRED' ? 'EXPIRED' : statusLabel(item.status)}
+                  </strong>
+                  <small>{remainingLabel(item)}</small>
+                </span>
               </button>
             </li>
           ))}

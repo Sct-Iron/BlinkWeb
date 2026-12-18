@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import { createBlink, createStory } from '../auth/apiClient'
@@ -25,8 +25,6 @@ interface BlinkComposerProps {
 
 export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
   const [image, setImage] = useState<File | null>(null)
-  const [recipientUid, setRecipientUid] = useState('')
-  const [durationSeconds, setDurationSeconds] = useState(5)
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [isFriendSendOpen, setIsFriendSendOpen] = useState(false)
@@ -132,11 +130,9 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    if (!image || !idempotencyKey || !recipientUid) {
-      setMessage('Choose an image and a friend.')
+  async function sendToFriend(friendUid: string) {
+    if (!image || !idempotencyKey) {
+      setMessage('Choose and edit a photo first.')
       return
     }
 
@@ -145,14 +141,12 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
     try {
       const result = await createBlink(user, {
         image,
-        recipientId: recipientUid,
-        durationSeconds,
+        recipientId: friendUid,
+        durationSeconds: 5,
         idempotencyKey,
       })
       setMessage(`Blink ${result.blinkId} was created.`)
       selectImage(null)
-      setRecipientUid('')
-      form.reset()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Blink creation failed.')
     } finally {
@@ -189,9 +183,15 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
         aria-label="Choose a photo for your Blink"
         hidden
       />
-      {!editorSource && image && <form onSubmit={(event) => void handleSubmit(event)}>
+      {!editorSource && image && <form>
+        <div className="composer-heading">
+          <button type="button" className="composer-back" onClick={discardImage} disabled={isBusy} aria-label="Discard photo and go back">
+            <WorkspaceIcon name="back" size={20} />
+          </button>
+          <h2>Send to</h2>
+        </div>
         {previewUrl && (
-          <div>
+          <div className="composer-preview-wrap">
             <img className="composer-preview" src={previewUrl} alt="Selected Blink preview" />
             <button type="button" onClick={discardImage} disabled={isBusy}>
               Discard photo
@@ -208,20 +208,26 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
           </button>
         </div>
         {isFriendSendOpen && <div className="friend-send-options">
-          <label>
-            Friend
-            <select
-              value={recipientUid}
-              onChange={(event) => setRecipientUid(event.target.value)}
-              disabled={areFriendsLoading || friends.length === 0 || isBusy}
-              required
-            >
-              <option value="">{areFriendsLoading ? 'Loading friends...' : 'Choose a friend'}</option>
-              {friends.map((friend) => <option key={friend.uid} value={friend.uid}>{friend.displayName} (@{friend.username})</option>)}
-            </select>
-          </label>
+          <h3>Or send to a friend</h3>
           {friendsQuery.isError && <p className="status-message" role="alert">Your friends could not be loaded. Refresh and try again.</p>}
           {!areFriendsLoading && !friendsQuery.isError && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
+          <ul className="composer-friend-list">
+            {friends.map((friend) => (
+              <li key={friend.uid}>
+                {friend.photoURL
+                  ? <img className="composer-friend-avatar" src={friend.photoURL} alt="" width={44} height={44} />
+                  : <span className="composer-friend-avatar" aria-hidden="true">{friend.displayName.trim().charAt(0).toUpperCase()}</span>}
+                <span className="composer-friend-copy">
+                  <strong>{friend.displayName}</strong>
+                  <small>@{friend.username}</small>
+                </span>
+                <button type="button" className="composer-friend-send" onClick={() => void sendToFriend(friend.uid)} disabled={isBusy}>
+                  <WorkspaceIcon name="send" size={16} />Send
+                </button>
+              </li>
+            ))}
+          </ul>
+          {areFriendsLoading && <p className="status-message">Loading friends...</p>}
           <button
             type="button"
             className={`workspace-icon-button workspace-tilt-on-hover${areFriendsLoading ? ' is-spinning' : ''}`}
@@ -231,15 +237,6 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
             title="Refresh friends"
           >
             <WorkspaceIcon name="refresh" size={18} />
-          </button>
-          <label>
-            View duration
-            <select value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))}>
-              {[1, 2, 5, 10].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
-            </select>
-          </label>
-          <button type="submit" disabled={isBusy}>
-            {isBusy ? 'Sending...' : 'Send Blink'}
           </button>
         </div>}
       </form>}
