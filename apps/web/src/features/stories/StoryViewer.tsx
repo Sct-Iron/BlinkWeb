@@ -92,12 +92,14 @@ export function StoryViewer({
   const viewedRef = useRef(onStoryViewed)
   const unavailableRef = useRef(onStoryUnavailable)
   const deleteRef = useRef(onDelete)
+  const loadStoryRef = useRef<(next: StoryPosition) => Promise<void>>(async () => undefined)
 
-  closeRef.current = onClose
-  viewedRef.current = onStoryViewed
-  unavailableRef.current = onStoryUnavailable
-  deleteRef.current = onDelete
-  positionRef.current = position
+  useEffect(() => {
+    closeRef.current = onClose
+    viewedRef.current = onStoryViewed
+    unavailableRef.current = onStoryUnavailable
+    deleteRef.current = onDelete
+  }, [onClose, onDelete, onStoryUnavailable, onStoryViewed])
 
   const loadStory = useCallback(async (next: StoryPosition) => {
     const group = sequenceGroups[next.groupIndex]
@@ -133,7 +135,7 @@ export function StoryViewer({
         unavailableRef.current(story.storyId)
         const nextPositionToPlay = nextPositionInSequence(sequenceGroups, next, unavailableStoriesRef.current)
         if (nextPositionToPlay) {
-          void loadStory(nextPositionToPlay)
+          void loadStoryRef.current(nextPositionToPlay)
         } else {
           closeRef.current()
         }
@@ -145,21 +147,27 @@ export function StoryViewer({
     }
   }, [sequenceGroups, user])
 
-  const advanceRef = useRef<() => void>(() => undefined)
-  const goBackRef = useRef<() => void>(() => undefined)
-  advanceRef.current = () => {
+  useEffect(() => {
+    loadStoryRef.current = loadStory
+  }, [loadStory])
+
+  const advance = useCallback(() => {
     const next = nextPositionInSequence(sequenceGroups, positionRef.current, unavailableStoriesRef.current)
     if (next) void loadStory(next)
     else closeRef.current()
-  }
-  goBackRef.current = () => {
+  }, [loadStory, sequenceGroups])
+  const goBack = useCallback(() => {
     const previous = previousPosition(sequenceGroups, positionRef.current, unavailableStoriesRef.current)
     if (previous) void loadStory(previous)
-  }
+  }, [loadStory, sequenceGroups])
 
   useEffect(() => {
-    void loadStory({ groupIndex: initialGroupIndex, storyIndex: initialStoryIndex })
+    let active = true
+    queueMicrotask(() => {
+      if (active) void loadStory({ groupIndex: initialGroupIndex, storyIndex: initialStoryIndex })
+    })
     return () => {
+      active = false
       requestIdRef.current += 1
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
       if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current)
@@ -185,15 +193,15 @@ export function StoryViewer({
       if (event.key === 'Escape') closeRef.current()
       else if (event.key === 'ArrowRight') {
         event.preventDefault()
-        advanceRef.current()
+        advance()
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault()
-        goBackRef.current()
+        goBack()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [advance, goBack])
 
   useEffect(() => {
     if (!imageUrl || isPaused || !isPageActive || errorMessage) return
@@ -204,14 +212,14 @@ export function StoryViewer({
       elapsedMsRef.current = elapsed
       setProgress(elapsed / storyDurationMs)
       if (elapsed >= storyDurationMs) {
-        advanceRef.current()
+        advance()
         return
       }
       frameId = requestAnimationFrame(tick)
     }
     frameId = requestAnimationFrame(tick)
     return () => window.cancelAnimationFrame(frameId)
-  }, [errorMessage, imageUrl, isPageActive, isPaused])
+  }, [advance, errorMessage, imageUrl, isPageActive, isPaused])
 
   const currentGroup = sequenceGroups[position.groupIndex]
   const currentStory = currentGroup?.stories[position.storyIndex]
@@ -244,8 +252,8 @@ export function StoryViewer({
       heldRef.current = false
       return
     }
-    if (direction === 'next') advanceRef.current()
-    else goBackRef.current()
+    if (direction === 'next') advance()
+    else goBack()
   }
 
   async function handleDelete() {

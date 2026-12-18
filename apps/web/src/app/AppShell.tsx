@@ -103,7 +103,7 @@ function Sidebar({
           <Avatar me={me} size={44} />
           <span><strong>{me.displayName}</strong><small>@{me.username}</small></span>
         </button>
-        <button type="button" className="bw-icon-btn" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
+        <button type="button" className="bw-icon-btn bw-add-friends-button" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
           <WorkspaceIcon name="userPlus" size={20} />
         </button>
       </div>
@@ -193,7 +193,7 @@ function MobileShell({ props }: { props: AppShellProps }) {
         <header className="bw-topbar">
           <div className="bw-badge"><LogoMark className="bw-badge-mark" /></div>
           <h1 className="bw-title">{titles[tab]}</h1>
-          <button type="button" className="bw-icon-btn" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
+          <button type="button" className="bw-icon-btn bw-add-friends-button" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
             <WorkspaceIcon name="userPlus" size={20} />
           </button>
         </header>

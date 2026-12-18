@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { createPortal } from 'react-dom'
 import type { User } from 'firebase/auth'
 import type { StoryListItem } from '@blinkweb/shared'
 import { createStory, deleteStory, getStories } from '../auth/apiClient'
@@ -197,7 +198,7 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
       {!viewer && (
         <>
           <div className="stories-actions">
-            <button type="button" className="bw-icon-btn" onClick={() => void loadStories()} disabled={isLoading || isBusy || Boolean(editorSource)} aria-label="Refresh Stories" title="Refresh Stories">
+            <button type="button" className="bw-icon-btn bw-tilt-hover" onClick={() => void loadStories()} disabled={isLoading || isBusy || Boolean(editorSource)} aria-label="Refresh Stories" title="Refresh Stories">
               <WorkspaceIcon name="refresh" size={18} />
             </button>
           </div>
@@ -267,17 +268,20 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
         </>
       )}
 
-      {viewer && (
-        <StoryViewer
-          user={user}
-          groups={viewer.groups}
-          initialGroupIndex={viewer.initialGroupIndex}
-          initialStoryIndex={viewer.initialStoryIndex}
-          onClose={() => setViewer(null)}
-          onStoryViewed={markStoryViewed}
-          onStoryUnavailable={removeUnavailableStory}
-          onDelete={handleDelete}
-        />
+      {viewer && createPortal(
+        <div className="bw-app bw-story-overlay-root">
+          <StoryViewer
+            user={user}
+            groups={viewer.groups}
+            initialGroupIndex={viewer.initialGroupIndex}
+            initialStoryIndex={viewer.initialStoryIndex}
+            onClose={() => setViewer(null)}
+            onStoryViewed={markStoryViewed}
+            onStoryUnavailable={removeUnavailableStory}
+            onDelete={handleDelete}
+          />
+        </div>,
+        document.body,
       )}
     </section>
   )

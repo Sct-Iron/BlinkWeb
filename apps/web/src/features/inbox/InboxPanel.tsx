@@ -102,7 +102,7 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
         <h2 id="inbox-title">Your inbox</h2>
         <button
           type="button"
-          className={`bw-icon-btn${isLoading ? ' is-spinning' : ''}`}
+          className={`bw-icon-btn bw-tilt-hover${isLoading ? ' is-spinning' : ''}`}
           onClick={refresh}
           disabled={isLoading}
           aria-label="Refresh inbox"

@@ -39,7 +39,7 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
     <div className={`camera-panel camera-state-${state}`}>
       <div className="camera-heading">
         <h3>Send a Blink</h3>
-        <button type="button" onClick={onChooseFile}><WorkspaceIcon name="paperclip" size={18} />Choose a photo</button>
+        <button type="button" className="camera-attachment" onClick={onChooseFile}><WorkspaceIcon name="paperclip" size={18} />Choose a photo</button>
       </div>
       <div className="camera-viewfinder">
         <video ref={videoRef} className="camera-preview" autoPlay muted playsInline aria-label="Live camera preview" />
@@ -62,7 +62,7 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
           </>
         )}
         <div className="camera-controls">
-          <button type="button" onClick={onChooseFile} aria-label="Choose a photo from your device">
+          <button type="button" className="camera-attachment" onClick={onChooseFile} aria-label="Choose a photo from your device">
             <WorkspaceIcon name="paperclip" size={22} />
           </button>
           <button type="button" className="camera-shutter" onClick={() => void handleCapture()} disabled={state !== 'live'} aria-label="Capture photo">

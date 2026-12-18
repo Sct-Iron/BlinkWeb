@@ -138,7 +138,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
         <h2 id="relationship-title">Friends</h2>
         <button
           type="button"
-          className={`bw-icon-btn${isLoading ? ' is-spinning' : ''}`}
+          className={`bw-icon-btn bw-tilt-hover${isLoading ? ' is-spinning' : ''}`}
           onClick={() => void refreshRelationships()}
           disabled={isLoading}
           aria-label="Refresh friends"
@@ -190,7 +190,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
           </div>}
           {relationship === 'OUTGOING_PENDING' && <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`cancel-${result.uid}`, () => cancelFriendRequest(user.uid, result.uid))}>Cancel request</button>}
           {relationship === 'BLOCKED' && <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`unblock-${result.uid}`, () => unblockUser(user.uid, result.uid))}>Unblock</button>}
-          {relationship === 'NONE' && <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`send-${result.uid}`, () => sendFriendRequest(user.uid, result.uid))}>Add</button>}
+          {relationship === 'NONE' && <button type="button" className="bw-add-friend-action" disabled={busyKey !== null} onClick={() => void runAction(`send-${result.uid}`, () => sendFriendRequest(user.uid, result.uid))}>Add</button>}
           {relationship !== 'SELF' && relationship !== 'BLOCKED' && <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`block-${result.uid}`, () => blockUser(user.uid, result.uid))}>Block</button>}
         </div>
       )}

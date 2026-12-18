@@ -30,7 +30,7 @@ describe('Story status groups', () => {
     assert.equal(updates.viewed[0]?.key, 'bob')
   })
 
-  it('keeps the user’s own status separate from friend updates', () => {
+  it("keeps the user's own status separate from friend updates", () => {
     const updates = organizeStoryUpdates([
       story('mine', 'me', 20, true, true),
       story('friend', 'alice', 10, false),

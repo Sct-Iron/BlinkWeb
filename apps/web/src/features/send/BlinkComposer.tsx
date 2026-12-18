@@ -238,7 +238,7 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
           {!areFriendsLoading && !friendsMessage && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
           <button
             type="button"
-            className={`bw-icon-btn${areFriendsLoading ? ' is-spinning' : ''}`}
+            className={`bw-icon-btn bw-tilt-hover${areFriendsLoading ? ' is-spinning' : ''}`}
             onClick={() => void loadFriends()}
             disabled={areFriendsLoading || isBusy}
             aria-label="Refresh friends"
