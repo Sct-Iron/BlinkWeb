@@ -1,5 +1,5 @@
 import { importPKCS8, SignJWT } from 'jose'
-import { inboxItemSchema, storySchema, type InboxItem, type Story, normalizeUsername } from '@blinkweb/shared'
+import { inboxItemSchema, storySchema, storyViewSchema, type InboxItem, type Story, normalizeUsername } from '@blinkweb/shared'
 import { UnconfiguredBlinkMirrorStore, type BlinkAuthorizationReader, type BlinkMirror, type BlinkMirrorStore, type ProfileStore, type StoryStore } from './mirror.ts'
 import { userProfileSchema, type UserProfile } from '@blinkweb/shared'
 
@@ -69,6 +69,14 @@ function storyDocumentFields(story: Story): FirestoreDocument['fields'] {
     nextCleanupAt: firestoreValue(story.nextCleanupAt),
     idempotencyKey: firestoreValue(story.idempotencyKey),
     version: firestoreValue(story.version),
+  }
+}
+
+function storyViewDocumentFields(view: { storyId: string; viewerId: string; viewedAt: number }): FirestoreDocument['fields'] {
+  return {
+    storyId: firestoreValue(view.storyId),
+    viewerId: firestoreValue(view.viewerId),
+    viewedAt: firestoreValue(view.viewedAt),
   }
 }
 
@@ -417,6 +425,41 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
       this.readDocument(`blocks/${encodeURIComponent(ownerId)}/list/${encodeURIComponent(viewerId)}`),
     ])
     return Boolean(viewerFriend && ownerFriend && !viewerBlock && !ownerBlock)
+  }
+
+  async hasViewerViewedStory(viewerId: string, storyId: string): Promise<boolean> {
+    return (await this.readDocument(this.storyViewPath(viewerId, storyId))) !== null
+  }
+
+  async recordStoryView(viewerId: string, storyId: string, viewedAt: number): Promise<void> {
+    const view = storyViewSchema.parse({ storyId, viewerId, viewedAt })
+    const documentUrl = this.documentUrl(this.storyViewPath(viewerId, storyId))
+    let authenticationRetried = false
+
+    for (;;) {
+      const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried)
+      const url = new URL(documentUrl)
+      for (const fieldPath of ['storyId', 'viewerId', 'viewedAt']) url.searchParams.append('updateMask.fieldPaths', fieldPath)
+      url.searchParams.set('currentDocument.exists', 'false')
+      const response = await fetch(url, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: documentUrl.split('/v1/')[1], fields: storyViewDocumentFields(view) }),
+      })
+      if (response.status === 401 || response.status === 403) {
+        if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`)
+        cachedAccessToken = undefined
+        authenticationRetried = true
+        continue
+      }
+      if (response.status === 409 || response.status === 412) return
+      if (!response.ok) throw new Error(`Firestore Story view creation failed with ${response.status}.`)
+      return
+    }
+  }
+
+  private storyViewPath(viewerId: string, storyId: string): string {
+    return `storyViews/${encodeURIComponent(storyId)}_${encodeURIComponent(viewerId)}`
   }
 
   async getPublicProfile(uid: string): Promise<{ username: string; displayName: string; photoURL: string | null } | null> {

@@ -30,6 +30,8 @@ export interface StoryStore {
   canViewerAccessStory(viewerId: string, ownerId: string): Promise<boolean>
   getPublicProfile(uid: string): Promise<{ username: string; displayName: string; photoURL: string | null } | null>
   updateStoryIfVersion(story: Story, expectedVersion: number): Promise<boolean>
+  hasViewerViewedStory(viewerId: string, storyId: string): Promise<boolean>
+  recordStoryView(viewerId: string, storyId: string, viewedAt: number): Promise<void>
 }
 
 export interface ProfileStore {
@@ -117,5 +119,13 @@ export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuth
 
   async updateStoryIfVersion(): Promise<boolean> {
     throw new Error('Firestore Story storage is not configured.')
+  }
+
+  async hasViewerViewedStory(): Promise<boolean> {
+    throw new Error('Firestore Story view storage is not configured.')
+  }
+
+  async recordStoryView(): Promise<void> {
+    throw new Error('Firestore Story view storage is not configured.')
   }
 }

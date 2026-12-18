@@ -5,6 +5,7 @@ import { listFriends } from '../auth/friendService'
 import { getPublicProfileByUid, type UsernameSearchResult } from '../auth/usernameSearchService'
 import { createImagePreviewUrl, revokeImagePreviewUrl, validateImageFile } from '../camera/image'
 import type { EditorResult } from '../editor/types'
+import { WorkspaceIcon } from '../../app/workspaceIcons'
 
 const CameraPanel = lazy(async () => {
   const module = await import('../camera/CameraPanel')
@@ -18,9 +19,10 @@ const CanvasEditor = lazy(async () => {
 
 interface BlinkComposerProps {
   user: User
+  onImmersiveChange?: (immersive: boolean) => void
 }
 
-export function BlinkComposer({ user }: BlinkComposerProps) {
+export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
   const [image, setImage] = useState<File | null>(null)
   const [recipientUid, setRecipientUid] = useState('')
   const [friends, setFriends] = useState<UsernameSearchResult[]>([])
@@ -30,7 +32,7 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [isFriendSendOpen, setIsFriendSendOpen] = useState(false)
-  const [isCameraOpen, setIsCameraOpen] = useState(false)
+  const [isCameraOpen, setIsCameraOpen] = useState(true)
   const [editorSource, setEditorSource] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null)
@@ -68,6 +70,10 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
     }
   }, [previewUrl])
 
+  useEffect(() => {
+    onImmersiveChange?.(Boolean(editorSource || image || isFriendSendOpen))
+  }, [editorSource, image, isFriendSendOpen, onImmersiveChange])
+
   function selectImage(nextImage: File | null) {
     setPreviewUrl(null)
     setImage(null)
@@ -104,7 +110,9 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
   }
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    openEditor(event.target.files?.[0] ?? null)
+    const file = event.target.files?.[0] ?? null
+    event.target.value = ''
+    openEditor(file)
   }
 
   function discardImage() {
@@ -186,17 +194,16 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
       ) : (
         <button type="button" onClick={() => setIsCameraOpen(true)} disabled={isBusy}>Use camera</button>
       )}
-      {!editorSource && <form onSubmit={(event) => void handleSubmit(event)}>
-        <label>
-          Photo
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-            capture="environment"
-            onChange={handleImageChange}
-          />
-        </label>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        capture="environment"
+        onChange={handleImageChange}
+        aria-label="Choose a photo for your Blink"
+        hidden
+      />
+      {!editorSource && image && <form onSubmit={(event) => void handleSubmit(event)}>
         {previewUrl && (
           <div>
             <img className="composer-preview" src={previewUrl} alt="Selected Blink preview" />
@@ -229,7 +236,16 @@ export function BlinkComposer({ user }: BlinkComposerProps) {
           </label>
           {friendsMessage && <p className="status-message" role="alert">{friendsMessage}</p>}
           {!areFriendsLoading && !friendsMessage && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
-          <button type="button" onClick={() => void loadFriends()} disabled={areFriendsLoading || isBusy}>Refresh friends</button>
+          <button
+            type="button"
+            className={`bw-icon-btn${areFriendsLoading ? ' is-spinning' : ''}`}
+            onClick={() => void loadFriends()}
+            disabled={areFriendsLoading || isBusy}
+            aria-label="Refresh friends"
+            title="Refresh friends"
+          >
+            <WorkspaceIcon name="refresh" size={18} />
+          </button>
           <label>
             View duration
             <select value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))}>

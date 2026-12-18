@@ -1,21 +1,26 @@
+import { Trash2 } from 'lucide-react'
 import { editorBrushColors } from '../config.ts'
+import { WorkspaceIcon } from '../../../app/workspaceIcons'
 
 interface ToolbarProps {
   selectedColor: string
-  canUndo: boolean
   disabled: boolean
   onColorChange: (color: string) => void
-  onUndo: () => void
   onDone: () => void
   onDiscard: () => void
 }
 
+function colorName(color: string): string {
+  if (color.toLowerCase() === '#ffffff' || color.toLowerCase() === '#fff') return 'White'
+  if (color.toLowerCase() === '#ff3b5c') return 'Red'
+  if (color.toLowerCase() === '#ffd60a') return 'Yellow'
+  return color
+}
+
 export function Toolbar({
   selectedColor,
-  canUndo,
   disabled,
   onColorChange,
-  onUndo,
   onDone,
   onDiscard,
 }: ToolbarProps) {
@@ -30,17 +35,21 @@ export function Toolbar({
               name="editor-brush-color"
               value={color}
               checked={selectedColor === color}
+              aria-label={`${colorName(color)} brush`}
               onChange={() => onColorChange(color)}
             />
             <span style={{ backgroundColor: color }} aria-hidden="true" />
-            <span className="visually-hidden">{color}</span>
+            <span className="visually-hidden">{colorName(color)} brush</span>
           </label>
         ))}
       </fieldset>
       <div className="editor-actions">
-        <button type="button" onClick={onUndo} disabled={disabled || !canUndo}>Undo</button>
-        <button type="button" onClick={onDiscard} disabled={disabled}>Discard</button>
-        <button type="button" onClick={onDone} disabled={disabled}>Done</button>
+        <button type="button" className="bw-btn bw-btn-ghost" onClick={onDiscard} disabled={disabled}>
+          <span><Trash2 size={18} aria-hidden="true" />Discard</span>
+        </button>
+        <button type="button" className="bw-btn bw-btn-primary editor-done" onClick={onDone} disabled={disabled}>
+          <span><WorkspaceIcon name="check" size={18} />{disabled ? 'Preparing…' : 'Done'}</span>
+        </button>
       </div>
     </div>
   )

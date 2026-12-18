@@ -27,12 +27,12 @@ import { BlinkDurableObject } from './blink-object.ts'
 import type { Env } from './env.ts'
 import { createFirestoreStore } from './firestore/rest-store.ts'
 import { hashImageToken } from './image-token.ts'
-import { createSupabaseMediaStore } from './media-store.ts'
+import { createSupabaseMediaStore, type MediaStore } from './media-store.ts'
 import { MediaValidationError, validateUploadedMedia } from './media-validation.ts'
 import type { ScheduledController } from '@cloudflare/workers-types'
 import { FirebaseActionLinkError, generateFirebaseActionLink, sendBrandedEmail } from './email.ts'
 import { passwordResetEmailHtml, verificationEmailHtml } from './email-templates.ts'
-import type { ProfileStore } from './firestore/mirror.ts'
+import type { ProfileStore, StoryStore } from './firestore/mirror.ts'
 import { SupabaseAvatarStore, type AvatarStore } from './avatar-store.ts'
 
 export type { Env } from './env.ts'
@@ -117,6 +117,8 @@ export interface WorkerDependencies {
   sendBrandedEmail?: typeof sendBrandedEmail
   profileStore?: ProfileStore
   avatarStore?: AvatarStore
+  storyStore?: StoryStore
+  storyMediaStore?: MediaStore
 }
 
 async function allowEmailRequest(env: Env, key: string): Promise<boolean> {
@@ -135,6 +137,14 @@ function emailEnvironment(env: Env) {
 
 function profileStore(env: Env, dependencies: WorkerDependencies): ProfileStore {
   return dependencies.profileStore ?? createFirestoreStore(env)
+}
+
+function storyStore(env: Env, dependencies: WorkerDependencies): StoryStore {
+  return dependencies.storyStore ?? createFirestoreStore(env)
+}
+
+function storyMediaStore(env: Env, dependencies: WorkerDependencies): MediaStore {
+  return dependencies.storyMediaStore ?? createSupabaseMediaStore(env)
 }
 
 function profileDisplayName(user: AuthenticatedUser): string {
@@ -626,14 +636,17 @@ async function createStory(request: Request, env: Env, owner: AuthenticatedUser,
   return jsonResponse(createStoryResponseSchema.parse({ storyId, expiresAt }), 201, origin)
 }
 
-async function listStories(env: Env, viewer: AuthenticatedUser, origin: string | null): Promise<Response> {
-  const firestore = createFirestoreStore(env)
+async function listStories(env: Env, viewer: AuthenticatedUser, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+  const firestore = storyStore(env, dependencies)
   const now = Date.now()
   const candidates = await firestore.listStories(50, 'ACTIVE')
   const visible = await Promise.all(candidates.map(async (story) => {
     if (story.status !== 'ACTIVE' || story.expiresAt <= now) return null
     if (!(await firestore.canViewerAccessStory(viewer.uid, story.ownerId))) return null
-    const owner = await firestore.getPublicProfile(story.ownerId)
+    const [owner, isViewed] = await Promise.all([
+      firestore.getPublicProfile(story.ownerId),
+      firestore.hasViewerViewedStory(viewer.uid, story.storyId),
+    ])
     if (!owner) return null
     return {
       storyId: story.storyId,
@@ -642,6 +655,7 @@ async function listStories(env: Env, viewer: AuthenticatedUser, origin: string |
       createdAt: story.createdAt,
       expiresAt: story.expiresAt,
       isOwner: story.ownerId === viewer.uid,
+      isViewed,
     }
   }))
 
@@ -650,8 +664,8 @@ async function listStories(env: Env, viewer: AuthenticatedUser, origin: string |
   }), 200, origin)
 }
 
-async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: string, origin: string | null): Promise<Response> {
-  const firestore = createFirestoreStore(env)
+async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: string, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+  const firestore = storyStore(env, dependencies)
   const story = await firestore.getStory(storyId)
   if (!story) return errorResponse('NOT_FOUND', 'Story not found.', 404, origin)
 
@@ -664,7 +678,7 @@ async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: strin
 
   let object
   try {
-    object = await createSupabaseMediaStore(env).get(story.objectKey)
+    object = await storyMediaStore(env, dependencies).get(story.objectKey)
   } catch (error) {
     console.error('Story media retrieval failed.', {
       storyId,
@@ -674,6 +688,17 @@ async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: strin
     return errorResponse('UNAVAILABLE', 'Story media is temporarily unavailable.', 503, origin)
   }
   if (!object) return errorResponse('GONE', 'Story media is no longer available.', 410, origin)
+
+  try {
+    await firestore.recordStoryView(viewer.uid, storyId, Date.now())
+  } catch (error) {
+    console.error('Story view recording failed.', {
+      storyId,
+      viewerId: viewer.uid,
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('UNAVAILABLE', 'Story view could not be recorded.', 503, origin)
+  }
 
   const headers = new Headers({
     'Content-Type': story.contentType,
@@ -911,14 +936,14 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
     if (request.method === 'GET' && url.pathname === '/stories') {
       const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
-      return finish(await listStories(env, user, origin))
+      return finish(await listStories(env, user, origin, dependencies))
     }
 
     const storyImageMatch = /^\/stories\/([^/]+)\/image$/.exec(url.pathname)
     if (request.method === 'GET' && storyImageMatch) {
       const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
-      return finish(await getStoryImage(env, user, storyImageMatch[1], origin))
+      return finish(await getStoryImage(env, user, storyImageMatch[1], origin, dependencies))
     }
 
     const storyMatch = /^\/stories\/([^/]+)$/.exec(url.pathname)

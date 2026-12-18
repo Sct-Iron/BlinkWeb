@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import type { Story } from '@blinkweb/shared'
 import { handleRequest, type WorkerDependencies } from '../src/index.ts'
+import type { StoryStore } from '../src/firestore/mirror.ts'
+import type { MediaStore } from '../src/media-store.ts'
 
 const env = {
   FIREBASE_PROJECT_ID: 'blinkweb-test',
@@ -13,6 +16,37 @@ const env = {
 
 const authenticatedTestDependencies: WorkerDependencies = {
   authenticate: async () => ({ uid: 'owner-1' }),
+}
+
+const activeStory: Story = {
+  storyId: 'story-1',
+  ownerId: 'friend-1',
+  objectKey: 'stories/friend-1/story-1/image',
+  contentType: 'image/webp',
+  sizeBytes: 100,
+  audience: 'FRIENDS',
+  createdAt: Date.now() - 1_000,
+  expiresAt: Date.now() + 86_399_000,
+  status: 'ACTIVE',
+  cleanupStatus: 'PENDING',
+  cleanupAttempts: 0,
+  nextCleanupAt: Date.now() + 86_399_000,
+  idempotencyKey: 'story-request-1',
+  version: 1,
+}
+
+function createStoryStore(overrides: Partial<StoryStore> = {}): StoryStore {
+  return {
+    getStory: async () => activeStory,
+    createStory: async () => true,
+    listStories: async () => [activeStory],
+    canViewerAccessStory: async () => true,
+    getPublicProfile: async () => ({ username: 'friend', displayName: 'Friend', photoURL: null }),
+    updateStoryIfVersion: async () => true,
+    hasViewerViewedStory: async () => false,
+    recordStoryView: async () => undefined,
+    ...overrides,
+  }
 }
 
 const storyRoutes = [
@@ -100,5 +134,100 @@ describe('Story Worker routes', () => {
       code: 'INVALID_INPUT',
       message: 'An image file is required.',
     })
+  })
+
+  it('returns per-Story viewed state without exposing the owner ID', async () => {
+    const secondStory = { ...activeStory, storyId: 'story-2' }
+    const storyStore = createStoryStore({
+      listStories: async () => [activeStory, secondStory],
+      hasViewerViewedStory: async (_viewerId, storyId) => storyId === 'story-2',
+    })
+    const response = await handleRequest(
+      new Request('http://localhost/stories'),
+      env,
+      { ...authenticatedTestDependencies, storyStore },
+    )
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), {
+      items: [
+        {
+          storyId: 'story-1',
+          owner: { username: 'friend', displayName: 'Friend', photoURL: null },
+          contentType: 'image/webp',
+          createdAt: activeStory.createdAt,
+          expiresAt: activeStory.expiresAt,
+          isOwner: false,
+          isViewed: false,
+        },
+        {
+          storyId: 'story-2',
+          owner: { username: 'friend', displayName: 'Friend', photoURL: null },
+          contentType: 'image/webp',
+          createdAt: activeStory.createdAt,
+          expiresAt: activeStory.expiresAt,
+          isOwner: false,
+          isViewed: true,
+        },
+      ],
+    })
+  })
+
+  it('records a view only after an authorized active Story image is available', async () => {
+    const recorded: Array<{ viewerId: string; storyId: string; viewedAt: number }> = []
+    let mediaReads = 0
+    const storyStore = createStoryStore({
+      recordStoryView: async (viewerId, storyId, viewedAt) => { recorded.push({ viewerId, storyId, viewedAt }) },
+    })
+    const storyMediaStore: MediaStore = {
+      put: async () => undefined,
+      get: async () => {
+        mediaReads += 1
+        return { body: new Response(new Uint8Array([1, 2, 3])).body!, contentType: 'image/webp', contentLength: 3 }
+      },
+      delete: async () => undefined,
+    }
+
+    const response = await handleRequest(
+      new Request('http://localhost/stories/story-1/image'),
+      env,
+      {
+        authenticate: async () => ({ uid: 'viewer-1' }),
+        storyStore,
+        storyMediaStore,
+      },
+    )
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())), [1, 2, 3])
+    assert.equal(mediaReads, 1)
+    assert.equal(recorded.length, 1)
+    assert.deepEqual(
+      { viewerId: recorded[0]?.viewerId, storyId: recorded[0]?.storyId },
+      { viewerId: 'viewer-1', storyId: 'story-1' },
+    )
+  })
+
+  it('does not record a Story view when access is denied', async () => {
+    let viewRecords = 0
+    const response = await handleRequest(
+      new Request('http://localhost/stories/story-1/image'),
+      env,
+      {
+        authenticate: async () => ({ uid: 'viewer-1' }),
+        storyStore: createStoryStore({
+          canViewerAccessStory: async () => false,
+          recordStoryView: async () => { viewRecords += 1 },
+        }),
+        storyMediaStore: {
+          put: async () => undefined,
+          get: async () => { throw new Error('Media must not be read.') },
+          delete: async () => undefined,
+        },
+      },
+    )
+
+    assert.equal(response.status, 403)
+    assert.equal(viewRecords, 0)
   })
 })

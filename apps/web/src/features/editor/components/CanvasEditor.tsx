@@ -7,6 +7,7 @@ import { useEditorSession } from '../hooks/useEditorSession.ts'
 import type { EditorResult, EditorSource, NormalizedPoint, Scene } from '../types.ts'
 import { CaptionInput } from './CaptionInput.tsx'
 import { Toolbar } from './Toolbar.tsx'
+import { WorkspaceIcon } from '../../../app/workspaceIcons'
 
 interface CanvasEditorProps {
   source: EditorSource
@@ -101,8 +102,13 @@ export function CanvasEditor({ source, onDone, onDiscard }: CanvasEditorProps) {
   return (
     <section className="editor-panel" aria-labelledby="editor-title">
       <div className="editor-heading">
+        <button type="button" className="editor-icon-button" onClick={onDiscard} disabled={isExporting} aria-label="Discard photo">
+          <WorkspaceIcon name="x" size={20} />
+        </button>
         <h2 id="editor-title">Edit photo</h2>
-        <button type="button" onClick={onDiscard} disabled={isExporting}>Discard</button>
+        <button type="button" className="editor-icon-button" onClick={undo} disabled={isExporting || state.strokes.length === 0} aria-label="Undo last drawing">
+          <WorkspaceIcon name="undo" size={20} />
+        </button>
       </div>
       <canvas
         ref={canvasRef}
@@ -116,10 +122,8 @@ export function CanvasEditor({ source, onDone, onDiscard }: CanvasEditorProps) {
       <CaptionInput value={state.caption} onChange={setCaption} />
       <Toolbar
         selectedColor={state.brushColor}
-        canUndo={state.strokes.length > 0}
         disabled={isExporting}
         onColorChange={setBrushColor}
-        onUndo={undo}
         onDone={() => void handleDone()}
         onDiscard={onDiscard}
       />

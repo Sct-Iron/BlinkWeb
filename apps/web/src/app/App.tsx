@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { AppShell } from './AppShell'
 import { AuthPanel } from '../features/auth/AuthPanel'
 import { AuthProvider } from '../features/auth/AuthContext'
 import { useAuth } from '../features/auth/useAuth'
@@ -35,22 +34,11 @@ function usePathname() {
 function Workspace() {
   const { status, user } = useAuth()
 
-  // Username setup is a full-screen auth experience. Keep it outside the
-  // workspace's 720px page-content container so its layout can use the viewport.
   if (status === 'needsUsername' && user) return <AuthPanel />
-
-  return (
-    <AppShell>
-      <main className="page-content">
-        <AuthPanel />
-        {status === 'ready' && user ? (
-          <Suspense fallback={<p className="status-message" role="status">Loading your workspace...</p>}>
-            <AuthenticatedContent key={user.uid} user={user} />
-          </Suspense>
-        ) : null}
-      </main>
-    </AppShell>
-  )
+  if (status === 'ready' && user) {
+    return <Suspense fallback={<LoadingScreen label="Loading your workspace" />}><AuthenticatedContent key={user.uid} user={user} /></Suspense>
+  }
+  return <AuthPanel />
 }
 
 function AuthenticatedApp() {

@@ -143,6 +143,13 @@ export const storyListItemSchema = z.object({
   createdAt: z.number().int().nonnegative(),
   expiresAt: z.number().int().positive(),
   isOwner: z.boolean(),
+  isViewed: z.boolean(),
+}).strict()
+
+export const storyViewSchema = z.object({
+  storyId: z.string().min(1),
+  viewerId: z.string().min(1),
+  viewedAt: z.number().int().nonnegative(),
 }).strict()
 
 export const storiesResponseSchema = z.object({
@@ -320,6 +327,7 @@ export type CreateBlinkResponse = z.infer<typeof createBlinkResponseSchema>
 export type InboxItem = z.infer<typeof inboxItemSchema>
 export type InboxResponse = z.infer<typeof inboxResponseSchema>
 export type StoryListItem = z.infer<typeof storyListItemSchema>
+export type StoryView = z.infer<typeof storyViewSchema>
 export type StoriesResponse = z.infer<typeof storiesResponseSchema>
 export type CreateStoryResponse = z.infer<typeof createStoryResponseSchema>
 export type DeleteStoryResponse = z.infer<typeof deleteStoryResponseSchema>

@@ -282,4 +282,41 @@ describe('Firestore mirror REST adapter', () => {
       globalThis.fetch = originalFetch
     }
   })
+
+  it('records a Story view once for each viewer and Story pair', async () => {
+    const originalFetch = globalThis.fetch
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    let viewExists = false
+    globalThis.fetch = async (input, init) => {
+      const url = String(input)
+      calls.push({ url, init })
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'access-token', expires_in: 3600 }), { status: 200 })
+      }
+      if (url.endsWith('/documents/storyViews/story-1_viewer-1') && !init?.method) {
+        return viewExists ? new Response('{}', { status: 200 }) : new Response('{}', { status: 404 })
+      }
+      if (url.includes('/documents/storyViews/story-1_viewer-1') && init?.method === 'PATCH') {
+        if (viewExists) return new Response('{}', { status: 412 })
+        viewExists = true
+        return new Response('{}', { status: 200 })
+      }
+      return new Response('{}', { status: 404 })
+    }
+
+    try {
+      const store = new FirestoreRestStore('project-1', 'story-views@example.com', privateKey())
+      assert.equal(await store.hasViewerViewedStory('viewer-1', 'story-1'), false)
+      await store.recordStoryView('viewer-1', 'story-1', 1_700_000_000_000)
+      await store.recordStoryView('viewer-1', 'story-1', 1_700_000_000_100)
+      assert.equal(await store.hasViewerViewedStory('viewer-1', 'story-1'), true)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+
+    const writes = calls.filter((call) => call.init?.method === 'PATCH')
+    assert.equal(writes.length, 2)
+    assert.equal(writes[0]?.url.includes('currentDocument.exists=false'), true)
+    assert.match(String(writes[0]?.init?.body), /"viewedAt":\{"integerValue":"1700000000000"\}/)
+  })
 })

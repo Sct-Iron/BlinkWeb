@@ -210,12 +210,20 @@ export async function createStory(user: User, image: File, idempotencyKey: strin
   return createStoryResponseSchema.parse(await response.json())
 }
 
+export class StoryUnavailableError extends Error {
+  constructor() {
+    super('This Story is no longer available.')
+    this.name = 'StoryUnavailableError'
+  }
+}
+
 export async function getStoryImage(user: User, storyId: string): Promise<Blob> {
   const token = await user.getIdToken()
   const response = await fetch(`${apiBaseUrl}/stories/${encodeURIComponent(storyId)}/image`, {
     headers: { Authorization: `Bearer ${token}` },
   })
 
+  if (response.status === 404 || response.status === 410) throw new StoryUnavailableError()
   if (!response.ok) throw new Error(`Story image could not be loaded (status ${response.status}).`)
   return response.blob()
 }

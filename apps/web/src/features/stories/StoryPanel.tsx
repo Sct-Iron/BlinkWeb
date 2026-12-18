@@ -1,9 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ChangeEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import type { User } from 'firebase/auth'
 import type { StoryListItem } from '@blinkweb/shared'
-import { createStory, deleteStory, getStories, getStoryImage } from '../auth/apiClient'
+import { createStory, deleteStory, getStories } from '../auth/apiClient'
 import { validateImageFile } from '../camera/image'
 import type { EditorResult } from '../editor/types'
+import { WorkspaceIcon } from '../../app/workspaceIcons'
+import { StoryViewer } from './StoryViewer'
+import { organizeStoryUpdates, timeAgo, type StoryGroup } from './storyGroups'
 
 const CanvasEditor = lazy(async () => {
   const module = await import('../editor/components/CanvasEditor')
@@ -12,6 +15,13 @@ const CanvasEditor = lazy(async () => {
 
 interface StoryPanelProps {
   user: User
+  onImmersiveChange?: (immersive: boolean) => void
+}
+
+interface StoryViewerState {
+  groups: StoryGroup[]
+  initialGroupIndex: number
+  initialStoryIndex: number
 }
 
 function editedFile(result: EditorResult): File {
@@ -23,15 +33,33 @@ function profileInitials(displayName: string): string {
   return displayName.slice(0, 1).toUpperCase()
 }
 
-export function StoryPanel({ user }: StoryPanelProps) {
+function firstUnviewedIndex(group: StoryGroup): number {
+  const index = group.stories.findIndex((story) => !story.isViewed)
+  return index < 0 ? 0 : index
+}
+
+export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
   const [items, setItems] = useState<StoryListItem[]>([])
-  const [selected, setSelected] = useState<StoryListItem | null>(null)
-  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [viewer, setViewer] = useState<StoryViewerState | null>(null)
   const [editorSource, setEditorSource] = useState<File | null>(null)
   const [editedImage, setEditedImage] = useState<File | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isBusy, setIsBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+
+  const editorActive = Boolean(editorSource || editedImage)
+  const viewerActive = viewer !== null
+  const updates = useMemo(() => organizeStoryUpdates(items), [items])
+  const playbackGroups = useMemo(() => [...updates.recent, ...updates.viewed], [updates.recent, updates.viewed])
+  const ownDisplayName = user.displayName || user.email?.split('@')[0] || 'You'
+
+  useEffect(() => {
+    onImmersiveChange?.(editorActive || viewerActive)
+  }, [editorActive, onImmersiveChange, viewerActive])
+
+  useEffect(() => () => {
+    onImmersiveChange?.(false)
+  }, [onImmersiveChange])
 
   const loadStories = useCallback(async () => {
     setIsLoading(true)
@@ -49,10 +77,6 @@ export function StoryPanel({ user }: StoryPanelProps) {
   useEffect(() => {
     void Promise.resolve().then(() => loadStories())
   }, [loadStories])
-
-  useEffect(() => () => {
-    if (imageUrl) URL.revokeObjectURL(imageUrl)
-  }, [imageUrl])
 
   function beginStoryUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -95,63 +119,65 @@ export function StoryPanel({ user }: StoryPanelProps) {
     }
   }
 
-  async function openStory(item: StoryListItem) {
-    setSelected(item)
-    setMessage(null)
-    if (imageUrl) URL.revokeObjectURL(imageUrl)
-    setImageUrl(null)
-    try {
-      const blob = await getStoryImage(user, item.storyId)
-      setImageUrl(URL.createObjectURL(blob))
-    } catch (error) {
-      setSelected(null)
-      setMessage(error instanceof Error ? error.message : 'Story could not be opened.')
-    }
+  function openOwnStories() {
+    if (!updates.own) return
+    setViewer({
+      groups: [updates.own],
+      initialGroupIndex: 0,
+      initialStoryIndex: firstUnviewedIndex(updates.own),
+    })
   }
 
-  async function handleDelete(item: StoryListItem) {
+  function openFriendStories(group: StoryGroup) {
+    const initialGroupIndex = playbackGroups.findIndex((candidate) => candidate.key === group.key)
+    if (initialGroupIndex < 0) return
+    setViewer({
+      groups: playbackGroups,
+      initialGroupIndex,
+      initialStoryIndex: firstUnviewedIndex(group),
+    })
+  }
+
+  function markStoryViewed(storyId: string) {
+    setItems((current) => current.map((item) => item.storyId === storyId ? { ...item, isViewed: true } : item))
+  }
+
+  function removeUnavailableStory(storyId: string) {
+    setItems((current) => current.filter((item) => item.storyId !== storyId))
+  }
+
+  async function handleDelete(item: StoryListItem): Promise<string | null> {
     setIsBusy(true)
     setMessage(null)
     try {
       await deleteStory(user, item.storyId)
-      if (selected?.storyId === item.storyId) {
-        if (imageUrl) URL.revokeObjectURL(imageUrl)
-        setImageUrl(null)
-        setSelected(null)
-      }
       setItems((current) => current.filter((story) => story.storyId !== item.storyId))
       setMessage('Story deleted.')
+      return null
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Story could not be deleted.')
+      const detail = error instanceof Error ? error.message : 'Story could not be deleted.'
+      setMessage(detail)
+      return detail
     } finally {
       setIsBusy(false)
     }
   }
 
-  function ownerName(item: StoryListItem): string {
-    return item.owner.displayName
-  }
-
-  function ownerUsername(item: StoryListItem): string {
-    return `@${item.owner.username}`
-  }
-
-  function ownerAvatar(item: StoryListItem): string | null {
-    return item.owner.photoURL
-  }
-
   return (
-    <section className="stories-panel" aria-labelledby="stories-title">
-      <div className="stories-heading">
-        <div>
-          <h2 id="stories-title">Stories</h2>
-          <p>Share a photo with your friends for 24 hours.</p>
+    <section
+      className="stories-panel"
+      aria-labelledby="stories-title"
+      data-editor-open={editorActive || undefined}
+      data-viewer-open={viewerActive || undefined}
+    >
+      {!viewer && (
+        <div className="stories-heading">
+          <div>
+            <h2 id="stories-title">Stories</h2>
+            <p>Share a photo with your friends for 24 hours.</p>
+          </div>
         </div>
-        <label className="stories-upload-button">
-          Choose photo
-          <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={beginStoryUpload} disabled={isBusy || Boolean(editorSource)} />
-        </label>
-      </div>
+      )}
 
       {editorSource && (
         <Suspense fallback={<p className="status-message" role="status">Loading image editor...</p>}>
@@ -162,44 +188,122 @@ export function StoryPanel({ user }: StoryPanelProps) {
         <div className="story-draft-actions">
           <p className="status-message">Your edited Story is ready to publish.</p>
           <div className="destination-actions">
-            <button type="button" onClick={() => void publishStory()} disabled={isBusy}>{isBusy ? 'Publishing...' : 'Publish Story'}</button>
+            <button type="button" onClick={() => void publishStory()} disabled={isBusy}>{isBusy ? 'Posting...' : 'Post to Story'}</button>
             <button type="button" onClick={discardStoryDraft} disabled={isBusy}>Discard</button>
           </div>
         </div>
       )}
 
-      <div className="stories-actions">
-        <button type="button" onClick={() => void loadStories()} disabled={isLoading || isBusy || Boolean(editorSource)}>Refresh</button>
-      </div>
-      {isLoading && <p className="status-message">Loading Stories...</p>}
-      {!isLoading && items.length === 0 && !message && <p className="status-message">No Stories from your friends yet.</p>}
-      {message && <p className="status-message" role="status">{message}</p>}
-
-      {selected && imageUrl && (
-        <div className="story-viewer">
-          <div className="story-owner-heading">
-            {ownerAvatar(selected) ? <img className="story-avatar" src={ownerAvatar(selected) ?? undefined} alt="" /> : <span className="story-avatar story-avatar-fallback">{profileInitials(ownerName(selected))}</span>}
-            <div className="story-owner-name"><h3>{ownerName(selected)}</h3><span>{ownerUsername(selected)}</span></div>
-            <button type="button" onClick={() => { URL.revokeObjectURL(imageUrl); setImageUrl(null); setSelected(null) }}>Close</button>
+      {!viewer && (
+        <>
+          <div className="stories-actions">
+            <button type="button" className="bw-icon-btn" onClick={() => void loadStories()} disabled={isLoading || isBusy || Boolean(editorSource)} aria-label="Refresh Stories" title="Refresh Stories">
+              <WorkspaceIcon name="refresh" size={18} />
+            </button>
           </div>
-          <img className="story-image" src={imageUrl} alt={`Story from ${ownerName(selected)}`} />
-          {selected.isOwner && <button type="button" onClick={() => void handleDelete(selected)} disabled={isBusy}>Delete Story</button>}
-        </div>
+          {isLoading && <p className="status-message">Loading Stories...</p>}
+          {message && <p className="status-message" role="status">{message}</p>}
+
+          {!isLoading && !editorSource && !editedImage && (
+            <div className="bw-story-status-list">
+              <div className="bw-story-own-row">
+                <button
+                  type="button"
+                  className="bw-story-own-status"
+                  onClick={openOwnStories}
+                  disabled={!updates.own || isBusy}
+                  aria-label={updates.own ? `View your ${updates.own.stories.length} Stories` : 'No Stories posted yet'}
+                >
+                  <span className="bw-story-own-avatar">
+                    {updates.own?.owner.photoURL || user.photoURL
+                      ? <img src={updates.own?.owner.photoURL ?? user.photoURL ?? undefined} alt="" />
+                      : <span>{profileInitials(updates.own?.owner.displayName ?? ownDisplayName)}</span>}
+                  </span>
+                  <span className="bw-story-status-copy">
+                    <strong>My status</strong>
+                    <small>{updates.own ? timeAgo(updates.own.latestCreatedAt) : 'Tap + to add a status'}</small>
+                  </span>
+                  {updates.own && updates.own.stories.length > 1 && <span className="bw-story-count">{updates.own.stories.length}</span>}
+                </button>
+                <label className="bw-story-add-control" title="Add to Story" aria-label="Add a photo to your Story">
+                  <WorkspaceIcon name="plus" size={18} />
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    onChange={beginStoryUpload}
+                    disabled={isBusy}
+                    aria-label="Add a photo to your Story"
+                  />
+                </label>
+              </div>
+
+              <section className="bw-story-updates" aria-labelledby="recent-updates-title">
+                <h3 id="recent-updates-title">Recent Updates</h3>
+                {updates.recent.length === 0
+                  ? <p className="bw-story-empty">No recent updates.</p>
+                  : (
+                    <ul>
+                      {updates.recent.map((group) => (
+                        <StoryUpdateRow key={group.key} group={group} onOpen={() => openFriendStories(group)} />
+                      ))}
+                    </ul>
+                  )}
+              </section>
+
+              <section className="bw-story-updates" aria-labelledby="viewed-updates-title">
+                <h3 id="viewed-updates-title">Viewed Updates</h3>
+                {updates.viewed.length === 0
+                  ? <p className="bw-story-empty">Viewed updates will stay here until they expire.</p>
+                  : (
+                    <ul>
+                      {updates.viewed.map((group) => (
+                        <StoryUpdateRow key={group.key} group={group} onOpen={() => openFriendStories(group)} />
+                      ))}
+                    </ul>
+                  )}
+              </section>
+            </div>
+          )}
+        </>
       )}
 
-      {!selected && items.length > 0 && !editorSource && !editedImage && (
-        <ul className="stories-list">
-          {items.map((item) => (
-            <li key={item.storyId} className="story-item">
-              <button type="button" onClick={() => void openStory(item)} disabled={isBusy}>
-                {ownerAvatar(item) ? <img className="story-avatar" src={ownerAvatar(item) ?? undefined} alt="" /> : <span className="story-avatar story-avatar-fallback">{profileInitials(ownerName(item))}</span>}
-                <span className="story-owner-name"><strong>{ownerName(item)}</strong><small>{ownerUsername(item)}</small></span>
-              </button>
-              {item.isOwner && <button type="button" onClick={() => void handleDelete(item)} disabled={isBusy}>Delete</button>}
-            </li>
-          ))}
-        </ul>
+      {viewer && (
+        <StoryViewer
+          user={user}
+          groups={viewer.groups}
+          initialGroupIndex={viewer.initialGroupIndex}
+          initialStoryIndex={viewer.initialStoryIndex}
+          onClose={() => setViewer(null)}
+          onStoryViewed={markStoryViewed}
+          onStoryUnavailable={removeUnavailableStory}
+          onDelete={handleDelete}
+        />
       )}
     </section>
+  )
+}
+
+interface StoryUpdateRowProps {
+  group: StoryGroup
+  onOpen: () => void
+}
+
+function StoryUpdateRow({ group, onOpen }: StoryUpdateRowProps) {
+  const viewed = !group.hasUnviewed
+  return (
+    <li>
+      <button type="button" className="bw-story-update" onClick={onOpen} aria-label={`View ${group.owner.displayName}'s ${group.stories.length} Stories`}>
+        <span className="bw-story-update-avatar" data-viewed={viewed}>
+          {group.owner.photoURL
+            ? <img src={group.owner.photoURL} alt="" />
+            : <span>{profileInitials(group.owner.displayName)}</span>}
+        </span>
+        <span className="bw-story-status-copy">
+          <strong>{group.owner.displayName}</strong>
+          <small>{timeAgo(group.latestCreatedAt)}</small>
+        </span>
+        {group.stories.length > 1 && <span className="bw-story-count">{group.stories.length}</span>}
+      </button>
+    </li>
   )
 }

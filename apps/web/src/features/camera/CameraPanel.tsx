@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useCamera } from './useCamera'
 import { validateImageFile } from './image'
+import { WorkspaceIcon } from '../../app/workspaceIcons'
 
 interface CameraPanelProps {
   onCaptured: (file: File) => void
@@ -19,10 +20,6 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
   } = useCamera()
   const [message, setMessage] = useState('')
 
-  useEffect(() => {
-    void start()
-  }, [start])
-
   async function handleCapture() {
     setMessage('')
     try {
@@ -39,30 +36,43 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
   }
 
   return (
-    <div className="camera-panel">
+    <div className={`camera-panel camera-state-${state}`}>
       <div className="camera-heading">
-        <h3>Take a photo</h3>
-        <button type="button" onClick={onChooseFile}>Use file instead</button>
+        <h3>Send a Blink</h3>
+        <button type="button" onClick={onChooseFile}><WorkspaceIcon name="paperclip" size={18} />Choose a photo</button>
       </div>
-      <video
-        ref={videoRef}
-        className="camera-preview"
-        autoPlay
-        muted
-        playsInline
-        aria-label="Live camera preview"
-      />
-      {state === 'idle' && (
-        <button type="button" onClick={() => void start()}>Enable camera</button>
-      )}
-      {state === 'requesting' && <p className="status-message">Requesting camera permission...</p>}
-      {state === 'live' && (
-        <div className="camera-actions">
-          <button type="button" onClick={() => void handleCapture()}>Capture photo</button>
-          <button type="button" onClick={() => void switchCamera()}>Switch camera</button>
-          <button type="button" onClick={stop}>Stop camera</button>
+      <div className="camera-viewfinder">
+        <video ref={videoRef} className="camera-preview" autoPlay muted playsInline aria-label="Live camera preview" />
+        {state === 'idle' && (
+          <div className="camera-idle">
+            <span className="camera-diamond"><WorkspaceIcon name="camera" size={40} /></span>
+            <p>Take a photo or choose one from your device.</p>
+            <button type="button" className="bw-btn bw-btn-primary" onClick={() => void start()}>
+              <span><WorkspaceIcon name="camera" size={18} />Use camera</span>
+            </button>
+          </div>
+        )}
+        {state === 'requesting' && <p className="camera-starting" role="status">Starting your camera…</p>}
+        {state === 'live' && (
+          <>
+            <span className="camera-live-chip"><i />LIVE</span>
+            <button type="button" className="camera-stop bw-icon-btn" onClick={stop} aria-label="Stop camera">
+              <WorkspaceIcon name="stop" size={20} />
+            </button>
+          </>
+        )}
+        <div className="camera-controls">
+          <button type="button" onClick={onChooseFile} aria-label="Choose a photo from your device">
+            <WorkspaceIcon name="paperclip" size={22} />
+          </button>
+          <button type="button" className="camera-shutter" onClick={() => void handleCapture()} disabled={state !== 'live'} aria-label="Capture photo">
+            <span />
+          </button>
+          <button type="button" onClick={() => void switchCamera()} disabled={state !== 'live'} aria-label="Switch camera">
+            <WorkspaceIcon name="flip" size={22} />
+          </button>
         </div>
-      )}
+      </div>
       {(error || message) && <p className="status-message" role="alert">{error ?? message}</p>}
       {state === 'error' && <button type="button" onClick={() => void start()}>Try camera again</button>}
     </div>
