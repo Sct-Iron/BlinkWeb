@@ -238,6 +238,6 @@ function RelationshipAvatar({ profile, fallback }: { profile?: UsernameSearchRes
   const displayName = profile?.displayName ?? fallback ?? '?'
   const initial = displayName.trim().charAt(0).toUpperCase() || '?'
   return profile?.photoURL
-    ? <img className="bw-avatar bw-friend-avatar" src={profile.photoURL} alt="" />
+    ? <img className="bw-avatar bw-friend-avatar" src={profile.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
     : <span className={`bw-avatar bw-friend-avatar bw-avatar-fallback bw-tone-${displayName.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
 }

@@ -11,9 +11,9 @@ export interface UsernameSearchResult {
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
 
-async function publicProfileRequest(user: User, path: string): Promise<UsernameSearchResult | null> {
+async function publicProfileRequest(user: User, path: string, signal?: AbortSignal): Promise<UsernameSearchResult | null> {
   const token = await user.getIdToken()
-  const response = await fetch(`${apiBaseUrl}${path}`, { headers: { Authorization: `Bearer ${token}` } })
+  const response = await fetch(`${apiBaseUrl}${path}`, { headers: { Authorization: `Bearer ${token}` }, signal })
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`Public profile request failed with status ${response.status}.`)
   return publicProfileResultSchema.parse(await response.json())
@@ -31,7 +31,7 @@ export async function findUserByUsername(user: User, rawUsername: string): Promi
   return publicProfileRequest(user, `/profile/public/lookup?username=${encodeURIComponent(username)}`)
 }
 
-export async function getPublicProfileByUid(user: User, uid: string): Promise<UsernameSearchResult | null> {
+export async function getPublicProfileByUid(user: User, uid: string, signal?: AbortSignal): Promise<UsernameSearchResult | null> {
   if (!uid) return null
-  return publicProfileRequest(user, `/profile/public/${encodeURIComponent(uid)}`)
+  return publicProfileRequest(user, `/profile/public/${encodeURIComponent(uid)}`, signal)
 }

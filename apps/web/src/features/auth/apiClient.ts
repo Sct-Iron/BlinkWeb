@@ -15,6 +15,8 @@ import {
   avatarUploadResponseSchema,
 } from '@blinkweb/shared'
 import type { User } from 'firebase/auth'
+import { ApiRequestError } from './api-error.ts'
+export { ApiRequestError } from './api-error.ts'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
 
@@ -53,23 +55,23 @@ export async function sendVerificationEmail(user: User) {
   return emailDeliveryResponseSchema.parse(await response.json())
 }
 
-async function authenticatedRequest(user: User, path: string, init: RequestInit = {}) {
+export async function authenticatedRequest(user: User, path: string, init: RequestInit = {}) {
   const token = await user.getIdToken()
   const headers = new Headers(init.headers)
   headers.set('Authorization', `Bearer ${token}`)
   return fetch(`${apiBaseUrl}${path}`, { ...init, headers })
 }
 
-async function apiError(response: Response, fallback: string): Promise<Error> {
+async function apiError(response: Response, fallback: string): Promise<ApiRequestError> {
   try {
     const body = await response.json() as { message?: unknown; code?: unknown }
     if (typeof body.message === 'string' && body.message.length > 0) {
-      return new Error(`${body.message} (HTTP ${response.status}${typeof body.code === 'string' ? `, ${body.code}` : ''}).`)
+      return new ApiRequestError(`${body.message} (HTTP ${response.status}${typeof body.code === 'string' ? `, ${body.code}` : ''}).`, response.status, typeof body.code === 'string' ? body.code : undefined)
     }
   } catch {
     // Some provider responses are not JSON. The HTTP status remains useful.
   }
-  return new Error(`${fallback} (HTTP ${response.status}).`)
+  return new ApiRequestError(`${fallback} (HTTP ${response.status}).`, response.status)
 }
 
 export async function initializeProfile(user: User) {
@@ -78,14 +80,14 @@ export async function initializeProfile(user: User) {
   return userProfileSchema.parse(await response.json())
 }
 
-export async function getProfile(user: User) {
-  const response = await authenticatedRequest(user, '/profile/me')
+export async function getProfile(user: User, signal?: AbortSignal) {
+  const response = await authenticatedRequest(user, '/profile/me', { signal })
   if (!response.ok) throw await apiError(response, 'Profile request failed.')
   return userProfileSchema.parse(await response.json())
 }
 
-export async function checkUsernameAvailability(user: User, username: string) {
-  const response = await authenticatedRequest(user, `/profile/username/availability?username=${encodeURIComponent(username)}`)
+export async function checkUsernameAvailability(user: User, username: string, signal?: AbortSignal) {
+  const response = await authenticatedRequest(user, `/profile/username/availability?username=${encodeURIComponent(username)}`, { signal })
   if (!response.ok) throw await apiError(response, 'Username availability request failed.')
   return usernameAvailabilityResponseSchema.parse(await response.json())
 }
@@ -141,8 +143,8 @@ export async function removeAvatar(user: User) {
   return response.json() as Promise<{ removed: true }>
 }
 
-export async function getAvatar(user: User): Promise<Blob> {
-  const response = await authenticatedRequest(user, '/profile/avatar')
+export async function getAvatar(user: User, signal?: AbortSignal): Promise<Blob> {
+  const response = await authenticatedRequest(user, '/profile/avatar', { signal })
   if (!response.ok) throw await apiError(response, 'Avatar request failed.')
   return response.blob()
 }
@@ -175,23 +177,17 @@ export async function createBlink(user: User, input: {
   return createBlinkResponseSchema.parse(await response.json())
 }
 
-export async function getInbox(user: User) {
-  const token = await user.getIdToken()
-  const response = await fetch(`${apiBaseUrl}/inbox`, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
+export async function getInbox(user: User, signal?: AbortSignal) {
+  const response = await authenticatedRequest(user, '/inbox', { signal })
 
-  if (!response.ok) throw new Error(`Inbox request failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Inbox request failed.')
   return inboxResponseSchema.parse(await response.json())
 }
 
-export async function getStories(user: User) {
-  const token = await user.getIdToken()
-  const response = await fetch(`${apiBaseUrl}/stories`, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
+export async function getStories(user: User, signal?: AbortSignal) {
+  const response = await authenticatedRequest(user, '/stories', { signal })
 
-  if (!response.ok) throw new Error(`Stories request failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Stories request failed.')
   return storiesResponseSchema.parse(await response.json())
 }
 

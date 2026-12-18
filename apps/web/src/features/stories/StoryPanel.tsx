@@ -1,13 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import type { StoryListItem } from '@blinkweb/shared'
-import { createStory, deleteStory, getStories } from '../auth/apiClient'
+import { useStoriesQuery, useStoryMutations } from '../auth/queries'
 import { validateImageFile } from '../camera/image'
 import type { EditorResult } from '../editor/types'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
 import { StoryViewer } from './StoryViewer'
 import { organizeStoryUpdates, timeAgo, type StoryGroup } from './storyGroups'
+import { queryKeys } from '../../app/queryClient'
 
 const CanvasEditor = lazy(async () => {
   const module = await import('../editor/components/CanvasEditor')
@@ -25,6 +27,8 @@ interface StoryViewerState {
   initialStoryIndex: number
 }
 
+const emptyStoryItems: StoryListItem[] = []
+
 function editedFile(result: EditorResult): File {
   const extension = result.type === 'image/webp' ? 'webp' : 'jpg'
   return new File([result.blob], `story-${Date.now()}.${extension}`, { type: result.type })
@@ -40,11 +44,14 @@ function firstUnviewedIndex(group: StoryGroup): number {
 }
 
 export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
-  const [items, setItems] = useState<StoryListItem[]>([])
+  const client = useQueryClient()
+  const storiesQuery = useStoriesQuery(user)
+  const storyMutations = useStoryMutations(user)
+  const items = storiesQuery.data?.items ?? emptyStoryItems
   const [viewer, setViewer] = useState<StoryViewerState | null>(null)
   const [editorSource, setEditorSource] = useState<File | null>(null)
   const [editedImage, setEditedImage] = useState<File | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const isLoading = storiesQuery.isLoading
   const [isBusy, setIsBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -63,21 +70,10 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
   }, [onImmersiveChange])
 
   const loadStories = useCallback(async () => {
-    setIsLoading(true)
     setMessage(null)
-    try {
-      const result = await getStories(user)
-      setItems(result.items)
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Stories could not be loaded.')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [user])
-
-  useEffect(() => {
-    void Promise.resolve().then(() => loadStories())
-  }, [loadStories])
+    const result = await storiesQuery.refetch()
+    if (result.isError) setMessage(result.error.message || 'Stories could not be loaded.')
+  }, [storiesQuery])
 
   function beginStoryUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -109,9 +105,8 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
     setIsBusy(true)
     setMessage(null)
     try {
-      await createStory(user, editedImage, crypto.randomUUID())
+      await storyMutations.create.mutateAsync({ file: editedImage, idempotencyKey: crypto.randomUUID() })
       setEditedImage(null)
-      await loadStories()
       setMessage('Story posted. It will expire after 24 hours.')
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Story could not be posted.')
@@ -140,19 +135,22 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
   }
 
   function markStoryViewed(storyId: string) {
-    setItems((current) => current.map((item) => item.storyId === storyId ? { ...item, isViewed: true } : item))
+    client.setQueryData(queryKeys.stories(user.uid), (current: { items: StoryListItem[] } | undefined) => current
+      ? { ...current, items: current.items.map((item) => item.storyId === storyId ? { ...item, isViewed: true } : item) }
+      : current)
   }
 
   function removeUnavailableStory(storyId: string) {
-    setItems((current) => current.filter((item) => item.storyId !== storyId))
+    client.setQueryData(queryKeys.stories(user.uid), (current: { items: StoryListItem[] } | undefined) => current
+      ? { ...current, items: current.items.filter((item) => item.storyId !== storyId) }
+      : current)
   }
 
   async function handleDelete(item: StoryListItem): Promise<string | null> {
     setIsBusy(true)
     setMessage(null)
     try {
-      await deleteStory(user, item.storyId)
-      setItems((current) => current.filter((story) => story.storyId !== item.storyId))
+      await storyMutations.remove.mutateAsync(item.storyId)
       setMessage('Story deleted.')
       return null
     } catch (error) {
@@ -198,12 +196,13 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
       {!viewer && (
         <>
           <div className="stories-actions">
-            <button type="button" className="bw-icon-btn bw-tilt-hover" onClick={() => void loadStories()} disabled={isLoading || isBusy || Boolean(editorSource)} aria-label="Refresh Stories" title="Refresh Stories">
+            <button type="button" className={`bw-icon-btn bw-tilt-hover${storiesQuery.isFetching ? ' is-spinning' : ''}`} onClick={() => void loadStories()} disabled={storiesQuery.isFetching || isBusy || Boolean(editorSource)} aria-label="Refresh Stories" title="Refresh Stories">
               <WorkspaceIcon name="refresh" size={18} />
             </button>
           </div>
-          {isLoading && <p className="status-message">Loading Stories...</p>}
+          {isLoading && <ul className="bw-loading-list" aria-label="Loading Stories" aria-busy="true">{[0, 1, 2].map((row) => <li className="bw-loading-row" key={row}><span className="bw-loading-avatar" /><span className="bw-loading-copy"><i /><i /></span></li>)}</ul>}
           {message && <p className="status-message" role="status">{message}</p>}
+          {!message && storiesQuery.isError && !storiesQuery.data && <p className="status-message" role="alert">{storiesQuery.error.message} <button type="button" onClick={() => void loadStories()}>Try again</button></p>}
 
           {!isLoading && !editorSource && !editedImage && (
             <div className="bw-story-status-list">
@@ -217,7 +216,7 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
                 >
                   <span className="bw-story-own-avatar">
                     {updates.own?.owner.photoURL || user.photoURL
-                      ? <img src={updates.own?.owner.photoURL ?? user.photoURL ?? undefined} alt="" />
+                      ? <img src={updates.own?.owner.photoURL ?? user.photoURL ?? undefined} alt="" width={48} height={48} loading="lazy" decoding="async" />
                       : <span>{profileInitials(updates.own?.owner.displayName ?? ownDisplayName)}</span>}
                   </span>
                   <span className="bw-story-status-copy">
@@ -299,7 +298,7 @@ function StoryUpdateRow({ group, onOpen }: StoryUpdateRowProps) {
       <button type="button" className="bw-story-update" onClick={onOpen} aria-label={`View ${group.owner.displayName}'s ${group.stories.length} Stories`}>
         <span className="bw-story-update-avatar" data-viewed={viewed}>
           {group.owner.photoURL
-            ? <img src={group.owner.photoURL} alt="" />
+            ? <img src={group.owner.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
             : <span>{profileInitials(group.owner.displayName)}</span>}
         </span>
         <span className="bw-story-status-copy">

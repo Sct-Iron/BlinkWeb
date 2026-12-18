@@ -5,6 +5,7 @@ import type { BootstrapProfile } from './profileService'
 import { initializeProfile } from './apiClient'
 import { signOutCurrentUser } from './authService'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authState'
+import { queryClient } from '../../app/queryClient'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(() => isFirebaseConfigured() ? 'loading' : 'signedOut')
@@ -37,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const unsubscribeAuth = onAuthStateChanged(auth, (nextUser) => {
       if (signOutRequestedRef.current && nextUser) return
       if (!nextUser) signOutRequestedRef.current = false
+      if (!nextUser) queryClient.clear()
       const sessionVersion = sessionVersionRef.current + 1
       sessionVersionRef.current = sessionVersion
       setError(null)
@@ -77,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
     setProfile(null)
     setError(null)
+    queryClient.clear()
     await signOutCurrentUser()
   }, [])
 

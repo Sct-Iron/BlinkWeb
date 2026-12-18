@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQueries } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import type { InboxItem } from '@blinkweb/shared'
-import { getInbox } from '../auth/apiClient'
-import { getPublicProfileByUid, type UsernameSearchResult } from '../auth/usernameSearchService'
+import { publicProfileQueryOptions, useInboxQuery } from '../auth/queries'
+import type { UsernameSearchResult } from '../auth/usernameSearchService'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
 import { BlinkViewer } from '../viewer/BlinkViewer'
 
@@ -11,51 +12,27 @@ interface InboxPanelProps {
   onUnreadCountChange?: (count: number) => void
 }
 
+const emptyInboxItems: InboxItem[] = []
+
 export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
-  const [items, setItems] = useState<InboxItem[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [message, setMessage] = useState('')
-  const [refreshToken, setRefreshToken] = useState(0)
   const [selectedItem, setSelectedItem] = useState<InboxItem | null>(null)
-  const [senderProfiles, setSenderProfiles] = useState<Record<string, UsernameSearchResult>>({})
+  const inboxQuery = useInboxQuery(user)
+  const items = inboxQuery.data?.items ?? emptyInboxItems
+  const senderIds = useMemo(() => [...new Set(items.map((item) => item.senderId))], [items])
+  const senderQueries = useQueries({
+    queries: senderIds.map((senderId) => publicProfileQueryOptions(user, senderId)),
+  })
+  const senderProfiles = useMemo(() => Object.fromEntries(
+    senderQueries.flatMap((query, index) => query.data ? [[senderIds[index]!, query.data] as const] : []),
+  ) as Record<string, UsernameSearchResult>, [senderIds, senderQueries])
 
   useEffect(() => {
     onUnreadCountChange?.(items.filter((item) => item.status === 'DELIVERED').length)
   }, [items, onUnreadCountChange])
 
-  useEffect(() => {
-    let isCurrent = true
-
-    void getInbox(user)
-      .then(async (result) => {
-        if (!isCurrent) return
-        setItems(result.items)
-        const senderIds = [...new Set(result.items.map((item) => item.senderId))]
-        const profiles = await Promise.all(senderIds.map(async (senderId) => {
-          try {
-            const profile = await getPublicProfileByUid(user, senderId)
-            return profile ? [senderId, profile] as const : null
-          } catch {
-            return null
-          }
-        }))
-        if (isCurrent) setSenderProfiles(Object.fromEntries(profiles.filter((entry): entry is readonly [string, UsernameSearchResult] => entry !== null)))
-      })
-      .catch((error: unknown) => {
-        if (isCurrent) setMessage(error instanceof Error ? error.message : 'Inbox could not be loaded.')
-      })
-      .finally(() => {
-        if (isCurrent) setIsLoading(false)
-      })
-
-    return () => { isCurrent = false }
-  }, [user, refreshToken])
-
-  function refresh() {
-    setMessage('')
-    setIsLoading(true)
-    setRefreshToken((value) => value + 1)
-  }
+  const isLoading = inboxQuery.isLoading
+  const message = inboxQuery.isError ? inboxQuery.error.message : ''
+  function refresh() { void inboxQuery.refetch() }
 
   function senderLabel(senderId: string): string {
     return senderProfiles[senderId]?.displayName ?? 'Unavailable user'
@@ -85,7 +62,7 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
     const displayName = profile?.displayName ?? 'Unavailable user'
     const initial = displayName.trim().charAt(0).toUpperCase() || '?'
     return profile?.photoURL
-      ? <img className="bw-avatar bw-inbox-avatar" src={profile.photoURL} alt="" />
+      ? <img className="bw-avatar bw-inbox-avatar" src={profile.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
       : <span className={`bw-avatar bw-inbox-avatar bw-avatar-fallback bw-tone-${displayName.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
   }
 
@@ -102,19 +79,23 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
         <h2 id="inbox-title">Your inbox</h2>
         <button
           type="button"
-          className={`bw-icon-btn bw-tilt-hover${isLoading ? ' is-spinning' : ''}`}
+          className={`bw-icon-btn bw-tilt-hover${inboxQuery.isFetching ? ' is-spinning' : ''}`}
           onClick={refresh}
-          disabled={isLoading}
+          disabled={inboxQuery.isFetching}
           aria-label="Refresh inbox"
           title="Refresh inbox"
         >
           <WorkspaceIcon name="refresh" size={18} />
         </button>
       </div>
-      {isLoading && <p className="status-message">Loading Blinks...</p>}
-      {!isLoading && message && <p className="status-message" role="alert">{message}</p>}
-      {!isLoading && !message && items.length === 0 && <p className="status-message">No active Blinks yet.</p>}
-      {!isLoading && !message && items.length > 0 && (
+      {isLoading && (
+        <ul className="bw-loading-list" aria-label="Loading inbox" aria-busy="true">
+          {[0, 1, 2].map((row) => <li className="bw-loading-row" key={row}><span className="bw-loading-avatar" /><span className="bw-loading-copy"><i /><i /></span><i className="bw-loading-chip" /></li>)}
+        </ul>
+      )}
+      {!isLoading && inboxQuery.isError && !inboxQuery.data && <p className="status-message" role="alert">{message} <button type="button" onClick={refresh}>Try again</button></p>}
+      {!isLoading && items.length === 0 && <p className="status-message">No active Blinks yet.</p>}
+      {!isLoading && items.length > 0 && (
         <ul className="inbox-list">
           {items.map((item) => (
             <li key={item.blinkId} className="inbox-item" data-status={item.status.toLowerCase()}>

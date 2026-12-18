@@ -169,6 +169,15 @@
 .bw-app .bw-add-friends-button:hover:not(:disabled),
 .bw-app .bw-add-friend-action:hover:not(:disabled),
 .bw-app .camera-panel .camera-attachment:hover:not(:disabled) { transform: rotate(-6deg); }
+.bw-app .bw-tilt-hover::before,
+.bw-app .bw-add-friends-button::before,
+.bw-app .bw-add-friend-action::before,
+.bw-app .camera-panel .camera-attachment::before { display: none; }
+.bw-app button.bw-tilt-hover:hover:not(:disabled),
+.bw-app button.bw-add-friends-button:hover:not(:disabled) { color: var(--text); }
+.bw-app button.bw-add-friend-action:hover:not(:disabled),
+.bw-app .camera-heading .camera-attachment:hover:not(:disabled) { color: var(--on-teal); }
+.bw-app .camera-controls .camera-attachment:hover:not(:disabled) { color: var(--text); }
 
 .bw-app .bw-avatar {
   display: inline-grid;
@@ -637,6 +646,9 @@
 .bw-app .camera-starting { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; margin: 0; color: var(--text); }
 .bw-app .camera-controls { position: absolute; z-index: 2; right: 0; bottom: 20px; left: 0; display: flex; align-items: center; justify-content: center; gap: 36px; }
 .bw-app .camera-controls button:not(.camera-shutter) { width: 52px; min-width: 52px; height: 52px; min-height: 52px; padding: 0; color: var(--text); background: rgba(16, 29, 34, 0.9); clip-path: none; }
+.bw-app .camera-controls button[aria-label='Switch camera'] { transition: transform 0.24s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.bw-app .camera-controls button[aria-label='Switch camera']::before { display: none; }
+.bw-app .camera-controls button[aria-label='Switch camera']:hover:not(:disabled) { color: var(--text); transform: rotate(-6deg); }
 .bw-app .camera-panel .camera-shutter {
   display: grid;
   width: 82px;
@@ -766,6 +778,20 @@
   .bw-app *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
+/* Quiet placeholders for cached/server data during initial loads. */
+.bw-loading-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.bw-loading-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line, #33474c); border-radius: 10px; }
+.bw-loading-avatar,
+.bw-loading-copy i,
+.bw-loading-chip { display: block; background: linear-gradient(100deg, #263b40 20%, #385258 40%, #263b40 60%); background-size: 200% 100%; animation: bw-loading-shimmer 1.4s ease-in-out infinite; }
+.bw-loading-avatar { flex: 0 0 42px; width: 42px; height: 42px; border-radius: 50%; }
+.bw-loading-copy { display: grid; flex: 1; gap: 8px; }
+.bw-loading-copy i { width: min(70%, 220px); height: 10px; border-radius: 6px; }
+.bw-loading-copy i + i { width: min(48%, 150px); height: 8px; }
+.bw-loading-chip { width: 42px; height: 20px; border-radius: 12px; }
+@keyframes bw-loading-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .bw-loading-avatar, .bw-loading-copy i, .bw-loading-chip { animation: none; } }
+
 /* Mobile viewport fit: keep the shell fixed and let only content panes scroll. */
 @media (max-width: 899px) {
   .bw-app.bw-mobile {
@@ -778,13 +804,27 @@
   }
 
   .bw-mobile .bw-topbar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     flex: 0 0 60px;
     min-width: 0;
+    gap: clamp(4px, 2vw, 10px);
+    padding-inline: 12px;
+  }
+
+  .bw-mobile .bw-topbar .bw-badge {
+    justify-self: start;
+  }
+
+  .bw-mobile .bw-topbar .bw-icon-btn {
+    justify-self: end;
   }
 
   .bw-mobile .bw-title {
     min-width: 0;
+    width: 100%;
     overflow: hidden;
+    text-align: center;
     font-size: clamp(1.05rem, 5vw, 1.5rem);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -864,6 +904,10 @@
 
   .bw-mobile[data-immersive] .bw-pane {
     padding: 10px;
+  }
+
+  .bw-mobile .camera-controls {
+    gap: clamp(36px, 12vw, 48px);
   }
 
   .bw-mobile .stories-actions {
@@ -952,8 +996,7 @@
   }
 
   .bw-mobile .bw-topbar {
-    gap: 7px;
-    padding-right: 8px;
+    padding-inline: 8px;
   }
 
   .bw-mobile .bw-topbar .bw-badge {
@@ -962,7 +1005,7 @@
   }
 
   .bw-mobile .bw-title {
-    font-size: 1.08rem;
+    font-size: clamp(0.9rem, 4.4vw, 1.08rem);
   }
 
   .bw-mobile .inbox-item {
@@ -1032,4 +1075,17 @@
     width: 64px;
     height: 64px;
   }
+}
+
+.bw-app,
+.bw-app * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.bw-app::-webkit-scrollbar,
+.bw-app *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }

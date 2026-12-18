@@ -55,7 +55,7 @@ function useMediaQuery(query: string) {
 
 function Avatar({ me, size = 44 }: { me: WorkspaceMe; size?: number }) {
   return me.avatarUrl ? (
-    <img className="bw-avatar" src={me.avatarUrl} alt="" width={size} height={size} />
+    <img className="bw-avatar" src={me.avatarUrl} alt="" width={size} height={size} loading="lazy" decoding="async" />
   ) : (
     <span className="bw-avatar bw-avatar-fallback" style={{ width: size, height: size }} aria-hidden="true">
       {me.displayName.trim().charAt(0).toUpperCase() || me.username.charAt(0).toUpperCase()}

@@ -1,15 +1,12 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { Trash2 } from 'lucide-react'
+import { useAvatarQuery, useProfileMutations, useProfileQuery } from './queries'
+import { optimizeAvatarImage } from './avatar-optimization'
 import type { User } from 'firebase/auth'
 import type { UserProfile } from '@blinkweb/shared'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
 import {
   checkUsernameAvailability,
-  getAvatar,
-  getProfile,
-  removeAvatar,
-  updateUsername,
-  uploadAvatar,
 } from './apiClient'
 import { useAuth } from './useAuth'
 
@@ -31,51 +28,23 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
   const { signOut } = useAuth()
   const id = useId()
   const fileInput = useRef<HTMLInputElement>(null)
-  const [profile, setProfile] = useState<UserProfile | null>(null)
-  const [username, setUsername] = useState('')
+  const profileQuery = useProfileQuery(user)
+  const profileMutations = useProfileMutations(user)
+  const avatarQuery = useAvatarQuery(user, Boolean(profileQuery.data?.avatarPath))
+  const profile: UserProfile | null = profileQuery.data ?? null
+  const [usernameDraft, setUsernameDraft] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [selectedPreviewUrl, setSelectedPreviewUrl] = useState<string | null>(null)
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const avatarUrl = avatarQuery.data ?? null
   const [availability, setAvailability] = useState<Availability>('idle')
   const [message, setMessage] = useState('')
   const [messageIsError, setMessageIsError] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
+  const isLoading = profileQuery.isLoading
   const [isBusy, setIsBusy] = useState(false)
 
-  useEffect(() => {
-    let active = true
+  const username = usernameDraft ?? profile?.username ?? ''
 
-    async function loadProfile() {
-      setIsLoading(true)
-      setMessage('')
-      setMessageIsError(false)
-      try {
-        const nextProfile = await getProfile(user)
-        if (!active) return
-        setProfile(nextProfile)
-        setUsername(nextProfile.username ?? '')
-        if (nextProfile.avatarPath) {
-          const avatar = await getAvatar(user)
-          if (!active) return
-          const nextAvatarUrl = URL.createObjectURL(avatar)
-          setAvatarUrl(nextAvatarUrl)
-          onProfileChange({ avatarUrl: nextAvatarUrl })
-        }
-      } catch (error) {
-        if (active) {
-          setMessage(friendlyProfileError(error))
-          setMessageIsError(true)
-        }
-      } finally {
-        if (active) setIsLoading(false)
-      }
-    }
-
-    void loadProfile()
-    return () => {
-      active = false
-    }
-  }, [onProfileChange, user])
+  useEffect(() => { onProfileChange({ avatarUrl }) }, [avatarUrl, onProfileChange])
 
   useEffect(() => {
     if (!selectedFile) {
@@ -105,11 +74,6 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
     return () => window.clearTimeout(timer)
   }, [isValidUsername, normalizedUsername, user, usernameChanged])
 
-  function setCurrentAvatar(url: string | null) {
-    setAvatarUrl(url)
-    onProfileChange({ avatarUrl: url })
-  }
-
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0] ?? null
     event.currentTarget.value = ''
@@ -123,9 +87,8 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
     setMessage('')
     setMessageIsError(false)
     try {
-      const nextProfile = await updateUsername(user, normalizedUsername)
-      setProfile(nextProfile)
-      setUsername(nextProfile.username ?? normalizedUsername)
+      const nextProfile = await profileMutations.update.mutateAsync(normalizedUsername)
+      setUsernameDraft(nextProfile.username ?? normalizedUsername)
       onProfileChange({ username: nextProfile.username ?? normalizedUsername })
       setMessage('Username saved.')
     } catch (error) {
@@ -156,10 +119,7 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
     setMessage('')
     setMessageIsError(false)
     try {
-      const nextProfile = await uploadAvatar(user, selectedFile)
-      setProfile(nextProfile)
-      const avatar = await getAvatar(user)
-      setCurrentAvatar(URL.createObjectURL(avatar))
+      await profileMutations.avatar.mutateAsync(await optimizeAvatarImage(selectedFile))
       setSelectedFile(null)
       setMessage('Profile picture updated.')
     } catch (error) {
@@ -175,9 +135,7 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
     setMessage('')
     setMessageIsError(false)
     try {
-      await removeAvatar(user)
-      setProfile((current) => current ? { ...current, avatarPath: null } : current)
-      setCurrentAvatar(null)
+      await profileMutations.removeAvatar.mutateAsync()
       setMessage('Profile picture removed.')
     } catch (error) {
       setMessage(friendlyProfileError(error))
@@ -251,7 +209,7 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
           <input
             id={`${id}-username`}
             value={username}
-            onChange={(event) => { setUsername(event.currentTarget.value.toLowerCase()); setMessage(''); setMessageIsError(false) }}
+            onChange={(event) => { setUsernameDraft(event.currentTarget.value.toLowerCase()); setMessage(''); setMessageIsError(false) }}
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -279,7 +237,7 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
         </div>
       </div>
 
-      {message && <p className={`bw-note${messageIsError ? ' bw-note-error' : ''}`} role="status">{message}</p>}
+      {(message || profileQuery.isError) && <p className={`bw-note${messageIsError || profileQuery.isError ? ' bw-note-error' : ''}`} role={messageIsError || profileQuery.isError ? 'alert' : 'status'}>{message || friendlyProfileError(profileQuery.error)}</p>}
       <button type="button" className="bw-btn bw-btn-ghost bw-signout" onClick={() => void handleSignOut()} disabled={isBusy}>
         <span><WorkspaceIcon name="logout" size={16} />Sign out</span>
       </button>

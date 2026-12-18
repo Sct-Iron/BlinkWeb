@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Trash2, X } from 'lucide-react'
 import type { User } from 'firebase/auth'
 import type { StoryListItem } from '@blinkweb/shared'
 import { getStoryImage, StoryUnavailableError } from '../auth/apiClient'
+import { queryKeys } from '../../app/queryClient'
 import { timeAgo, type StoryGroup } from './storyGroups'
 
 const storyDurationMs = 5_000
@@ -72,6 +74,7 @@ export function StoryViewer({
   onStoryUnavailable,
   onDelete,
 }: StoryViewerProps) {
+  const queryClient = useQueryClient()
   const [sequenceGroups] = useState(groups)
   const [position, setPosition] = useState<StoryPosition>({ groupIndex: initialGroupIndex, storyIndex: initialStoryIndex })
   const [imageUrl, setImageUrl] = useState<string | null>(null)
@@ -122,7 +125,17 @@ export function StoryViewer({
     elapsedMsRef.current = 0
 
     try {
-      const blob = await getStoryImage(user, story.storyId)
+      if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
+      const blob = await queryClient.fetchQuery({
+        queryKey: queryKeys.storyMedia(user.uid, story.storyId),
+        queryFn: async () => {
+          const media = await getStoryImage(user, story.storyId)
+          if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
+          return media
+        },
+        staleTime: Infinity,
+        gcTime: Math.max(1, story.expiresAt - Date.now()),
+      })
       if (requestId !== requestIdRef.current) return
       const objectUrl = URL.createObjectURL(blob)
       objectUrlRef.current = objectUrl
@@ -145,7 +158,7 @@ export function StoryViewer({
     } finally {
       if (requestId === requestIdRef.current) setIsLoading(false)
     }
-  }, [sequenceGroups, user])
+  }, [queryClient, sequenceGroups, user])
 
   useEffect(() => {
     loadStoryRef.current = loadStory
@@ -316,7 +329,7 @@ export function StoryViewer({
           </div>
           <header className="bw-story-viewer-header">
             {currentGroup.owner.photoURL
-              ? <img className="bw-story-viewer-avatar" src={currentGroup.owner.photoURL} alt="" />
+              ? <img className="bw-story-viewer-avatar" src={currentGroup.owner.photoURL} alt="" width={40} height={40} decoding="async" />
               : <span className="bw-story-viewer-avatar bw-story-viewer-avatar-fallback">{initials(currentGroup.owner.displayName)}</span>}
             <div className="bw-story-viewer-owner">
               <strong>{currentGroup.owner.displayName}</strong>
