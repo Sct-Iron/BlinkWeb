@@ -1,0 +1,108 @@
+.workspace-app .workspace-field-block label,
+.workspace-app .relationship-search label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.workspace-app .relationship-search > div {
+  display: flex;
+  gap: 8px;
+}
+.workspace-app .workspace-friend-search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding-left: 12px;
+  color: var(--muted);
+  border: 2px solid var(--line);
+  background: var(--raised);
+}
+.workspace-app .workspace-friend-search-field:focus-within {
+  border-color: var(--teal-hi);
+  box-shadow: 4px 4px 0 var(--deep);
+}
+.workspace-app .workspace-friend-search-field {
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+.workspace-app .workspace-friend-search-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace-app .relationship-result {
+  border-left-color: var(--teal-hi);
+  animation: workspace-pop-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.workspace-app .relationship-result p,
+.workspace-app .relationship-list p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.workspace-app .workspace-friend-result-main {
+  flex: 1;
+  min-width: 0;
+}
+.workspace-app .relationship-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.workspace-app .relationship-person > div {
+  min-width: 0;
+}
+.workspace-app .relationship-avatar,
+.workspace-app .workspace-friend-avatar {
+  width: 44px;
+  height: 44px;
+}
+.workspace-app .relationship-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.workspace-app .relationship-state {
+  padding: 7px 10px;
+  color: var(--on-teal);
+  background: var(--teal-hi);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.workspace-sidebar .relationship-person {
+  gap: 8px;
+}
+@media (max-width: 899px) {
+  .workspace-app .relationship-actions {
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 899px) {
+  .workspace-mobile .relationship-result,
+  .workspace-mobile .relationship-list li {
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .workspace-mobile .relationship-person,
+  .workspace-mobile .workspace-friend-result-main {
+    min-width: 0;
+    flex: 1 1 150px;
+  }
+  .workspace-mobile .relationship-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  .workspace-mobile .relationship-actions button {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}

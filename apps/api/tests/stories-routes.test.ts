@@ -53,6 +53,7 @@ const storyRoutes = [
   { method: 'POST', path: '/stories' },
   { method: 'GET', path: '/stories' },
   { method: 'GET', path: '/stories/story-1/image' },
+  { method: 'POST', path: '/stories/story-1/authorize-image' },
   { method: 'DELETE', path: '/stories/story-1' },
 ] as const
 
@@ -229,5 +230,46 @@ describe('Story Worker routes', () => {
 
     assert.equal(response.status, 403)
     assert.equal(viewRecords, 0)
+  })
+
+  it('reauthorizes cached Story media and records the view without downloading it again', async () => {
+    let recorded = 0
+    let mediaReads = 0
+    const response = await handleRequest(
+      new Request('http://localhost/stories/story-1/authorize-image', { method: 'POST' }),
+      env,
+      {
+        authenticate: async () => ({ uid: 'viewer-1' }),
+        storyStore: createStoryStore({ recordStoryView: async () => { recorded += 1 } }),
+        storyMediaStore: {
+          put: async () => undefined,
+          get: async () => { mediaReads += 1; throw new Error('Cached reauthorization must not download media.') },
+          delete: async () => undefined,
+        },
+      },
+    )
+
+    assert.equal(response.status, 204)
+    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+    assert.equal(recorded, 1)
+    assert.equal(mediaReads, 0)
+  })
+
+  it('does not authorize cached Story media after friendship access is revoked', async () => {
+    let recorded = 0
+    const response = await handleRequest(
+      new Request('http://localhost/stories/story-1/authorize-image', { method: 'POST' }),
+      env,
+      {
+        authenticate: async () => ({ uid: 'viewer-1' }),
+        storyStore: createStoryStore({
+          canViewerAccessStory: async () => false,
+          recordStoryView: async () => { recorded += 1 },
+        }),
+      },
+    )
+
+    assert.equal(response.status, 403)
+    assert.equal(recorded, 0)
   })
 })

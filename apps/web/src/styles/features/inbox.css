@@ -1,0 +1,114 @@
+.workspace-app .inbox-item[data-status='delivered'] {
+  border-left: 7px solid var(--teal-hi);
+  background: linear-gradient(110deg, rgba(32, 185, 201, 0.24), var(--surface) 64%);
+  box-shadow: inset 0 0 0 1px rgba(53, 197, 210, 0.24), 0 5px 16px rgba(0, 0, 0, 0.16);
+}
+.workspace-app .inbox-item[data-status='delivered'] .workspace-inbox-avatar {
+  outline: 2px solid var(--teal-hi);
+  outline-offset: 3px;
+}
+.workspace-app .workspace-inbox-copy {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.workspace-app .workspace-inbox-copy strong {
+  overflow: hidden;
+  font-size: 0.88rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-app .workspace-inbox-copy p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-app .workspace-inbox-copy p svg {
+  flex: none;
+  color: var(--teal-hi);
+}
+.workspace-app .workspace-inbox-avatar {
+  width: 44px;
+  height: 44px;
+}
+.workspace-app .workspace-inbox-status {
+  flex: none;
+  padding: 4px 10px;
+  color: var(--muted);
+  background: var(--raised);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.workspace-app .workspace-inbox-status-delivered {
+  color: var(--on-teal);
+  background: var(--teal-hi);
+  box-shadow: 0 0 0 2px rgba(53, 197, 210, 0.25), 0 0 16px rgba(53, 197, 210, 0.35);
+}
+.workspace-app .workspace-inbox-status-opened {
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: transparent;
+}
+.workspace-app .workspace-inbox-status-claimed {
+  color: var(--muted);
+  background: var(--raised);
+}
+.workspace-sidebar .workspace-inbox-copy strong {
+  font-size: 0.78rem;
+}
+.workspace-sidebar .workspace-inbox-copy p {
+  font-size: 0.66rem;
+}
+@media (max-width: 420px) {
+  .workspace-app .inbox-item {
+    gap: 8px;
+    padding: 9px;
+  }
+  .workspace-app .workspace-inbox-status {
+    padding: 4px 6px;
+    font-size: 0.56rem;
+  }
+  .workspace-app .workspace-inbox-copy p {
+    max-width: 36vw;
+  }
+}
+@media (max-width: 899px) {
+  .workspace-mobile .inbox-item {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    min-width: 0;
+    gap: 8px;
+  }
+  .workspace-mobile .workspace-inbox-copy {
+    min-width: 0;
+  }
+  .workspace-mobile .workspace-inbox-status {
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: 0.58rem;
+  }
+}
+@media (max-width: 420px) {
+  .workspace-mobile .inbox-item {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 8px;
+  }
+  .workspace-mobile .workspace-inbox-avatar {
+    width: 38px;
+    height: 38px;
+  }
+  .workspace-mobile .workspace-inbox-copy p {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

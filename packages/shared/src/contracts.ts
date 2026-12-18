@@ -143,7 +143,7 @@ export const storyListItemSchema = z.object({
   createdAt: z.number().int().nonnegative(),
   expiresAt: z.number().int().positive(),
   isOwner: z.boolean(),
-  isViewed: z.boolean(),
+  isViewed: z.boolean().default(false),
 }).strict()
 
 export const storyViewSchema = z.object({

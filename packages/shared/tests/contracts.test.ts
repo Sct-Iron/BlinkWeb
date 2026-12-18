@@ -96,12 +96,14 @@ describe('shared contracts', () => {
     })
 
     assert.equal(result.success, true)
-    assert.equal(storiesResponseSchema.safeParse({
+    const legacyResponse = storiesResponseSchema.safeParse({
       items: [{
         storyId: 'story-1', owner: { username: 'alice', displayName: 'Alice', photoURL: null }, contentType: 'image/webp', createdAt: 1,
         expiresAt: 86_400_001, isOwner: true,
       }],
-    }).success, false)
+    })
+    assert.equal(legacyResponse.success, true)
+    if (legacyResponse.success) assert.equal(legacyResponse.data.items[0]?.isViewed, false)
     assert.equal(storiesResponseSchema.safeParse({
       items: [{
         storyId: 'story-1', owner: { username: 'alice', displayName: 'Alice', photoURL: null }, contentType: 'image/webp', createdAt: 1,

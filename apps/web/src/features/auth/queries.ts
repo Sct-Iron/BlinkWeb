@@ -4,6 +4,12 @@ import type { UserProfile } from '@blinkweb/shared'
 import { createStory, deleteStory, getAvatar, getInbox, getProfile, getStories, updateUsername, uploadAvatar, removeAvatar } from './apiClient'
 import { getPublicProfileByUid } from './usernameSearchService'
 import { queryKeys } from '../../app/queryClient'
+import {
+  listBlockedUsers,
+  listFriends,
+  listIncomingFriendRequests,
+  listOutgoingFriendRequests,
+} from './friendService'
 
 export function useInboxQuery(user: User) {
   return useQuery({
@@ -17,7 +23,10 @@ export function useStoriesQuery(user: User) {
   return useQuery({
     queryKey: queryKeys.stories(user.uid),
     queryFn: ({ signal }) => getStories(user, signal),
-    staleTime: 30_000,
+    // Keep the feed fresh across ordinary section navigation. The API remains
+    // authoritative; explicit refresh and Story mutations still revalidate it.
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
   })
 }
 
@@ -58,6 +67,51 @@ export function publicProfileQueryOptions(user: User, profileUid: string) {
     staleTime: 5 * 60_000,
     enabled: Boolean(profileUid),
   }
+}
+
+export function friendsQueryOptions(user: User) {
+  return {
+    queryKey: queryKeys.friends(user.uid),
+    queryFn: () => listFriends(user.uid),
+    staleTime: 30_000,
+  }
+}
+
+export function useRelationshipsQuery(user: User) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: queryKeys.relationships(user.uid),
+    queryFn: async () => {
+      const [friends, incoming, outgoing, blocked] = await Promise.all([
+        client.ensureQueryData(friendsQueryOptions(user)),
+        listIncomingFriendRequests(user.uid),
+        listOutgoingFriendRequests(user.uid),
+        listBlockedUsers(user.uid),
+      ])
+      const relatedUids = [...new Set([
+        ...friends.map((friend) => friend.uid),
+        ...incoming.map((request) => request.from),
+        ...outgoing.map((request) => request.to),
+        ...blocked,
+      ])]
+      const profiles = await Promise.all(relatedUids.map(async (profileUid) => {
+        try {
+          const profile = await client.ensureQueryData(publicProfileQueryOptions(user, profileUid))
+          return [profileUid, profile] as const
+        } catch {
+          return null
+        }
+      }))
+      return {
+        friends: friends.map((friend) => friend.uid),
+        incoming,
+        outgoing,
+        blocked,
+        profiles: Object.fromEntries(profiles.filter((entry): entry is readonly [string, NonNullable<typeof entry>[1]] => entry !== null)),
+      }
+    },
+    staleTime: 30_000,
+  })
 }
 
 export function useStoryMutations(user: User) {

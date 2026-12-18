@@ -62,8 +62,8 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
     const displayName = profile?.displayName ?? 'Unavailable user'
     const initial = displayName.trim().charAt(0).toUpperCase() || '?'
     return profile?.photoURL
-      ? <img className="bw-avatar bw-inbox-avatar" src={profile.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
-      : <span className={`bw-avatar bw-inbox-avatar bw-avatar-fallback bw-tone-${displayName.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
+      ? <img className="workspace-avatar workspace-inbox-avatar" src={profile.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
+      : <span className={`workspace-avatar workspace-inbox-avatar workspace-avatar-fallback workspace-tone-${displayName.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
   }
 
   if (selectedItem) {
@@ -79,7 +79,7 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
         <h2 id="inbox-title">Your inbox</h2>
         <button
           type="button"
-          className={`bw-icon-btn bw-tilt-hover${inboxQuery.isFetching ? ' is-spinning' : ''}`}
+          className={`workspace-icon-button workspace-tilt-on-hover${inboxQuery.isFetching ? ' is-spinning' : ''}`}
           onClick={refresh}
           disabled={inboxQuery.isFetching}
           aria-label="Refresh inbox"
@@ -89,8 +89,8 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
         </button>
       </div>
       {isLoading && (
-        <ul className="bw-loading-list" aria-label="Loading inbox" aria-busy="true">
-          {[0, 1, 2].map((row) => <li className="bw-loading-row" key={row}><span className="bw-loading-avatar" /><span className="bw-loading-copy"><i /><i /></span><i className="bw-loading-chip" /></li>)}
+        <ul className="workspace-loading-list" aria-label="Loading inbox" aria-busy="true">
+          {[0, 1, 2].map((row) => <li className="workspace-loading-row" key={row}><span className="workspace-loading-avatar" /><span className="workspace-loading-copy"><i /><i /></span><i className="workspace-loading-chip" /></li>)}
         </ul>
       )}
       {!isLoading && inboxQuery.isError && !inboxQuery.data && <p className="status-message" role="alert">{message} <button type="button" onClick={refresh}>Try again</button></p>}
@@ -100,16 +100,16 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
           {items.map((item) => (
             <li key={item.blinkId} className="inbox-item" data-status={item.status.toLowerCase()}>
               {senderAvatar(item.senderId)}
-              <div className="bw-inbox-copy">
+              <div className="workspace-inbox-copy">
                 <strong>Blink from {senderLabel(item.senderId)}</strong>
                 <p><WorkspaceIcon name="camera" size={14} />Photo · {timeAgo(item.createdAt)} · {item.durationSeconds}s view · {senderHandle(item.senderId)}</p>
               </div>
-              <span className={`bw-inbox-status bw-inbox-status-${item.status.toLowerCase()}`}>
+              <span className={`workspace-inbox-status workspace-inbox-status-${item.status.toLowerCase()}`}>
                 {statusLabel(item.status)}
               </span>
               <button
                 type="button"
-                className={`bw-btn bw-btn-small${item.status === 'DELIVERED' ? ' bw-btn-primary' : ' bw-btn-ghost'}`}
+                className={`workspace-button workspace-button-small${item.status === 'DELIVERED' ? ' workspace-button-primary' : ' workspace-button-ghost'}`}
                 onClick={() => setSelectedItem(item)}
                 aria-label={`Open Blink from ${senderLabel(item.senderId)}`}
               >
@@ -122,3 +122,5 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
     </section>
   )
 }
+import '../../styles/features/inbox.css'
+import '../../styles/features/loading.css'

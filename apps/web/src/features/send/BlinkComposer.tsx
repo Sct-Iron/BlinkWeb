@@ -1,11 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import { createBlink, createStory } from '../auth/apiClient'
-import { listFriends } from '../auth/friendService'
-import { getPublicProfileByUid, type UsernameSearchResult } from '../auth/usernameSearchService'
+import { friendsQueryOptions, publicProfileQueryOptions } from '../auth/queries'
 import { createImagePreviewUrl, revokeImagePreviewUrl, validateImageFile } from '../camera/image'
 import type { EditorResult } from '../editor/types'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
+import { queryKeys } from '../../app/queryClient'
 
 const CameraPanel = lazy(async () => {
   const module = await import('../camera/CameraPanel')
@@ -25,9 +26,6 @@ interface BlinkComposerProps {
 export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
   const [image, setImage] = useState<File | null>(null)
   const [recipientUid, setRecipientUid] = useState('')
-  const [friends, setFriends] = useState<UsernameSearchResult[]>([])
-  const [friendsMessage, setFriendsMessage] = useState<string | null>(null)
-  const [areFriendsLoading, setAreFriendsLoading] = useState(true)
   const [durationSeconds, setDurationSeconds] = useState(5)
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
@@ -38,31 +36,19 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null)
   const [storyIdempotencyKey, setStoryIdempotencyKey] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const client = useQueryClient()
+  const friendsQuery = useQuery(friendsQueryOptions(user))
+  const friendRecords = friendsQuery.data ?? []
+  const friendProfileQueries = useQueries({
+    queries: friendRecords.map((friend) => publicProfileQueryOptions(user, friend.uid)),
+  })
+  const friends = useMemo(() => friendProfileQueries.flatMap((query) => query.data ? [query.data] : []), [friendProfileQueries])
+  const areFriendsLoading = friendsQuery.isLoading || friendProfileQueries.some((query) => query.isLoading)
 
-  const loadFriends = useCallback(async () => {
-    setAreFriendsLoading(true)
-    try {
-      const friendRecords = await listFriends(user.uid)
-      const profiles = await Promise.all(friendRecords.map(async (friend) => {
-        try {
-          return await getPublicProfileByUid(user, friend.uid)
-        } catch {
-          return null
-        }
-      }))
-      setFriends(profiles.filter((profile): profile is UsernameSearchResult => profile !== null))
-      setFriendsMessage(null)
-    } catch {
-      setFriends([])
-      setFriendsMessage('Your friends could not be loaded. Refresh and try again.')
-    } finally {
-      setAreFriendsLoading(false)
-    }
-  }, [user])
-
-  useEffect(() => {
-    void Promise.resolve().then(() => loadFriends())
-  }, [loadFriends])
+  async function loadFriends() {
+    await client.invalidateQueries({ queryKey: queryKeys.friends(user.uid) })
+    await friendsQuery.refetch()
+  }
 
   useEffect(() => {
     return () => {
@@ -234,11 +220,11 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
               {friends.map((friend) => <option key={friend.uid} value={friend.uid}>{friend.displayName} (@{friend.username})</option>)}
             </select>
           </label>
-          {friendsMessage && <p className="status-message" role="alert">{friendsMessage}</p>}
-          {!areFriendsLoading && !friendsMessage && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
+          {friendsQuery.isError && <p className="status-message" role="alert">Your friends could not be loaded. Refresh and try again.</p>}
+          {!areFriendsLoading && !friendsQuery.isError && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
           <button
             type="button"
-            className={`bw-icon-btn bw-tilt-hover${areFriendsLoading ? ' is-spinning' : ''}`}
+            className={`workspace-icon-button workspace-tilt-on-hover${areFriendsLoading ? ' is-spinning' : ''}`}
             onClick={() => void loadFriends()}
             disabled={areFriendsLoading || isBusy}
             aria-label="Refresh friends"
@@ -261,3 +247,4 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
     </section>
   )
 }
+import '../../styles/features/composer.css'

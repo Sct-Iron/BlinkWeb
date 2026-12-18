@@ -13,9 +13,18 @@ describe('server-state cache keys', () => {
     client.clear()
   })
 
-  it('uses distinct domain keys for profile, avatar, Stories, and Inbox', () => {
+  it('uses distinct user-scoped keys for profile, friends, Stories, Story media, and Inbox', () => {
     const uid = 'user-1'
-    const keys = [queryKeys.profile(uid), queryKeys.avatar(uid), queryKeys.stories(uid), queryKeys.inbox(uid)]
+    const keys = [
+      queryKeys.profile(uid),
+      queryKeys.avatar(uid),
+      queryKeys.friends(uid),
+      queryKeys.relationships(uid),
+      queryKeys.stories(uid),
+      queryKeys.storyMedia(uid, 'story-1'),
+      queryKeys.inbox(uid),
+    ]
     assert.equal(new Set(keys.map((key) => JSON.stringify(key))).size, keys.length)
+    assert.notDeepEqual(queryKeys.storyMedia('user-1', 'story-1'), queryKeys.storyMedia('user-2', 'story-1'))
   })
 })

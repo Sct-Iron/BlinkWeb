@@ -1,0 +1,110 @@
+.workspace-app .workspace-button-ghost,
+.workspace-app .workspace-button-secondary,
+.workspace-app .editor-icon-button {
+  color: var(--text);
+  background: var(--raised);
+}
+.workspace-app .editor-panel,
+.workspace-app .viewer-panel {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+}
+.workspace-app .editor-heading {
+  align-items: center;
+}
+.workspace-app .editor-heading h2,
+.workspace-app .viewer-heading h2 {
+  font-size: 1.35rem;
+}
+.workspace-app .editor-icon-button {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+.workspace-app .editor-canvas {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: min(56dvh, 620px);
+  margin: auto;
+  background: #0b161a;
+  touch-action: none;
+  cursor: crosshair;
+}
+.workspace-app .editor-caption {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.workspace-app .editor-caption input {
+  width: 100%;
+}
+.workspace-app .editor-caption span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+.workspace-app .editor-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.workspace-app .editor-colors legend {
+  width: 100%;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.workspace-app .editor-color-option {
+  position: relative;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  cursor: pointer;
+}
+.workspace-app .editor-color-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.workspace-app .editor-color-option > span:not(.visually-hidden) {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  outline: 2px solid var(--line);
+}
+.workspace-app .editor-color-option input:checked + span {
+  outline: 3px solid #fff;
+  transform: scale(1.12);
+}
+.workspace-app .editor-color-option input:focus-visible + span {
+  outline: 3px solid var(--teal-hi);
+  outline-offset: 3px;
+}
+.workspace-app .editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workspace-app .editor-done {
+  flex: 1;
+}
+@media (max-width: 899px) {
+  .workspace-app .editor-actions {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+}

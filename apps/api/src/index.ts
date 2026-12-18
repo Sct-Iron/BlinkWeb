@@ -708,6 +708,32 @@ async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: strin
   return withCors(new Response(object.body, { headers }), origin)
 }
 
+async function reauthorizeStoryImage(env: Env, viewer: AuthenticatedUser, storyId: string, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+  const firestore = storyStore(env, dependencies)
+  const story = await firestore.getStory(storyId)
+  if (!story) return errorResponse('NOT_FOUND', 'Story not found.', 404, origin)
+  if (story.status !== 'ACTIVE' || story.expiresAt <= Date.now()) {
+    return errorResponse('GONE', 'Story is no longer available.', 410, origin)
+  }
+  if (!(await firestore.canViewerAccessStory(viewer.uid, story.ownerId))) {
+    return errorResponse('FORBIDDEN', 'Access to this Story is forbidden.', 403, origin)
+  }
+  try {
+    await firestore.recordStoryView(viewer.uid, storyId, Date.now())
+  } catch (error) {
+    console.error('Story view recording failed.', {
+      storyId,
+      viewerId: viewer.uid,
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('UNAVAILABLE', 'Story view could not be recorded.', 503, origin)
+  }
+  return withCors(new Response(null, {
+    status: 204,
+    headers: { 'Cache-Control': 'no-store' },
+  }), origin)
+}
+
 async function deleteStory(env: Env, owner: AuthenticatedUser, storyId: string, origin: string | null): Promise<Response> {
   const firestore = createFirestoreStore(env)
   const story = await firestore.getStory(storyId)
@@ -944,6 +970,13 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
       const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await getStoryImage(env, user, storyImageMatch[1], origin, dependencies))
+    }
+
+    const storyAuthorizationMatch = /^\/stories\/([^/]+)\/authorize-image$/.exec(url.pathname)
+    if (request.method === 'POST' && storyAuthorizationMatch) {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      return finish(await reauthorizeStoryImage(env, user, storyAuthorizationMatch[1], origin, dependencies))
     }
 
     const storyMatch = /^\/stories\/([^/]+)$/.exec(url.pathname)

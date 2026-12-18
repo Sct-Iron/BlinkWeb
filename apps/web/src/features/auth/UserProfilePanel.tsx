@@ -165,47 +165,47 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
   }
 
   return (
-    <section className="bw-panel bw-profile" aria-labelledby={`${id}-profile-title`} aria-busy={isLoading || isBusy}>
-      <header className="bw-panel-head">
+    <section className="workspace-panel workspace-profile" aria-labelledby={`${id}-profile-title`} aria-busy={isLoading || isBusy}>
+      <header className="workspace-panel-head">
         <div>
-          <h2 className="bw-h2" id={`${id}-profile-title`}>User Profile</h2>
-          <p className="bw-sub">Set up how friends see you.</p>
+          <h2 className="workspace-heading" id={`${id}-profile-title`}>User Profile</h2>
+          <p className="workspace-description">Set up how friends see you.</p>
         </div>
       </header>
 
-      <div className="bw-avatar-edit">
-        <button type="button" className="bw-avatar-pick" onClick={() => fileInput.current?.click()} disabled={isLoading || isBusy} aria-label="Choose a profile picture">
-          <span className="bw-avatar bw-profile-avatar" aria-hidden="true">
+      <div className="workspace-avatar-edit">
+        <button type="button" className="workspace-avatar-pick" onClick={() => fileInput.current?.click()} disabled={isLoading || isBusy} aria-label="Choose a profile picture">
+          <span className="workspace-avatar workspace-profile-avatar" aria-hidden="true">
             {avatarPerson.avatarUrl
               ? <img src={avatarPerson.avatarUrl} alt="" />
               : avatarPerson.displayName.slice(0, 1).toUpperCase()}
           </span>
-          <span className="bw-avatar-badge"><WorkspaceIcon name="camera" size={16} /></span>
+          <span className="workspace-avatar-badge"><WorkspaceIcon name="camera" size={16} /></span>
         </button>
         <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handleFileChange} />
-        <div className="bw-avatar-actions">
-          <button type="button" className="bw-btn bw-btn-ghost bw-btn-small" onClick={() => fileInput.current?.click()} disabled={isLoading || isBusy}>
+        <div className="workspace-avatar-actions">
+          <button type="button" className="workspace-button workspace-button-ghost workspace-button-small" onClick={() => fileInput.current?.click()} disabled={isLoading || isBusy}>
             <span><WorkspaceIcon name="paperclip" size={16} />{selectedFile ? 'Change image' : 'Choose image'}</span>
           </button>
-          <button type="button" className="bw-btn bw-btn-primary bw-btn-small" onClick={() => void saveAvatar()} disabled={isLoading || isBusy || !selectedFile}>
+          <button type="button" className="workspace-button workspace-button-primary workspace-button-small" onClick={() => void saveAvatar()} disabled={isLoading || isBusy || !selectedFile}>
             <span><WorkspaceIcon name="upload" size={16} />{isBusy ? 'Uploading…' : 'Upload avatar'}</span>
           </button>
-          <button type="button" className="bw-btn bw-btn-ghost bw-btn-small" onClick={() => void clearAvatar()} disabled={isLoading || isBusy || !profile?.avatarPath}>
+          <button type="button" className="workspace-button workspace-button-ghost workspace-button-small" onClick={() => void clearAvatar()} disabled={isLoading || isBusy || !profile?.avatarPath}>
             <span><Trash2 size={16} aria-hidden="true" />Remove avatar</span>
           </button>
         </div>
-        {selectedFile && <p className="bw-file-chip"><WorkspaceIcon name="image" size={14} />{selectedFile.name}</p>}
+        {selectedFile && <p className="workspace-file-chip"><WorkspaceIcon name="image" size={14} />{selectedFile.name}</p>}
       </div>
 
-      <dl className="bw-kv">
+      <dl className="workspace-key-value-list">
         <div><dt>Display name</dt><dd>{profile?.displayName ?? 'Not available'}</dd></div>
         <div><dt>Email</dt><dd>{user.email ?? 'Email unavailable'}</dd></div>
       </dl>
 
-      <div className="bw-field-block">
+      <div className="workspace-field-block">
         <label htmlFor={`${id}-username`}>Username</label>
-        <div className="bw-input-row">
-          <span className="bw-at" aria-hidden="true">@</span>
+        <div className="workspace-input-row">
+          <span className="workspace-username-prefix" aria-hidden="true">@</span>
           <input
             id={`${id}-username`}
             value={username}
@@ -219,28 +219,29 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
             aria-invalid={username.length > 0 && !isValidUsername}
           />
         </div>
-        <p className="bw-hint" id={`${id}-hint`}>3 to 20 letters, numbers or underscores.</p>
-        <p className={`bw-msg bw-msg-${availability}`} id={`${id}-availability`} aria-live="polite">
+        <p className="workspace-hint" id={`${id}-hint`}>3 to 20 letters, numbers or underscores.</p>
+        <p className={`workspace-status-message workspace-status-message-${availability}`} id={`${id}-availability`} aria-live="polite">
           {availability === 'checking' ? 'Checking availability…'
             : availability === 'available' ? 'Username is available'
               : availability === 'taken' ? 'That username is taken'
                 : availability === 'invalid' ? 'Could not check username availability'
                   : ''}
         </p>
-        <div className="bw-btn-row">
-          <button type="button" className="bw-btn bw-btn-ghost" onClick={() => void checkUsername()} disabled={isLoading || isBusy || !isValidUsername || !usernameChanged || availability === 'checking'}>
+        <div className="workspace-button-row">
+          <button type="button" className="workspace-button workspace-button-ghost" onClick={() => void checkUsername()} disabled={isLoading || isBusy || !isValidUsername || !usernameChanged || availability === 'checking'}>
             <span><WorkspaceIcon name="search" size={16} />Check username</span>
           </button>
-          <button type="button" className="bw-btn bw-btn-primary" onClick={() => void saveUsername()} disabled={isLoading || isBusy || !isValidUsername || !usernameChanged || availability !== 'available'}>
+          <button type="button" className="workspace-button workspace-button-primary" onClick={() => void saveUsername()} disabled={isLoading || isBusy || !isValidUsername || !usernameChanged || availability !== 'available'}>
             <span><WorkspaceIcon name="check" size={16} />{isBusy ? 'Saving…' : 'Save username'}</span>
           </button>
         </div>
       </div>
 
-      {(message || profileQuery.isError) && <p className={`bw-note${messageIsError || profileQuery.isError ? ' bw-note-error' : ''}`} role={messageIsError || profileQuery.isError ? 'alert' : 'status'}>{message || friendlyProfileError(profileQuery.error)}</p>}
-      <button type="button" className="bw-btn bw-btn-ghost bw-signout" onClick={() => void handleSignOut()} disabled={isBusy}>
+      {(message || profileQuery.isError) && <p className={`workspace-note${messageIsError || profileQuery.isError ? ' workspace-note-error' : ''}`} role={messageIsError || profileQuery.isError ? 'alert' : 'status'}>{message || friendlyProfileError(profileQuery.error)}</p>}
+      <button type="button" className="workspace-button workspace-button-ghost workspace-signout" onClick={() => void handleSignOut()} disabled={isBusy}>
         <span><WorkspaceIcon name="logout" size={16} />Sign out</span>
       </button>
     </section>
   )
 }
+import '../../styles/features/profile.css'

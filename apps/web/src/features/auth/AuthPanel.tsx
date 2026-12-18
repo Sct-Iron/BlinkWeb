@@ -297,3 +297,4 @@ export function AuthPanel() {
 }
 
 
+import '../../styles/auth.css'

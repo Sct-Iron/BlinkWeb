@@ -133,3 +133,4 @@ export function CanvasEditor({ source, onDone, onDiscard }: CanvasEditorProps) {
   )
 }
 
+import '../../../styles/features/editor.css'

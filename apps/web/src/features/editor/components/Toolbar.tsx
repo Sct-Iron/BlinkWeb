@@ -44,10 +44,10 @@ export function Toolbar({
         ))}
       </fieldset>
       <div className="editor-actions">
-        <button type="button" className="bw-btn bw-btn-ghost" onClick={onDiscard} disabled={disabled}>
+        <button type="button" className="workspace-button workspace-button-ghost" onClick={onDiscard} disabled={disabled}>
           <span><Trash2 size={18} aria-hidden="true" />Discard</span>
         </button>
-        <button type="button" className="bw-btn bw-btn-primary editor-done" onClick={onDone} disabled={disabled}>
+        <button type="button" className="workspace-button workspace-button-primary editor-done" onClick={onDone} disabled={disabled}>
           <span><WorkspaceIcon name="check" size={18} />{disabled ? 'Preparing…' : 'Done'}</span>
         </button>
       </div>

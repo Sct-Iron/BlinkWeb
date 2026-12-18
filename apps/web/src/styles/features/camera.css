@@ -1,0 +1,265 @@
+.workspace-app .workspace-tilt-on-hover,
+.workspace-app .workspace-add-friends-button,
+.workspace-app .workspace-add-friend-action,
+.workspace-app .camera-panel .camera-attachment {
+  transition: transform 0.24s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.workspace-app .workspace-tilt-on-hover:hover:not(:disabled),
+.workspace-app .workspace-add-friends-button:hover:not(:disabled),
+.workspace-app .workspace-add-friend-action:hover:not(:disabled),
+.workspace-app .camera-panel .camera-attachment:hover:not(:disabled) {
+  transform: rotate(-6deg);
+}
+.workspace-app .workspace-tilt-on-hover::before,
+.workspace-app .workspace-add-friends-button::before,
+.workspace-app .workspace-add-friend-action::before,
+.workspace-app .camera-panel .camera-attachment::before {
+  display: none;
+}
+.workspace-app button.workspace-add-friend-action:hover:not(:disabled),
+.workspace-app .camera-heading .camera-attachment:hover:not(:disabled) {
+  color: var(--on-teal);
+}
+.workspace-app .camera-controls .camera-attachment:hover:not(:disabled) {
+  color: var(--text);
+}
+.workspace-app .camera-panel {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace-app .camera-heading {
+  display: none;
+}
+.workspace-app .camera-viewfinder {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: calc(100dvh - 150px);
+  overflow: hidden;
+  background: repeating-linear-gradient(-45deg, #0f1d22 0 14px, #12232a 14px 28px);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%);
+}
+.workspace-app .camera-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.workspace-app .camera-state-live .camera-preview {
+  opacity: 1;
+}
+.workspace-app .camera-idle {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.workspace-app .camera-idle p {
+  max-width: 28ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.workspace-app .camera-diamond {
+  display: grid;
+  width: 84px;
+  height: 84px;
+  place-items: center;
+  color: var(--teal-hi);
+  background: var(--surface);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  animation: workspace-float-up 3.2s ease-in-out infinite;
+}
+.workspace-app .camera-idle .workspace-button {
+  width: 180px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 0;
+  font-size: 0.78rem;
+}
+.workspace-app .camera-live-chip {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  color: var(--on-teal);
+  background: var(--teal-hi);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.workspace-app .camera-live-chip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d62e2e;
+  animation: workspace-blink 1.2s ease-in-out infinite;
+}
+.workspace-app .camera-stop {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+}
+.workspace-app .camera-starting {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text);
+}
+.workspace-app .camera-controls {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 20px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+}
+.workspace-app .camera-controls button:not(.camera-shutter) {
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  min-height: 52px;
+  padding: 0;
+  color: var(--text);
+  background: rgba(16, 29, 34, 0.9);
+  clip-path: none;
+}
+.workspace-app .camera-controls button[aria-label='Switch camera'] {
+  transition: transform 0.24s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.workspace-app .camera-controls button[aria-label='Switch camera']::before {
+  display: none;
+}
+.workspace-app .camera-controls button[aria-label='Switch camera']:hover:not(:disabled) {
+  color: var(--text);
+  transform: rotate(-6deg);
+}
+.workspace-app .camera-panel .camera-shutter {
+  display: grid;
+  width: 82px;
+  min-width: 82px;
+  height: 82px;
+  min-height: 82px;
+  place-items: center;
+  padding: 0;
+  overflow: visible;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  clip-path: none;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.workspace-app .camera-panel .camera-shutter:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.workspace-app .camera-panel .camera-shutter span {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: var(--teal-hi);
+  transition: transform 0.15s;
+}
+.workspace-app .camera-panel .camera-shutter:hover:not(:disabled) {
+  transform: scale(1.06);
+}
+.workspace-app .camera-panel .camera-shutter:active:not(:disabled) span {
+  transform: scale(0.85);
+}
+.workspace-app .camera-shutter::before {
+  display: none;
+}
+.workspace-app .camera-error {
+  position: relative;
+  z-index: 1;
+}
+.workspace-mobile .camera-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.workspace-mobile .camera-viewfinder {
+  flex: 1;
+  min-height: 380px;
+  max-height: none;
+  aspect-ratio: auto;
+}
+@media (max-width: 899px) {
+  .workspace-app .camera-viewfinder {
+    width: 100%;
+    height: 100%;
+    min-height: min(560px, calc(100dvh - 150px));
+    max-height: none;
+    aspect-ratio: auto;
+  }
+}
+@media (max-width: 899px) {
+  .workspace-mobile[data-tab='camera']:has(.camera-panel) .workspace-pane {
+    display: flex;
+    flex-direction: column;
+    justify-content: stretch;
+    overflow: hidden;
+    padding: 8px;
+  }
+  .workspace-mobile[data-tab='camera']:has(.camera-panel) .camera-panel {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .workspace-mobile[data-tab='camera']:has(.camera-panel) .camera-viewfinder {
+    flex: 1 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+  .workspace-mobile .camera-controls {
+    gap: clamp(36px, 12vw, 48px);
+  }
+}
+@media (max-width: 899px) and (max-height: 640px) {
+  .workspace-mobile .camera-controls {
+    bottom: 8px;
+  }
+  .workspace-mobile .camera-panel .camera-shutter {
+    width: 68px;
+    min-width: 68px;
+    height: 68px;
+    min-height: 68px;
+  }
+  .workspace-mobile .camera-panel .camera-shutter span {
+    width: 48px;
+    height: 48px;
+  }
+  .workspace-mobile .camera-diamond {
+    width: 64px;
+    height: 64px;
+  }
+}

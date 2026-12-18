@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Trash2, X } from 'lucide-react'
 import type { User } from 'firebase/auth'
 import type { StoryListItem } from '@blinkweb/shared'
-import { getStoryImage, StoryUnavailableError } from '../auth/apiClient'
+import { getStoryImage, reauthorizeStoryImage, StoryUnavailableError } from '../auth/apiClient'
 import { queryKeys } from '../../app/queryClient'
 import { timeAgo, type StoryGroup } from './storyGroups'
 
@@ -126,16 +126,30 @@ export function StoryViewer({
 
     try {
       if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
-      const blob = await queryClient.fetchQuery({
-        queryKey: queryKeys.storyMedia(user.uid, story.storyId),
-        queryFn: async () => {
-          const media = await getStoryImage(user, story.storyId)
-          if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
-          return media
-        },
-        staleTime: Infinity,
-        gcTime: Math.max(1, story.expiresAt - Date.now()),
-      })
+      const mediaKey = queryKeys.storyMedia(user.uid, story.storyId)
+      const cachedMedia = queryClient.getQueryData<Blob>(mediaKey)
+      let blob: Blob
+      if (cachedMedia) {
+        try {
+          await reauthorizeStoryImage(user, story.storyId)
+        } catch (error) {
+          queryClient.removeQueries({ queryKey: mediaKey, exact: true })
+          throw error
+        }
+        if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
+        blob = cachedMedia
+      } else {
+        blob = await queryClient.fetchQuery({
+          queryKey: mediaKey,
+          queryFn: async () => {
+            const media = await getStoryImage(user, story.storyId)
+            if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
+            return media
+          },
+          staleTime: Infinity,
+          gcTime: Math.max(1, story.expiresAt - Date.now()),
+        })
+      }
       if (requestId !== requestIdRef.current) return
       const objectUrl = URL.createObjectURL(blob)
       objectUrlRef.current = objectUrl
@@ -285,18 +299,18 @@ export function StoryViewer({
 
   return (
     <div
-      className="bw-story-viewer"
+      className="workspace-story-viewer"
       role="dialog"
       aria-modal="true"
       aria-label={currentGroup && currentStory ? `Story from ${currentGroup.owner.displayName}, ${position.storyIndex + 1} of ${currentGroup.stories.length}` : 'Story viewer'}
     >
       {imageUrl && currentStory && (
-        <img className="bw-story-viewer-media" src={imageUrl} alt={`Story from ${currentGroup?.owner.displayName ?? 'friend'}`} />
+        <img className="workspace-story-viewer-media" src={imageUrl} alt={`Story from ${currentGroup?.owner.displayName ?? 'friend'}`} />
       )}
-      <div className="bw-story-tap-zones" aria-hidden={false}>
+      <div className="workspace-story-tap-zones" aria-hidden={false}>
         <button
           type="button"
-          className="bw-story-tap-zone bw-story-tap-zone-previous"
+          className="workspace-story-tap-zone workspace-story-tap-zone-previous"
           aria-label="Previous Story"
           disabled={isLoading || !imageUrl}
           onPointerDown={beginHold}
@@ -307,7 +321,7 @@ export function StoryViewer({
         />
         <button
           type="button"
-          className="bw-story-tap-zone bw-story-tap-zone-next"
+          className="workspace-story-tap-zone workspace-story-tap-zone-next"
           aria-label="Next Story"
           disabled={isLoading || !imageUrl}
           onPointerDown={beginHold}
@@ -320,35 +334,35 @@ export function StoryViewer({
 
       {currentGroup && (
         <>
-          <div className="bw-story-progress" role="group" aria-label={`Story ${position.storyIndex + 1} of ${currentGroup.stories.length}`}>
+          <div className="workspace-story-progress" role="group" aria-label={`Story ${position.storyIndex + 1} of ${currentGroup.stories.length}`}>
             {currentGroup.stories.map((story, index) => (
-              <span className="bw-story-progress-segment" key={story.storyId} aria-hidden="true">
+              <span className="workspace-story-progress-segment" key={story.storyId} aria-hidden="true">
                 <span style={{ transform: `scaleX(${storyFill(index)})` }} />
               </span>
             ))}
           </div>
-          <header className="bw-story-viewer-header">
+          <header className="workspace-story-viewer-header">
             {currentGroup.owner.photoURL
-              ? <img className="bw-story-viewer-avatar" src={currentGroup.owner.photoURL} alt="" width={40} height={40} decoding="async" />
-              : <span className="bw-story-viewer-avatar bw-story-viewer-avatar-fallback">{initials(currentGroup.owner.displayName)}</span>}
-            <div className="bw-story-viewer-owner">
+              ? <img className="workspace-story-viewer-avatar" src={currentGroup.owner.photoURL} alt="" width={40} height={40} decoding="async" />
+              : <span className="workspace-story-viewer-avatar workspace-story-viewer-avatar-fallback">{initials(currentGroup.owner.displayName)}</span>}
+            <div className="workspace-story-viewer-owner">
               <strong>{currentGroup.owner.displayName}</strong>
               <span>@{currentGroup.owner.username} · {currentStory ? timeAgo(currentStory.createdAt) : ''}</span>
             </div>
-            {isPaused && <span className="bw-story-paused-label">Paused</span>}
-            <button type="button" className="bw-story-close" onClick={() => closeRef.current()} aria-label="Close Stories" title="Close Stories">
+            {isPaused && <span className="workspace-story-paused-label">Paused</span>}
+            <button type="button" className="workspace-story-close" onClick={() => closeRef.current()} aria-label="Close Stories" title="Close Stories">
               <X size={20} aria-hidden="true" />
             </button>
           </header>
         </>
       )}
 
-      {isLoading && <p className="bw-story-viewer-message" role="status">Loading Story...</p>}
+      {isLoading && <p className="workspace-story-viewer-message" role="status">Loading Story...</p>}
       {errorMessage && (
-        <p className="bw-story-viewer-message bw-story-viewer-error" role="alert">{errorMessage}</p>
+        <p className="workspace-story-viewer-message workspace-story-viewer-error" role="alert">{errorMessage}</p>
       )}
       {currentStory?.isOwner && (
-        <button type="button" className="bw-story-delete bw-btn bw-btn-danger bw-btn-small" onClick={() => void handleDelete()} disabled={isDeleting}>
+        <button type="button" className="workspace-story-delete workspace-button workspace-button-danger workspace-button-small" onClick={() => void handleDelete()} disabled={isDeleting}>
           <span><Trash2 size={16} aria-hidden="true" />{isDeleting ? 'Deleting...' : 'Delete Story'}</span>
         </button>
       )}

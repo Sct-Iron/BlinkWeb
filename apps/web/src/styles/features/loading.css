@@ -1,0 +1,54 @@
+.workspace-loading-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workspace-loading-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line, #33474c);
+  border-radius: 10px;
+}
+.workspace-loading-avatar,
+.workspace-loading-copy i,
+.workspace-loading-chip {
+  display: block;
+  background: linear-gradient(100deg, #263b40 20%, #385258 40%, #263b40 60%);
+  background-size: 200% 100%;
+  animation: workspace-loading-shimmer 1.4s ease-in-out infinite;
+}
+.workspace-loading-avatar {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.workspace-loading-copy {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+}
+.workspace-loading-copy i {
+  width: min(70%, 220px);
+  height: 10px;
+  border-radius: 6px;
+}
+.workspace-loading-copy i + i {
+  width: min(48%, 150px);
+  height: 8px;
+}
+.workspace-loading-chip {
+  width: 42px;
+  height: 20px;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-loading-avatar, .workspace-loading-copy i, .workspace-loading-chip {
+    animation: none;
+  }
+}

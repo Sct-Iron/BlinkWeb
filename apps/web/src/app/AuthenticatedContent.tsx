@@ -47,13 +47,13 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
       unreadCount={unreadCount}
       camera={<BlinkComposer user={user} onImmersiveChange={setImmersive} />}
       stories={(layout) => (
-        <div className={`bw-feature-slot bw-stories-${layout}`}>
+        <div className={`workspace-feature-slot workspace-stories-${layout}`}>
           <StoryPanel user={user} onImmersiveChange={setStoryImmersive} />
         </div>
       )}
-      inbox={<div className="bw-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} /></div>}
-      friends={<div className="bw-feature-slot"><RelationshipPanel user={user} /></div>}
-      profile={<div className="bw-feature-slot"><UserProfilePanel user={user} onProfileChange={handleProfileChange} /></div>}
+      inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} /></div>}
+      friends={<div className="workspace-feature-slot"><RelationshipPanel user={user} /></div>}
+      profile={<div className="workspace-feature-slot"><UserProfilePanel user={user} onProfileChange={handleProfileChange} /></div>}
     />
   )
 }

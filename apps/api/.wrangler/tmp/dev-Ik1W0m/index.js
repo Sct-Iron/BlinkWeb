@@ -616,10 +616,10 @@ var require_browser = __commonJS({
   }
 });
 
-// .wrangler/tmp/bundle-XvXtVl/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-QLnlDw/middleware-loader.entry.ts
 init_modules_watch_stub();
 
-// .wrangler/tmp/bundle-XvXtVl/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-QLnlDw/middleware-insertion-facade.js
 init_modules_watch_stub();
 
 // src/index.ts
@@ -21252,7 +21252,7 @@ var storyListItemSchema = external_exports.object({
   createdAt: external_exports.number().int().nonnegative(),
   expiresAt: external_exports.number().int().positive(),
   isOwner: external_exports.boolean(),
-  isViewed: external_exports.boolean()
+  isViewed: external_exports.boolean().default(false)
 }).strict();
 var storyViewSchema = external_exports.object({
   storyId: external_exports.string().min(1),
@@ -29058,6 +29058,32 @@ async function getStoryImage(env, viewer, storyId, origin, dependencies) {
   return withCors(new Response(object2.body, { headers }), origin);
 }
 __name(getStoryImage, "getStoryImage");
+async function reauthorizeStoryImage(env, viewer, storyId, origin, dependencies) {
+  const firestore = storyStore(env, dependencies);
+  const story = await firestore.getStory(storyId);
+  if (!story) return errorResponse("NOT_FOUND", "Story not found.", 404, origin);
+  if (story.status !== "ACTIVE" || story.expiresAt <= Date.now()) {
+    return errorResponse("GONE", "Story is no longer available.", 410, origin);
+  }
+  if (!await firestore.canViewerAccessStory(viewer.uid, story.ownerId)) {
+    return errorResponse("FORBIDDEN", "Access to this Story is forbidden.", 403, origin);
+  }
+  try {
+    await firestore.recordStoryView(viewer.uid, storyId, Date.now());
+  } catch (error62) {
+    console.error("Story view recording failed.", {
+      storyId,
+      viewerId: viewer.uid,
+      reason: error62 instanceof Error ? error62.message : String(error62)
+    });
+    return errorResponse("UNAVAILABLE", "Story view could not be recorded.", 503, origin);
+  }
+  return withCors(new Response(null, {
+    status: 204,
+    headers: { "Cache-Control": "no-store" }
+  }), origin);
+}
+__name(reauthorizeStoryImage, "reauthorizeStoryImage");
 async function deleteStory(env, owner, storyId, origin) {
   const firestore = createFirestoreStore(env);
   const story = await firestore.getStory(storyId);
@@ -29268,6 +29294,12 @@ async function handleRequest(request, env, dependencies = {}) {
       if (user instanceof Response) return finish(user);
       return finish(await getStoryImage(env, user, storyImageMatch[1], origin, dependencies));
     }
+    const storyAuthorizationMatch = /^\/stories\/([^/]+)\/authorize-image$/.exec(url2.pathname);
+    if (request.method === "POST" && storyAuthorizationMatch) {
+      const user = await authenticateRequest(request, env, origin);
+      if (user instanceof Response) return finish(user);
+      return finish(await reauthorizeStoryImage(env, user, storyAuthorizationMatch[1], origin, dependencies));
+    }
     const storyMatch = /^\/stories\/([^/]+)$/.exec(url2.pathname);
     if (request.method === "DELETE" && storyMatch) {
       const user = await authenticateRequest(request, env, origin);
@@ -29351,7 +29383,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-XvXtVl/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-QLnlDw/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -29384,7 +29416,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-XvXtVl/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-QLnlDw/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

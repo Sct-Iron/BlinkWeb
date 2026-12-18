@@ -1,0 +1,20 @@
+.workspace-app .workspace-profile {
+  width: 100%;
+}
+.workspace-app .workspace-profile {
+  display: grid;
+  gap: 22px;
+  padding: 24px;
+}
+.workspace-app .workspace-profile-avatar {
+  width: 96px;
+  height: 96px;
+  border: 3px solid var(--teal-hi);
+  background: var(--deep);
+  font-size: 2rem;
+}
+@media (max-width: 899px) {
+  .workspace-app .workspace-profile {
+    padding: 18px 13px;
+  }
+}

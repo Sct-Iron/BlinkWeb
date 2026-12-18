@@ -4,10 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { App } from './app/App'
 import { queryClient } from './app/queryClient'
 import './styles/base.css'
-import './styles/app.css'
 import './styles/workspace.css'
-import './styles/landing.css'
-import './styles/auth.css'
 
 const rootElement = document.getElementById('root')
 

@@ -220,3 +220,4 @@ export function LandingPage() {
     </motion.div>
   )
 }
+import '../../styles/landing.css'

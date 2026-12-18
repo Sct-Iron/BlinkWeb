@@ -196,36 +196,36 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
       {!viewer && (
         <>
           <div className="stories-actions">
-            <button type="button" className={`bw-icon-btn bw-tilt-hover${storiesQuery.isFetching ? ' is-spinning' : ''}`} onClick={() => void loadStories()} disabled={storiesQuery.isFetching || isBusy || Boolean(editorSource)} aria-label="Refresh Stories" title="Refresh Stories">
+            <button type="button" className={`workspace-icon-button workspace-tilt-on-hover${storiesQuery.isFetching ? ' is-spinning' : ''}`} onClick={() => void loadStories()} disabled={storiesQuery.isFetching || isBusy || Boolean(editorSource)} aria-label="Refresh Stories" title="Refresh Stories">
               <WorkspaceIcon name="refresh" size={18} />
             </button>
           </div>
-          {isLoading && <ul className="bw-loading-list" aria-label="Loading Stories" aria-busy="true">{[0, 1, 2].map((row) => <li className="bw-loading-row" key={row}><span className="bw-loading-avatar" /><span className="bw-loading-copy"><i /><i /></span></li>)}</ul>}
+          {isLoading && <ul className="workspace-loading-list" aria-label="Loading Stories" aria-busy="true">{[0, 1, 2].map((row) => <li className="workspace-loading-row" key={row}><span className="workspace-loading-avatar" /><span className="workspace-loading-copy"><i /><i /></span></li>)}</ul>}
           {message && <p className="status-message" role="status">{message}</p>}
           {!message && storiesQuery.isError && !storiesQuery.data && <p className="status-message" role="alert">{storiesQuery.error.message} <button type="button" onClick={() => void loadStories()}>Try again</button></p>}
 
           {!isLoading && !editorSource && !editedImage && (
-            <div className="bw-story-status-list">
-              <div className="bw-story-own-row">
+            <div className="workspace-story-status-list">
+              <div className="workspace-story-own-row">
                 <button
                   type="button"
-                  className="bw-story-own-status"
+                  className="workspace-story-own-status"
                   onClick={openOwnStories}
                   disabled={!updates.own || isBusy}
                   aria-label={updates.own ? `View your ${updates.own.stories.length} Stories` : 'No Stories posted yet'}
                 >
-                  <span className="bw-story-own-avatar">
+                  <span className="workspace-story-own-avatar">
                     {updates.own?.owner.photoURL || user.photoURL
                       ? <img src={updates.own?.owner.photoURL ?? user.photoURL ?? undefined} alt="" width={48} height={48} loading="lazy" decoding="async" />
                       : <span>{profileInitials(updates.own?.owner.displayName ?? ownDisplayName)}</span>}
                   </span>
-                  <span className="bw-story-status-copy">
+                  <span className="workspace-story-status-copy">
                     <strong>My status</strong>
                     <small>{updates.own ? timeAgo(updates.own.latestCreatedAt) : 'Tap + to add a status'}</small>
                   </span>
-                  {updates.own && updates.own.stories.length > 1 && <span className="bw-story-count">{updates.own.stories.length}</span>}
+                  {updates.own && updates.own.stories.length > 1 && <span className="workspace-story-count">{updates.own.stories.length}</span>}
                 </button>
-                <label className="bw-story-add-control" title="Add to Story" aria-label="Add a photo to your Story">
+                <label className="workspace-story-add-control" title="Add to Story" aria-label="Add a photo to your Story">
                   <WorkspaceIcon name="plus" size={18} />
                   <input
                     type="file"
@@ -237,10 +237,10 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
                 </label>
               </div>
 
-              <section className="bw-story-updates" aria-labelledby="recent-updates-title">
+              <section className="workspace-story-updates" aria-labelledby="recent-updates-title">
                 <h3 id="recent-updates-title">Recent Updates</h3>
                 {updates.recent.length === 0
-                  ? <p className="bw-story-empty">No recent updates.</p>
+                  ? <p className="workspace-story-empty">No recent updates.</p>
                   : (
                     <ul>
                       {updates.recent.map((group) => (
@@ -250,10 +250,10 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
                   )}
               </section>
 
-              <section className="bw-story-updates" aria-labelledby="viewed-updates-title">
+              <section className="workspace-story-updates" aria-labelledby="viewed-updates-title">
                 <h3 id="viewed-updates-title">Viewed Updates</h3>
                 {updates.viewed.length === 0
-                  ? <p className="bw-story-empty">Viewed updates will stay here until they expire.</p>
+                  ? <p className="workspace-story-empty">Viewed updates will stay here until they expire.</p>
                   : (
                     <ul>
                       {updates.viewed.map((group) => (
@@ -268,7 +268,7 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
       )}
 
       {viewer && createPortal(
-        <div className="bw-app bw-story-overlay-root">
+        <div className="workspace-app workspace-story-overlay-root">
           <StoryViewer
             user={user}
             groups={viewer.groups}
@@ -295,18 +295,19 @@ function StoryUpdateRow({ group, onOpen }: StoryUpdateRowProps) {
   const viewed = !group.hasUnviewed
   return (
     <li>
-      <button type="button" className="bw-story-update" onClick={onOpen} aria-label={`View ${group.owner.displayName}'s ${group.stories.length} Stories`}>
-        <span className="bw-story-update-avatar" data-viewed={viewed}>
+      <button type="button" className="workspace-story-update" onClick={onOpen} aria-label={`View ${group.owner.displayName}'s ${group.stories.length} Stories`}>
+        <span className="workspace-story-update-avatar" data-viewed={viewed}>
           {group.owner.photoURL
             ? <img src={group.owner.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
             : <span>{profileInitials(group.owner.displayName)}</span>}
         </span>
-        <span className="bw-story-status-copy">
+        <span className="workspace-story-status-copy">
           <strong>{group.owner.displayName}</strong>
           <small>{timeAgo(group.latestCreatedAt)}</small>
         </span>
-        {group.stories.length > 1 && <span className="bw-story-count">{group.stories.length}</span>}
+        {group.stories.length > 1 && <span className="workspace-story-count">{group.stories.length}</span>}
       </button>
     </li>
   )
 }
+import '../../styles/features/stories.css'

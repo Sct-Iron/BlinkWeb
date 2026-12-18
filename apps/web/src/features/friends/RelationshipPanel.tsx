@@ -1,15 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
-import { findUserByUsername, getPublicProfileByUid, type UsernameSearchResult } from '../auth/usernameSearchService'
+import { findUserByUsername, type UsernameSearchResult } from '../auth/usernameSearchService'
 import {
   acceptFriendRequest,
   blockUser,
   cancelFriendRequest,
   declineFriendRequest,
-  listBlockedUsers,
-  listFriends,
-  listIncomingFriendRequests,
-  listOutgoingFriendRequests,
   unblockUser,
   unfriend,
   sendFriendRequest,
@@ -17,6 +14,12 @@ import {
 } from '../auth/friendService'
 import { IdentityServiceError } from '../auth/identityService'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
+import { useRelationshipsQuery } from '../auth/queries'
+import { queryKeys } from '../../app/queryClient'
+
+const emptyFriends: string[] = []
+const emptyRequests: FriendRequestRecord[] = []
+const emptyProfiles: Record<string, UsernameSearchResult> = {}
 
 interface RelationshipPanelProps {
   user: User
@@ -28,59 +31,29 @@ function actionError(error: unknown): string {
 }
 
 export function RelationshipPanel({ user }: RelationshipPanelProps) {
+  const client = useQueryClient()
   const [search, setSearch] = useState('')
   const [result, setResult] = useState<UsernameSearchResult | null>(null)
   const [searchMessage, setSearchMessage] = useState<string | null>(null)
-  const [friends, setFriends] = useState<string[]>([])
-  const [incoming, setIncoming] = useState<FriendRequestRecord[]>([])
-  const [outgoing, setOutgoing] = useState<FriendRequestRecord[]>([])
-  const [blocked, setBlocked] = useState<string[]>([])
-  const [profiles, setProfiles] = useState<Record<string, UsernameSearchResult>>({})
   const [message, setMessage] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   const [confirmingUnfriend, setConfirmingUnfriend] = useState<string | null>(null)
 
-  const refreshRelationships = useCallback(async () => {
-    setIsLoading(true)
-    try {
-      const [nextFriends, nextIncoming, nextOutgoing, nextBlocked] = await Promise.all([
-        listFriends(user.uid),
-        listIncomingFriendRequests(user.uid),
-        listOutgoingFriendRequests(user.uid),
-        listBlockedUsers(user.uid),
-      ])
-      setFriends(nextFriends.map((item) => item.uid))
-      setIncoming(nextIncoming)
-      setOutgoing(nextOutgoing)
-      setBlocked(nextBlocked)
-      const relatedUids = [...new Set([
-        ...nextFriends.map((item) => item.uid),
-        ...nextIncoming.map((item) => item.from),
-        ...nextOutgoing.map((item) => item.to),
-        ...nextBlocked,
-      ])]
-      const profileEntries = await Promise.all(relatedUids.map(async (uid) => {
-        try {
-          const profile = await getPublicProfileByUid(user, uid)
-          return profile ? [uid, profile] as const : null
-        } catch {
-          return null
-        }
-      }))
-      setProfiles(Object.fromEntries(profileEntries.filter((entry): entry is readonly [string, UsernameSearchResult] => entry !== null)))
-      setMessage(null)
-    } catch (error) {
-      setMessage(actionError(error))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [user])
+  const relationshipsQuery = useRelationshipsQuery(user)
+  const friends = relationshipsQuery.data?.friends ?? emptyFriends
+  const incoming = relationshipsQuery.data?.incoming ?? emptyRequests
+  const outgoing = relationshipsQuery.data?.outgoing ?? emptyRequests
+  const blocked = relationshipsQuery.data?.blocked ?? emptyFriends
+  const profiles = relationshipsQuery.data?.profiles ?? emptyProfiles
+  const isLoading = relationshipsQuery.isLoading
 
-  useEffect(() => {
-    void Promise.resolve().then(() => refreshRelationships())
-  }, [refreshRelationships])
+  async function refreshRelationships() {
+    setMessage(null)
+    await client.invalidateQueries({ queryKey: queryKeys.friends(user.uid) })
+    const result = await relationshipsQuery.refetch()
+    if (result.isError) setMessage(actionError(result.error))
+  }
 
   const relationship = useMemo(() => {
     if (!result) return 'NONE'
@@ -124,7 +97,10 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
       const username = search.trim().toLowerCase().replace(/^@/, '')
       const nextResult = await findUserByUsername(user, username)
       if (!nextResult) setSearchMessage('No user was found with that username.')
-      else setResult(nextResult)
+      else {
+        client.setQueryData(queryKeys.publicProfile(user.uid, nextResult.uid), nextResult)
+        setResult(nextResult)
+      }
     } catch {
       setSearchMessage('Search could not be completed. Try again.')
     } finally {
@@ -138,7 +114,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
         <h2 id="relationship-title">Friends</h2>
         <button
           type="button"
-          className={`bw-icon-btn bw-tilt-hover${isLoading ? ' is-spinning' : ''}`}
+          className={`workspace-icon-button workspace-tilt-on-hover${isLoading ? ' is-spinning' : ''}`}
           onClick={() => void refreshRelationships()}
           disabled={isLoading}
           aria-label="Refresh friends"
@@ -151,7 +127,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
       <form className="relationship-search" onSubmit={(event) => void searchUsername(event)}>
         <label htmlFor="username-search">Find someone by username</label>
         <div>
-          <span className="bw-friend-search-field">
+          <span className="workspace-friend-search-field">
             <WorkspaceIcon name="search" size={18} />
             <input
               id="username-search"
@@ -163,7 +139,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
               required
             />
           </span>
-          <button type="submit" className="bw-btn bw-btn-primary" disabled={isLoading || isSearching}>
+          <button type="submit" className="workspace-button workspace-button-primary" disabled={isLoading || isSearching}>
             <WorkspaceIcon name="search" size={16} />{isSearching ? 'Searching…' : 'Search'}
           </button>
         </div>
@@ -173,24 +149,24 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
       {result && (
         <div className="relationship-result">
           <RelationshipAvatar profile={result} />
-          <div className="bw-friend-result-main">
+          <div className="workspace-friend-result-main">
             <strong>{result.displayName}</strong>
             <p>@{result.username}</p>
           </div>
           {relationship === 'SELF' && <span className="relationship-state">You</span>}
           {relationship === 'FRIENDS' && (confirmingUnfriend === result.uid
             ? <div className="relationship-actions">
-              <button type="button" className="bw-btn bw-btn-ghost" onClick={() => setConfirmingUnfriend(null)}>Keep</button>
-              <button type="button" className="bw-btn bw-btn-danger" disabled={busyKey !== null} onClick={() => void runAction(`unfriend-${result.uid}`, () => unfriend(user.uid, result.uid))}>Unfriend</button>
+              <button type="button" className="workspace-button workspace-button-ghost" onClick={() => setConfirmingUnfriend(null)}>Keep</button>
+              <button type="button" className="workspace-button workspace-button-danger" disabled={busyKey !== null} onClick={() => void runAction(`unfriend-${result.uid}`, () => unfriend(user.uid, result.uid))}>Unfriend</button>
             </div>
-            : <button type="button" className="bw-btn bw-btn-danger" disabled={busyKey !== null} onClick={() => setConfirmingUnfriend(result.uid)}>Unfriend</button>)}
+            : <button type="button" className="workspace-button workspace-button-danger" disabled={busyKey !== null} onClick={() => setConfirmingUnfriend(result.uid)}>Unfriend</button>)}
           {relationship === 'INCOMING_PENDING' && <div className="relationship-actions">
             <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`accept-${result.uid}`, () => acceptFriendRequest(user.uid, result.uid))}>Accept</button>
             <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`decline-${result.uid}`, () => declineFriendRequest(user.uid, result.uid))}>Decline</button>
           </div>}
           {relationship === 'OUTGOING_PENDING' && <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`cancel-${result.uid}`, () => cancelFriendRequest(user.uid, result.uid))}>Cancel request</button>}
           {relationship === 'BLOCKED' && <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`unblock-${result.uid}`, () => unblockUser(user.uid, result.uid))}>Unblock</button>}
-          {relationship === 'NONE' && <button type="button" className="bw-add-friend-action" disabled={busyKey !== null} onClick={() => void runAction(`send-${result.uid}`, () => sendFriendRequest(user.uid, result.uid))}>Add</button>}
+          {relationship === 'NONE' && <button type="button" className="workspace-add-friend-action" disabled={busyKey !== null} onClick={() => void runAction(`send-${result.uid}`, () => sendFriendRequest(user.uid, result.uid))}>Add</button>}
           {relationship !== 'SELF' && relationship !== 'BLOCKED' && <button type="button" disabled={busyKey !== null} onClick={() => void runAction(`block-${result.uid}`, () => blockUser(user.uid, result.uid))}>Block</button>}
         </div>
       )}
@@ -203,22 +179,22 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
           {incoming.map((request) => <li key={request.id}>
             <div className="relationship-person"><RelationshipAvatar profile={profiles[request.from]} fallback={profileLabel(request.from)} /><div><strong>{profileLabel(request.from)}</strong><p>{profileHandle(request.from)}</p></div></div>
             <div className="relationship-actions">
-              <button type="button" className="bw-btn bw-btn-primary bw-btn-small" disabled={busyKey !== null} onClick={() => void runAction(`accept-${request.from}`, () => acceptFriendRequest(user.uid, request.from))}>Accept</button>
-              <button type="button" className="bw-btn bw-btn-ghost bw-btn-small" disabled={busyKey !== null} onClick={() => void runAction(`decline-${request.from}`, () => declineFriendRequest(user.uid, request.from))}>Decline</button>
+              <button type="button" className="workspace-button workspace-button-primary workspace-button-small" disabled={busyKey !== null} onClick={() => void runAction(`accept-${request.from}`, () => acceptFriendRequest(user.uid, request.from))}>Accept</button>
+              <button type="button" className="workspace-button workspace-button-ghost workspace-button-small" disabled={busyKey !== null} onClick={() => void runAction(`decline-${request.from}`, () => declineFriendRequest(user.uid, request.from))}>Decline</button>
             </div>
           </li>)}
         </ul>
       </div>}
       {!isLoading && <div>
-        <h3>Your friends <span className="bw-count-chip">{friends.length}</span></h3>
+        <h3>Your friends <span className="workspace-count-chip">{friends.length}</span></h3>
         {friends.length === 0 ? <p className="status-message">No friends yet. Search a username to add someone.</p> : <ul className="relationship-list">{friends.map((friendUid) => <li key={friendUid}>
           <div className="relationship-person"><RelationshipAvatar profile={profiles[friendUid]} fallback={profileLabel(friendUid)} /><div><strong>{profileLabel(friendUid)}</strong><p>{profileHandle(friendUid)}</p></div></div>
           {confirmingUnfriend === friendUid
             ? <div className="relationship-actions">
-              <button type="button" className="bw-btn bw-btn-ghost bw-btn-small" onClick={() => setConfirmingUnfriend(null)}>Keep</button>
-              <button type="button" className="bw-btn bw-btn-danger bw-btn-small" disabled={busyKey !== null} onClick={() => void runAction(`unfriend-${friendUid}`, () => unfriend(user.uid, friendUid))}>Unfriend</button>
+              <button type="button" className="workspace-button workspace-button-ghost workspace-button-small" onClick={() => setConfirmingUnfriend(null)}>Keep</button>
+              <button type="button" className="workspace-button workspace-button-danger workspace-button-small" disabled={busyKey !== null} onClick={() => void runAction(`unfriend-${friendUid}`, () => unfriend(user.uid, friendUid))}>Unfriend</button>
             </div>
-            : <button type="button" className="bw-btn bw-btn-danger bw-btn-small bw-unfriend" aria-label={`Unfriend ${profileLabel(friendUid)}`} disabled={busyKey !== null} onClick={() => setConfirmingUnfriend(friendUid)}>
+            : <button type="button" className="workspace-button workspace-button-danger workspace-button-small workspace-unfriend" aria-label={`Unfriend ${profileLabel(friendUid)}`} disabled={busyKey !== null} onClick={() => setConfirmingUnfriend(friendUid)}>
               <WorkspaceIcon name="userMinus" size={16} /><span>Unfriend</span>
             </button>}
         </li>)}</ul>}
@@ -227,7 +203,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
         <h3>Blocked users</h3>
         <ul className="relationship-list">{blocked.map((blockedUid) => <li key={blockedUid}>
           <div className="relationship-person"><RelationshipAvatar profile={profiles[blockedUid]} fallback={profileLabel(blockedUid)} /><div><strong>{profileLabel(blockedUid)}</strong><p>{profileHandle(blockedUid)}</p></div></div>
-          <button type="button" className="bw-btn bw-btn-ghost bw-btn-small" disabled={busyKey !== null} onClick={() => void runAction(`unblock-${blockedUid}`, () => unblockUser(user.uid, blockedUid))}>Unblock</button>
+          <button type="button" className="workspace-button workspace-button-ghost workspace-button-small" disabled={busyKey !== null} onClick={() => void runAction(`unblock-${blockedUid}`, () => unblockUser(user.uid, blockedUid))}>Unblock</button>
         </li>)}</ul>
       </div>}
     </section>
@@ -238,6 +214,7 @@ function RelationshipAvatar({ profile, fallback }: { profile?: UsernameSearchRes
   const displayName = profile?.displayName ?? fallback ?? '?'
   const initial = displayName.trim().charAt(0).toUpperCase() || '?'
   return profile?.photoURL
-    ? <img className="bw-avatar bw-friend-avatar" src={profile.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
-    : <span className={`bw-avatar bw-friend-avatar bw-avatar-fallback bw-tone-${displayName.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
+    ? <img className="workspace-avatar workspace-friend-avatar" src={profile.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
+    : <span className={`workspace-avatar workspace-friend-avatar workspace-avatar-fallback workspace-tone-${displayName.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
 }
+import '../../styles/features/friends.css'

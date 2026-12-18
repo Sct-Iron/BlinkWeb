@@ -224,6 +224,14 @@ export async function getStoryImage(user: User, storyId: string): Promise<Blob> 
   return response.blob()
 }
 
+export async function reauthorizeStoryImage(user: User, storyId: string): Promise<void> {
+  const response = await authenticatedRequest(user, `/stories/${encodeURIComponent(storyId)}/authorize-image`, { method: 'POST' })
+  if (response.status === 403 || response.status === 404 || response.status === 410) {
+    throw new StoryUnavailableError()
+  }
+  if (!response.ok) throw new Error(`Story access could not be verified (status ${response.status}).`)
+}
+
 export async function deleteStory(user: User, storyId: string) {
   const token = await user.getIdToken()
   const response = await fetch(`${apiBaseUrl}/stories/${encodeURIComponent(storyId)}`, {

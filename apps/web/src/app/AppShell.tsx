@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { WorkspaceIcon, type WorkspaceIconName } from './workspaceIcons'
-import { LogoMark } from '../features/landing/BlinkLogo'
+import { BlinkLogo, LogoMark } from '../features/landing/BlinkLogo'
 
 export type WorkspaceTab = 'inbox' | 'friends' | 'camera' | 'stories' | 'profile'
 
@@ -31,14 +31,6 @@ const navigation: Array<{ id: WorkspaceTab; label: string; icon: WorkspaceIconNa
   { id: 'profile', label: 'You', icon: 'user' },
 ]
 
-const titles: Record<WorkspaceTab, string> = {
-  camera: 'Send a Blink',
-  stories: 'Stories',
-  inbox: 'Inbox',
-  friends: 'Friends',
-  profile: 'You',
-}
-
 function useMediaQuery(query: string) {
   const [matches, setMatches] = useState(false)
 
@@ -55,9 +47,9 @@ function useMediaQuery(query: string) {
 
 function Avatar({ me, size = 44 }: { me: WorkspaceMe; size?: number }) {
   return me.avatarUrl ? (
-    <img className="bw-avatar" src={me.avatarUrl} alt="" width={size} height={size} loading="lazy" decoding="async" />
+    <img className="workspace-avatar" src={me.avatarUrl} alt="" width={size} height={size} loading="lazy" decoding="async" />
   ) : (
-    <span className="bw-avatar bw-avatar-fallback" style={{ width: size, height: size }} aria-hidden="true">
+    <span className="workspace-avatar workspace-avatar-fallback" style={{ width: size, height: size }} aria-hidden="true">
       {me.displayName.trim().charAt(0).toUpperCase() || me.username.charAt(0).toUpperCase()}
     </span>
   )
@@ -65,7 +57,7 @@ function Avatar({ me, size = 44 }: { me: WorkspaceMe; size?: number }) {
 
 function Count({ value }: { value?: number }) {
   return value && value > 0
-    ? <span className="bw-badge-count" aria-label={`${value} unopened`}>{value > 9 ? '9+' : value}</span>
+    ? <span className="workspace-badge-count" aria-label={`${value} unopened`}>{value > 9 ? '9+' : value}</span>
     : null
 }
 
@@ -91,25 +83,25 @@ function Sidebar({
   profileActive: boolean
 }) {
   return (
-    <aside className="bw-side">
-      <div className="bw-side-head">
-        <div className="bw-badge">
-          <LogoMark className="bw-badge-mark" />
-          <span className="bw-wordmark"><strong>Blink</strong><span>Web</span></span>
+    <aside className="workspace-sidebar">
+      <div className="workspace-sidebar-header">
+        <div className="workspace-badge">
+          <LogoMark className="workspace-badge-mark" />
+          <span className="workspace-wordmark"><strong>Blink</strong><span>Web</span></span>
         </div>
       </div>
-      <div className="bw-me">
-        <button type="button" className="bw-me-btn" onClick={onProfile} aria-label="Open your profile" aria-current={profileActive || undefined}>
+      <div className="workspace-current-user">
+        <button type="button" className="workspace-current-user-button" onClick={onProfile} aria-label="Open your profile" aria-current={profileActive || undefined}>
           <Avatar me={me} size={44} />
           <span><strong>{me.displayName}</strong><small>@{me.username}</small></span>
         </button>
-        <button type="button" className="bw-icon-btn bw-add-friends-button" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
+        <button type="button" className="workspace-icon-button workspace-add-friends-button" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
           <WorkspaceIcon name="userPlus" size={20} />
         </button>
       </div>
-      <div className="bw-side-scroll">
+      <div className="workspace-sidebar-scroll">
         {stories}
-        <div className="bw-tabs" role="tablist" aria-label="Messages and friends">
+        <div className="workspace-tabs" role="tablist" aria-label="Messages and friends">
           <button type="button" role="tab" aria-selected={tab === 'inbox'} onClick={() => setTab('inbox')}>
             <WorkspaceIcon name="inbox" size={18} />Inbox<Count value={unreadCount} />
           </button>
@@ -134,35 +126,35 @@ function DesktopShell({ props }: { props: AppShellProps }) {
 
   return (
     <div
-      className="bw-app bw-desktop"
+      className="workspace-app workspace-desktop"
       data-immersive={props.immersive || undefined}
       data-story-immersive={storyImmersive || undefined}
     >
-      <div className="bw-dots" aria-hidden="true" />
+      <div className="workspace-dots" aria-hidden="true" />
       <Sidebar
         me={props.me}
         tab={side}
         setTab={setSide}
         unreadCount={props.unreadCount}
-        stories={<div className="bw-feature-slot bw-stories-row">{props.stories('row')}</div>}
+        stories={<div className="workspace-feature-slot workspace-stories-row">{props.stories('row')}</div>}
         inbox={props.inbox}
         friends={props.friends}
         onProfile={() => setPickedView('profile')}
         profileActive={view === 'profile'}
       />
-      <main className="bw-stage">
-        <div className="bw-slab" aria-hidden="true" />
-        <div className="bw-stage-inner">
+      <main className="workspace-stage">
+        <div className="workspace-slab" aria-hidden="true" />
+        <div className="workspace-stage-inner">
           {view === 'profile' ? (
             <>
-              <button type="button" className="bw-back" onClick={() => setPickedView('camera')}>
+              <button type="button" className="workspace-back" onClick={() => setPickedView('camera')}>
                 <WorkspaceIcon name="back" size={18} />Back to camera
               </button>
               {props.profile}
             </>
           ) : (
             <>
-              <h1 className="bw-stage-title">Send a Blink</h1>
+              <h1 className="workspace-stage-title">Send a Blink</h1>
               {props.camera}
             </>
           )}
@@ -187,28 +179,27 @@ function MobileShell({ props }: { props: AppShellProps }) {
             : props.profile
 
   return (
-    <div className="bw-app bw-mobile" data-tab={tab} data-immersive={props.immersive || props.storyImmersive || undefined}>
-      <div className="bw-dots" aria-hidden="true" />
+    <div className="workspace-app workspace-mobile" data-tab={tab} data-immersive={props.immersive || props.storyImmersive || undefined}>
+      <div className="workspace-dots" aria-hidden="true" />
       {!props.immersive && !props.storyImmersive && (
-        <header className="bw-topbar">
-          <div className="bw-badge"><LogoMark className="bw-badge-mark" /></div>
-          <h1 className="bw-title">{titles[tab]}</h1>
-          <button type="button" className="bw-icon-btn bw-add-friends-button" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
+        <header className="workspace-topbar">
+          <div className="workspace-badge"><BlinkLogo /></div>
+          <button type="button" className="workspace-icon-button workspace-add-friends-button" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
             <WorkspaceIcon name="userPlus" size={20} />
           </button>
         </header>
       )}
-      <main className="bw-pane">
+      <main className="workspace-pane">
         <div hidden={tab !== 'inbox' || props.immersive || props.storyImmersive}>{props.inbox}</div>
         {tab !== 'inbox' || props.immersive || props.storyImmersive ? content : null}
       </main>
       {!props.immersive && !props.storyImmersive && (
-        <nav className="bw-nav" aria-label="Main">
+        <nav className="workspace-navigation" aria-label="Main">
           {navigation.map((item) => (
             <button
               type="button"
               key={item.id}
-              className={item.id === 'camera' ? 'bw-nav-btn bw-nav-cam' : 'bw-nav-btn'}
+              className={item.id === 'camera' ? 'workspace-navigation-button workspace-navigation-camera-button' : 'workspace-navigation-button'}
               aria-current={tab === item.id ? 'page' : undefined}
               onClick={() => setTab(item.id)}
               aria-label={item.id === 'inbox' && props.unreadCount

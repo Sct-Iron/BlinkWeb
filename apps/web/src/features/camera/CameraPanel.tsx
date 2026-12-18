@@ -47,7 +47,7 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
           <div className="camera-idle">
             <span className="camera-diamond"><WorkspaceIcon name="camera" size={40} /></span>
             <p>Take a photo or choose one from your device.</p>
-            <button type="button" className="bw-btn bw-btn-primary" onClick={() => void start()}>
+            <button type="button" className="workspace-button workspace-button-primary" onClick={() => void start()}>
               <span><WorkspaceIcon name="camera" size={18} />Use camera</span>
             </button>
           </div>
@@ -56,7 +56,7 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
         {state === 'live' && (
           <>
             <span className="camera-live-chip"><i />LIVE</span>
-            <button type="button" className="camera-stop bw-icon-btn" onClick={stop} aria-label="Stop camera">
+            <button type="button" className="camera-stop workspace-icon-button" onClick={stop} aria-label="Stop camera">
               <WorkspaceIcon name="stop" size={20} />
             </button>
           </>
@@ -78,3 +78,4 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
     </div>
   )
 }
+import '../../styles/features/camera.css'
