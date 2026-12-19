@@ -6,7 +6,7 @@ import { organizeStoryUpdates } from '../src/features/stories/storyGroups.ts'
 function story(storyId: string, username: string, createdAt: number, isViewed: boolean, isOwner = false): StoryListItem {
   return {
     storyId,
-    owner: { username, displayName: username, photoURL: null },
+    owner: { username, displayName: username },
     contentType: 'image/webp',
     createdAt,
     expiresAt: createdAt + 86_400_000,

@@ -302,10 +302,10 @@ export function StoryViewer({
       className="workspace-story-viewer"
       role="dialog"
       aria-modal="true"
-      aria-label={currentGroup && currentStory ? `Story from ${currentGroup.owner.displayName}, ${position.storyIndex + 1} of ${currentGroup.stories.length}` : 'Story viewer'}
+      aria-label={currentGroup && currentStory ? `Story from ${currentGroup.owner.username}, ${position.storyIndex + 1} of ${currentGroup.stories.length}` : 'Story viewer'}
     >
       {imageUrl && currentStory && (
-        <img className="workspace-story-viewer-media" src={imageUrl} alt={`Story from ${currentGroup?.owner.displayName ?? 'friend'}`} />
+        <img className="workspace-story-viewer-media" src={imageUrl} alt={`Story from ${currentGroup?.owner.username ?? 'friend'}`} />
       )}
       <div className="workspace-story-tap-zones" aria-hidden={false}>
         <button
@@ -342,11 +342,9 @@ export function StoryViewer({
             ))}
           </div>
           <header className="workspace-story-viewer-header">
-            {currentGroup.owner.photoURL
-              ? <img className="workspace-story-viewer-avatar" src={currentGroup.owner.photoURL} alt="" width={40} height={40} decoding="async" />
-              : <span className="workspace-story-viewer-avatar workspace-story-viewer-avatar-fallback">{initials(currentGroup.owner.displayName)}</span>}
+            <span className="workspace-story-viewer-avatar workspace-story-viewer-avatar-fallback">{initials(currentGroup.owner.username)}</span>
             <div className="workspace-story-viewer-owner">
-              <strong>{currentGroup.owner.displayName}</strong>
+              <strong>{currentGroup.owner.username}</strong>
               <span>@{currentGroup.owner.username} · {currentStory ? timeAgo(currentStory.createdAt) : ''}</span>
             </div>
             {isPaused && <span className="workspace-story-paused-label">Paused</span>}

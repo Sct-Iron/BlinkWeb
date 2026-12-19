@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const nextProfile = await initializeProfile(currentUser)
     if (sessionVersion !== sessionVersionRef.current) return
     const bootstrap: BootstrapProfile | null = nextProfile.username
-      ? { username: nextProfile.username, displayName: nextProfile.displayName, photoURL: null }
+      ? { username: nextProfile.username }
       : null
     setProfile(bootstrap)
     setStatus(bootstrap ? 'ready' : 'needsUsername')
@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void initializeProfile(nextUser).then((nextProfile) => {
         if (sessionVersion !== sessionVersionRef.current) return
         const bootstrap: BootstrapProfile | null = nextProfile.username
-          ? { username: nextProfile.username, displayName: nextProfile.displayName, photoURL: null }
+          ? { username: nextProfile.username }
           : null
         setProfile(bootstrap)
         setStatus(bootstrap ? 'ready' : 'needsUsername')
@@ -100,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void initializeProfile(refreshedUser).then((nextProfile) => {
       if (sessionVersion !== sessionVersionRef.current) return
       const bootstrap: BootstrapProfile | null = nextProfile.username
-        ? { username: nextProfile.username, displayName: nextProfile.displayName, photoURL: null }
+        ? { username: nextProfile.username }
         : null
       setProfile(bootstrap)
       setStatus(bootstrap ? 'ready' : 'needsUsername')

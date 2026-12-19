@@ -616,10 +616,10 @@ var require_browser = __commonJS({
   }
 });
 
-// .wrangler/tmp/bundle-QLnlDw/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-o0jlcj/middleware-loader.entry.ts
 init_modules_watch_stub();
 
-// .wrangler/tmp/bundle-QLnlDw/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-o0jlcj/middleware-insertion-facade.js
 init_modules_watch_stub();
 
 // src/index.ts
@@ -21245,8 +21245,7 @@ var storyListItemSchema = external_exports.object({
   storyId: external_exports.string().min(1),
   owner: external_exports.object({
     username: external_exports.string().min(1),
-    displayName: external_exports.string().min(1),
-    photoURL: external_exports.string().url().nullable()
+    displayName: external_exports.string().min(1)
   }).strict(),
   contentType: storyContentTypeSchema,
   createdAt: external_exports.number().int().nonnegative(),
@@ -21321,41 +21320,24 @@ var publicProfileSchema = external_exports.object({
   uid: external_exports.string().min(1),
   username: external_exports.string().min(3).max(20),
   displayName: external_exports.string().min(1).max(80),
-  photoURL: external_exports.string().url().nullable(),
   createdAt: external_exports.number().int().nonnegative()
 }).strict();
 var publicProfileResultSchema = external_exports.object({
   uid: external_exports.string().min(1),
   username: external_exports.string().min(3).max(20),
-  displayName: external_exports.string().min(1).max(80),
-  photoURL: external_exports.string().url().nullable()
+  displayName: external_exports.string().min(1).max(80)
 }).strict();
 var userProfileSchema = external_exports.object({
   uid: external_exports.string().min(1),
   username: external_exports.string().min(3).max(20).nullable(),
   normalizedUsername: external_exports.string().min(3).max(20).nullable(),
   displayName: external_exports.string().min(1).max(80),
-  avatarPath: external_exports.string().min(1).nullable(),
   createdAt: external_exports.number().int().nonnegative(),
   updatedAt: external_exports.number().int().nonnegative()
 }).strict();
 var usernameAvailabilityResponseSchema = external_exports.object({
   username: external_exports.string().min(3).max(20),
   available: external_exports.boolean()
-}).strict();
-var avatarUploadRequestSchema = external_exports.object({
-  sizeBytes: external_exports.number().int().positive().max(5 * 1024 * 1024)
-}).strict();
-var avatarUploadResponseSchema = external_exports.object({
-  objectKey: external_exports.string().min(1),
-  uploadUrl: external_exports.string().url(),
-  expiresIn: external_exports.number().int().positive()
-}).strict();
-var avatarConfirmRequestSchema = external_exports.object({
-  objectKey: external_exports.string().min(1)
-}).strict();
-var avatarRemoveResponseSchema = external_exports.object({
-  removed: external_exports.literal(true)
 }).strict();
 var usernameDocumentSchema = external_exports.object({
   uid: external_exports.string().min(1),
@@ -23243,8 +23225,7 @@ function assertFirebasePayload(payload) {
   }
   return {
     uid: subject,
-    email: typeof payload.email === "string" ? payload.email : void 0,
-    displayName: typeof payload.name === "string" ? payload.name : void 0
+    email: typeof payload.email === "string" ? payload.email : void 0
   };
 }
 __name(assertFirebasePayload, "assertFirebasePayload");
@@ -23361,9 +23342,6 @@ var UnconfiguredBlinkMirrorStore = class {
   async updateUsername() {
     throw new Error("Firestore profile storage is not configured.");
   }
-  async updateAvatarPath() {
-    throw new Error("Firestore profile storage is not configured.");
-  }
   async getPublicProfile() {
     throw new Error("Firestore profile storage is not configured.");
   }
@@ -23468,7 +23446,7 @@ function fieldTimestamp(document2, name) {
 __name(fieldTimestamp, "fieldTimestamp");
 function profileFromDocument(document2, uid) {
   const username = fieldString(document2, "username") ?? null;
-  const displayName = fieldString(document2, "displayName") ?? "BlinkWeb user";
+  const displayName = username ?? "user";
   const createdAt = fieldTimestamp(document2, "createdAt") ?? fieldNumber(document2, "createdAt");
   const updatedAt = fieldTimestamp(document2, "updatedAt") ?? fieldNumber(document2, "updatedAt") ?? createdAt;
   return userProfileSchema.parse({
@@ -23476,18 +23454,16 @@ function profileFromDocument(document2, uid) {
     username,
     normalizedUsername: username ? username.toLowerCase() : null,
     displayName,
-    avatarPath: fieldString(document2, "avatarPath") ?? null,
     createdAt,
     updatedAt
   });
 }
 __name(profileFromDocument, "profileFromDocument");
-function profileDocumentFields(uid, displayName, avatarPath, now) {
+function profileDocumentFields(uid, displayName, now) {
   return {
     uid: firestoreValue(uid),
     username: { nullValue: "NULL_VALUE" },
     normalizedUsername: { nullValue: "NULL_VALUE" },
-    avatarPath: avatarPath ? firestoreValue(avatarPath) : { nullValue: "NULL_VALUE" },
     displayName: firestoreValue(displayName),
     createdAt: firestoreTimestamp(now),
     updatedAt: firestoreTimestamp(now)
@@ -23777,9 +23753,7 @@ var FirestoreRestStore = class {
   async getPublicProfile(uid) {
     const document2 = await this.readDocument(`users/${encodeURIComponent(uid)}`);
     const username = fieldString(document2 ?? {}, "username");
-    const displayName = fieldString(document2 ?? {}, "displayName");
-    const photoURL = document2?.fields?.photoURL?.stringValue ?? null;
-    return username && displayName ? { username, displayName, photoURL } : null;
+    return username ? { username, displayName: username } : null;
   }
   async findPublicProfile(username) {
     const reservation = await this.readDocument(`usernames/${encodeURIComponent(normalizeUsername(username))}`);
@@ -23792,7 +23766,7 @@ var FirestoreRestStore = class {
     const document2 = await this.readDocument(`users/${encodeURIComponent(uid)}`);
     return document2 ? profileFromDocument(document2, uid) : null;
   }
-  async initializeProfile(uid, displayName, avatarPath = null) {
+  async initializeProfile(uid) {
     const existing = await this.getProfile(uid);
     if (existing) return existing;
     const now = Date.now();
@@ -23803,7 +23777,7 @@ var FirestoreRestStore = class {
     const response = await fetch(url2, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: documentUrl.split("/v1/")[1], fields: profileDocumentFields(uid, displayName, avatarPath, now) })
+      body: JSON.stringify({ name: documentUrl.split("/v1/")[1], fields: profileDocumentFields(uid, "user", now) })
     });
     if (response.status === 409 || response.status === 412) {
       const racedProfile = await this.getProfile(uid);
@@ -23852,25 +23826,6 @@ var FirestoreRestStore = class {
     }
     await this.commit(writes);
     return await this.getProfile(uid) ?? { ...current, username: normalized, normalizedUsername: normalized, displayName: normalized, updatedAt: Date.now() };
-  }
-  async updateAvatarPath(uid, avatarPath) {
-    const current = await this.getProfile(uid);
-    if (!current) throw new Error("PROFILE_NOT_FOUND");
-    const profileDocument = await this.readDocument(`users/${encodeURIComponent(uid)}`);
-    if (!profileDocument?.updateTime) throw new Error("PROFILE_NOT_FOUND");
-    const url2 = this.profileDocumentUrl(uid);
-    const response = await fetchWithFirestoreAuth(url2, this.clientEmail, this.privateKey, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: url2.split("/v1/")[1],
-        fields: { avatarPath: avatarPath ? firestoreValue(avatarPath) : { nullValue: "NULL_VALUE" }, updatedAt: firestoreTimestamp(Date.now()) }
-      }),
-      search: { "updateMask.fieldPaths": ["avatarPath", "updatedAt"], "currentDocument.updateTime": profileDocument.updateTime }
-    });
-    if (response.status === 409 || response.status === 412) throw new Error("PROFILE_CONFLICT");
-    if (!response.ok) throw new Error(`Firestore avatar update failed with ${response.status}.`);
-    return profileFromDocument(await response.json(), uid);
   }
   async updateStoryIfVersion(story, expectedVersion) {
     const currentDocument = await this.readDocument(`stories/${encodeURIComponent(story.storyId)}`);
@@ -28369,82 +28324,6 @@ function passwordResetEmailHtml(link) {
 }
 __name(passwordResetEmailHtml, "passwordResetEmailHtml");
 
-// src/avatar-store.ts
-init_modules_watch_stub();
-var keyPattern = /^avatars\/[A-Za-z0-9_-]+\/avatar-[A-Za-z0-9_-]+$/;
-function validKey(key) {
-  if (!keyPattern.test(key)) throw new MediaStoreError("get", "The avatar object key is invalid.");
-  return key;
-}
-__name(validKey, "validKey");
-var SupabaseAvatarStore = class {
-  static {
-    __name(this, "SupabaseAvatarStore");
-  }
-  baseUrl;
-  serviceRoleKey;
-  bucket;
-  constructor(environment) {
-    if (!environment.SUPABASE_URL || !environment.SUPABASE_SERVICE_ROLE_KEY || !environment.SUPABASE_AVATAR_BUCKET) {
-      throw new Error("Supabase avatar storage is not configured.");
-    }
-    const url2 = new URL(environment.SUPABASE_URL);
-    if (url2.protocol !== "https:" || url2.pathname !== "/" || url2.search || url2.hash) throw new Error("SUPABASE_URL must be an HTTPS origin.");
-    this.baseUrl = url2.origin;
-    this.serviceRoleKey = environment.SUPABASE_SERVICE_ROLE_KEY;
-    this.bucket = environment.SUPABASE_AVATAR_BUCKET;
-  }
-  async createUploadGrant(uid) {
-    const objectKey = `avatars/${uid}/avatar-${crypto.randomUUID().replaceAll("-", "")}`;
-    const endpoint = `${this.baseUrl}/storage/v1/object/upload/sign/${encodeURIComponent(this.bucket)}/${objectKey.split("/").map(encodeURIComponent).join("/")}`;
-    const response = await this.request(endpoint, { method: "POST", body: JSON.stringify({ expiresIn: 600 }) });
-    if (!response.ok) throw await this.error(response, "get");
-    const body = await response.json();
-    const path = body.url ?? body.signedURL;
-    if (!path || !body.token) throw new Error("Supabase did not return a signed avatar upload token.");
-    const uploadUrl = new URL(this.normalizeSignedUploadUrl(path));
-    uploadUrl.searchParams.set("token", body.token);
-    return { objectKey, uploadUrl: uploadUrl.toString(), expiresIn: 600 };
-  }
-  normalizeSignedUploadUrl(path) {
-    if (path.startsWith("http://") || path.startsWith("https://")) return path;
-    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-    const storagePath = normalizedPath.startsWith("/storage/v1/") ? normalizedPath : `/storage/v1${normalizedPath}`;
-    return `${this.baseUrl}${storagePath}`;
-  }
-  async get(objectKey) {
-    validKey(objectKey);
-    const endpoint = `${this.baseUrl}/storage/v1/object/${encodeURIComponent(this.bucket)}/${objectKey.split("/").map(encodeURIComponent).join("/")}`;
-    const response = await this.request(endpoint, { method: "GET" });
-    if (response.status === 404) return null;
-    if (!response.ok || !response.body) throw await this.error(response, "get");
-    return { body: response.body, contentType: response.headers.get("Content-Type"), contentLength: Number(response.headers.get("Content-Length")) || null };
-  }
-  async delete(objectKey) {
-    validKey(objectKey);
-    const endpoint = `${this.baseUrl}/storage/v1/object/remove/${encodeURIComponent(this.bucket)}`;
-    const response = await this.request(endpoint, { method: "POST", body: JSON.stringify({ prefixes: [objectKey] }) });
-    if (response.ok || response.status === 404) return;
-    throw await this.error(response, "delete");
-  }
-  request(endpoint, init) {
-    const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${this.serviceRoleKey}`);
-    headers.set("apikey", this.serviceRoleKey);
-    headers.set("Content-Type", "application/json");
-    return fetch(endpoint, { ...init, headers });
-  }
-  async error(response, operation) {
-    let message2 = `Avatar storage returned HTTP ${response.status}.`;
-    try {
-      const body = await response.json();
-      if (body.message) message2 = body.message.slice(0, 300);
-    } catch {
-    }
-    return new MediaStoreError(operation, message2, response.status);
-  }
-};
-
 // src/index.ts
 var preflightMaxAgeSeconds = 600;
 var internalSecretHeader = "X-Blink-Internal-Secret";
@@ -28542,13 +28421,8 @@ function storyMediaStore(env, dependencies) {
   return dependencies.storyMediaStore ?? createSupabaseMediaStore(env);
 }
 __name(storyMediaStore, "storyMediaStore");
-function profileDisplayName(user) {
-  const displayName = user.displayName?.trim();
-  return displayName ? displayName.slice(0, 80) : "BlinkWeb user";
-}
-__name(profileDisplayName, "profileDisplayName");
 async function initializeProfile(env, user, origin, dependencies) {
-  const profile = await profileStore(env, dependencies).initializeProfile(user.uid, profileDisplayName(user));
+  const profile = await profileStore(env, dependencies).initializeProfile(user.uid);
   return jsonResponse(userProfileSchema.parse(profile), 200, origin);
 }
 __name(initializeProfile, "initializeProfile");
@@ -28602,104 +28476,6 @@ async function updateUsername(request, env, user, origin, dependencies) {
   }
 }
 __name(updateUsername, "updateUsername");
-function avatarStore(env, dependencies) {
-  return dependencies.avatarStore ?? new SupabaseAvatarStore(env);
-}
-__name(avatarStore, "avatarStore");
-async function createAvatarUpload(request, env, user, origin, dependencies) {
-  if (!await allowProfileRequest(env, `avatar-upload:${user.uid}`)) return errorResponse("TOO_MANY_REQUESTS", "Please wait before requesting another avatar upload.", 429, origin);
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse("INVALID_INPUT", "A valid avatar size is required.", 400, origin);
-  }
-  const parsed = avatarUploadRequestSchema.safeParse(body);
-  if (!parsed.success) return errorResponse("INVALID_INPUT", "The avatar must be 5 MB or smaller.", 400, origin);
-  const grant = await avatarStore(env, dependencies).createUploadGrant(user.uid);
-  return jsonResponse(avatarUploadResponseSchema.parse(grant), 201, origin);
-}
-__name(createAvatarUpload, "createAvatarUpload");
-async function confirmAvatar(request, env, user, origin, dependencies) {
-  if (!await allowProfileRequest(env, `avatar-confirm:${user.uid}`)) return errorResponse("TOO_MANY_REQUESTS", "Please wait before confirming another avatar.", 429, origin);
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse("INVALID_INPUT", "A valid avatar upload is required.", 400, origin);
-  }
-  const parsed = avatarConfirmRequestSchema.safeParse(body);
-  if (!parsed.success || !parsed.data.objectKey.startsWith(`avatars/${user.uid}/`)) return errorResponse("INVALID_INPUT", "The avatar upload is invalid.", 400, origin);
-  const store = avatarStore(env, dependencies);
-  const media = await store.get(parsed.data.objectKey);
-  if (!media) return errorResponse("INVALID_INPUT", "The avatar upload could not be found.", 400, origin);
-  const reader = media.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    for (; ; ) {
-      const next = await reader.read();
-      if (next.done) break;
-      total += next.value.byteLength;
-      if (total > 5 * 1024 * 1024) return errorResponse("INVALID_INPUT", "The avatar must be 5 MB or smaller.", 400, origin);
-      chunks.push(next.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    await validateUploadedMedia(new File([bytes], "avatar"));
-  } catch (error62) {
-    if (error62 instanceof MediaValidationError) return errorResponse("INVALID_INPUT", "Only valid JPEG, PNG, and WebP avatars are supported.", 400, origin);
-    throw error62;
-  }
-  const profile = await profileStore(env, dependencies).getProfile(user.uid);
-  if (!profile) return errorResponse("NOT_FOUND", "Profile not found.", 404, origin);
-  const updated = await profileStore(env, dependencies).updateAvatarPath(user.uid, parsed.data.objectKey);
-  if (profile.avatarPath && profile.avatarPath !== parsed.data.objectKey) {
-    try {
-      await store.delete(profile.avatarPath);
-    } catch (error62) {
-      console.error("Previous avatar cleanup failed.", { uid: user.uid, reason: error62 instanceof Error ? error62.message : String(error62) });
-    }
-  }
-  return jsonResponse(userProfileSchema.parse(updated), 200, origin);
-}
-__name(confirmAvatar, "confirmAvatar");
-async function removeAvatar(env, user, origin, dependencies) {
-  const profiles = profileStore(env, dependencies);
-  const profile = await profiles.getProfile(user.uid);
-  if (!profile) return errorResponse("NOT_FOUND", "Profile not found.", 404, origin);
-  await profiles.updateAvatarPath(user.uid, null);
-  if (profile.avatarPath) {
-    try {
-      await avatarStore(env, dependencies).delete(profile.avatarPath);
-    } catch (error62) {
-      console.error("Avatar removal cleanup failed.", { uid: user.uid, reason: error62 instanceof Error ? error62.message : String(error62) });
-    }
-  }
-  return jsonResponse(avatarRemoveResponseSchema.parse({ removed: true }), 200, origin);
-}
-__name(removeAvatar, "removeAvatar");
-async function getAvatar(env, user, origin, dependencies) {
-  const profile = await profileStore(env, dependencies).getProfile(user.uid);
-  if (!profile?.avatarPath) return errorResponse("NOT_FOUND", "Profile picture not found.", 404, origin);
-  const media = await avatarStore(env, dependencies).get(profile.avatarPath);
-  if (!media) return errorResponse("NOT_FOUND", "Profile picture not found.", 404, origin);
-  const headers = new Headers({
-    "Cache-Control": "private, no-store",
-    "Content-Type": media.contentType ?? "application/octet-stream"
-  });
-  if (media.contentLength !== null) headers.set("Content-Length", String(media.contentLength));
-  return withCors(new Response(media.body, { status: 200, headers }), origin);
-}
-__name(getAvatar, "getAvatar");
 async function sendVerificationEmail(env, user, origin, dependencies) {
   if (!user.email) return errorResponse("INVALID_INPUT", "The authenticated account has no email address.", 400, origin);
   if (!await allowEmailRequest(env, `verification:${user.uid}`)) {
@@ -29258,26 +29034,6 @@ async function handleRequest(request, env, dependencies = {}) {
       if (user instanceof Response) return finish(user);
       return finish(await updateUsername(request, env, user, origin, dependencies));
     }
-    if (request.method === "POST" && url2.pathname === "/profile/avatar/upload") {
-      const user = await authenticateRequest(request, env, origin);
-      if (user instanceof Response) return finish(user);
-      return finish(await createAvatarUpload(request, env, user, origin, dependencies));
-    }
-    if (request.method === "POST" && url2.pathname === "/profile/avatar/confirm") {
-      const user = await authenticateRequest(request, env, origin);
-      if (user instanceof Response) return finish(user);
-      return finish(await confirmAvatar(request, env, user, origin, dependencies));
-    }
-    if (request.method === "DELETE" && url2.pathname === "/profile/avatar") {
-      const user = await authenticateRequest(request, env, origin);
-      if (user instanceof Response) return finish(user);
-      return finish(await removeAvatar(env, user, origin, dependencies));
-    }
-    if (request.method === "GET" && url2.pathname === "/profile/avatar") {
-      const user = await authenticateRequest(request, env, origin);
-      if (user instanceof Response) return finish(user);
-      return finish(await getAvatar(env, user, origin, dependencies));
-    }
     if (request.method === "POST" && url2.pathname === "/stories") {
       const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response) return finish(user);
@@ -29383,7 +29139,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-QLnlDw/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-o0jlcj/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -29416,7 +29172,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-QLnlDw/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-o0jlcj/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

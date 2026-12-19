@@ -12,7 +12,6 @@ import {
   emailDeliveryResponseSchema,
   userProfileSchema,
   usernameAvailabilityResponseSchema,
-  avatarUploadResponseSchema,
 } from '@blinkweb/shared'
 import type { User } from 'firebase/auth'
 import { ApiRequestError } from './api-error.ts'
@@ -98,55 +97,6 @@ export async function updateUsername(user: User, username: string) {
   })
   if (!response.ok) throw await apiError(response, 'Username update failed.')
   return userProfileSchema.parse(await response.json())
-}
-
-export async function requestAvatarUpload(user: User, sizeBytes: number) {
-  const response = await authenticatedRequest(user, '/profile/avatar/upload', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sizeBytes }),
-  })
-  if (!response.ok) throw await apiError(response, 'Avatar upload authorization failed.')
-  return avatarUploadResponseSchema.parse(await response.json())
-}
-
-export async function uploadAvatar(user: User, file: File) {
-  const grant = await requestAvatarUpload(user, file.size)
-  const upload = await fetch(grant.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type || 'application/octet-stream' },
-    body: file,
-  })
-  if (!upload.ok) {
-    let detail = ''
-    try {
-      const body = await upload.json() as { message?: unknown; error?: unknown }
-      const value = typeof body.message === 'string' ? body.message : typeof body.error === 'string' ? body.error : ''
-      if (value) detail = ` ${value}`
-    } catch {
-      // Supabase may return a non-JSON error body.
-    }
-    throw new Error(`Avatar upload failed with status ${upload.status}.${detail}`)
-  }
-  return confirmAvatar(user, grant.objectKey)
-}
-
-export async function confirmAvatar(user: User, objectKey: string) {
-  const response = await authenticatedRequest(user, '/profile/avatar/confirm', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ objectKey }),
-  })
-  if (!response.ok) throw await apiError(response, 'Avatar confirmation failed.')
-  return userProfileSchema.parse(await response.json())
-}
-
-export async function removeAvatar(user: User) {
-  const response = await authenticatedRequest(user, '/profile/avatar', { method: 'DELETE' })
-  if (!response.ok) throw await apiError(response, 'Avatar removal failed.')
-  return response.json() as Promise<{ removed: true }>
-}
-
-export async function getAvatar(user: User, signal?: AbortSignal): Promise<Blob> {
-  const response = await authenticatedRequest(user, '/profile/avatar', { signal })
-  if (!response.ok) throw await apiError(response, 'Avatar request failed.')
-  return response.blob()
 }
 
 export async function createBlink(user: User, input: {

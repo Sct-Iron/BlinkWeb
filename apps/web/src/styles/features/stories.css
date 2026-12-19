@@ -109,12 +109,6 @@
 .workspace-app .workspace-story-own-avatar {
   border-color: var(--teal-hi);
 }
-.workspace-app .workspace-story-own-avatar img,
-.workspace-app .workspace-story-update-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .workspace-app .workspace-story-update-avatar[data-viewed='false'] {
   border-color: var(--teal-hi);
 }

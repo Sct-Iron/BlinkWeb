@@ -18,6 +18,7 @@ const CanvasEditor = lazy(async () => {
 
 interface StoryPanelProps {
   user: User
+  username: string
   onImmersiveChange?: (immersive: boolean) => void
 }
 
@@ -43,7 +44,7 @@ function firstUnviewedIndex(group: StoryGroup): number {
   return index < 0 ? 0 : index
 }
 
-export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
+export function StoryPanel({ user, username, onImmersiveChange }: StoryPanelProps) {
   const client = useQueryClient()
   const storiesQuery = useStoriesQuery(user)
   const storyMutations = useStoryMutations(user)
@@ -59,7 +60,7 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
   const viewerActive = viewer !== null
   const updates = useMemo(() => organizeStoryUpdates(items), [items])
   const playbackGroups = useMemo(() => [...updates.recent, ...updates.viewed], [updates.recent, updates.viewed])
-  const ownDisplayName = user.displayName || user.email?.split('@')[0] || 'You'
+  const ownDisplayName = username
 
   useEffect(() => {
     onImmersiveChange?.(editorActive || viewerActive)
@@ -215,9 +216,7 @@ export function StoryPanel({ user, onImmersiveChange }: StoryPanelProps) {
                   aria-label={updates.own ? `View your ${updates.own.stories.length} Stories` : 'No Stories posted yet'}
                 >
                   <span className="workspace-story-own-avatar">
-                    {updates.own?.owner.photoURL || user.photoURL
-                      ? <img src={updates.own?.owner.photoURL ?? user.photoURL ?? undefined} alt="" width={48} height={48} loading="lazy" decoding="async" />
-                      : <span>{profileInitials(updates.own?.owner.displayName ?? ownDisplayName)}</span>}
+                    <span>{profileInitials(updates.own?.owner.username ?? ownDisplayName)}</span>
                   </span>
                   <span className="workspace-story-status-copy">
                     <strong>My status</strong>
@@ -295,14 +294,12 @@ function StoryUpdateRow({ group, onOpen }: StoryUpdateRowProps) {
   const viewed = !group.hasUnviewed
   return (
     <li>
-      <button type="button" className="workspace-story-update" onClick={onOpen} aria-label={`View ${group.owner.displayName}'s ${group.stories.length} Stories`}>
+      <button type="button" className="workspace-story-update" onClick={onOpen} aria-label={`View ${group.owner.username}'s ${group.stories.length} Stories`}>
         <span className="workspace-story-update-avatar" data-viewed={viewed}>
-          {group.owner.photoURL
-            ? <img src={group.owner.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
-            : <span>{profileInitials(group.owner.displayName)}</span>}
+          <span>{profileInitials(group.owner.username)}</span>
         </span>
         <span className="workspace-story-status-copy">
-          <strong>{group.owner.displayName}</strong>
+          <strong>{group.owner.username}</strong>
           <small>{timeAgo(group.latestCreatedAt)}</small>
         </span>
         {group.stories.length > 1 && <span className="workspace-story-count">{group.stories.length}</span>}

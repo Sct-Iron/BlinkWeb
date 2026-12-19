@@ -4,8 +4,6 @@ import { getFirestoreDb } from './firestoreClient'
 
 export interface BootstrapProfile {
   username: string
-  displayName?: string
-  photoURL?: string | null
 }
 
 function parseProfile(value: unknown): BootstrapProfile | null {
@@ -14,8 +12,6 @@ function parseProfile(value: unknown): BootstrapProfile | null {
   if (typeof profile.username !== 'string' || profile.username.trim().length === 0) return null
   return {
     username: profile.username,
-    displayName: typeof profile.displayName === 'string' ? profile.displayName : undefined,
-    photoURL: typeof profile.photoURL === 'string' ? profile.photoURL : null,
   }
 }
 

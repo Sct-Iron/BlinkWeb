@@ -35,7 +35,7 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
   function refresh() { void inboxQuery.refetch() }
 
   function senderLabel(senderId: string): string {
-    return senderProfiles[senderId]?.displayName ?? 'Unavailable user'
+    return senderProfiles[senderId]?.username ?? 'Unavailable user'
   }
 
   function timeAgo(timestamp: number): string {
@@ -75,11 +75,9 @@ export function InboxPanel({ user, onUnreadCountChange }: InboxPanelProps) {
 
   function senderAvatar(senderId: string) {
     const profile = senderProfiles[senderId]
-    const displayName = profile?.displayName ?? 'Unavailable user'
-    const initial = displayName.trim().charAt(0).toUpperCase() || '?'
-    return profile?.photoURL
-      ? <img className="workspace-avatar workspace-inbox-avatar" src={profile.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
-      : <span className={`workspace-avatar workspace-inbox-avatar workspace-avatar-fallback workspace-tone-${displayName.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
+    const username = profile?.username ?? 'Unavailable user'
+    const initial = username.trim().charAt(0).toUpperCase() || '?'
+    return <span className={`workspace-avatar workspace-inbox-avatar workspace-avatar-fallback workspace-tone-${username.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
   }
 
   if (selectedItem) {

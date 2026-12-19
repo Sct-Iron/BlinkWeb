@@ -90,7 +90,7 @@ describe('shared contracts', () => {
   it('returns public Story owner details without exposing a UID', () => {
     const result = storiesResponseSchema.safeParse({
       items: [{
-        storyId: 'story-1', owner: { username: 'alice', displayName: 'Alice', photoURL: null }, contentType: 'image/webp', createdAt: 1,
+        storyId: 'story-1', owner: { username: 'alice', displayName: 'alice' }, contentType: 'image/webp', createdAt: 1,
         expiresAt: 86_400_001, isOwner: true, isViewed: true,
       }],
     })
@@ -98,7 +98,7 @@ describe('shared contracts', () => {
     assert.equal(result.success, true)
     const legacyResponse = storiesResponseSchema.safeParse({
       items: [{
-        storyId: 'story-1', owner: { username: 'alice', displayName: 'Alice', photoURL: null }, contentType: 'image/webp', createdAt: 1,
+        storyId: 'story-1', owner: { username: 'alice', displayName: 'alice' }, contentType: 'image/webp', createdAt: 1,
         expiresAt: 86_400_001, isOwner: true,
       }],
     })
@@ -106,7 +106,7 @@ describe('shared contracts', () => {
     if (legacyResponse.success) assert.equal(legacyResponse.data.items[0]?.isViewed, false)
     assert.equal(storiesResponseSchema.safeParse({
       items: [{
-        storyId: 'story-1', owner: { username: 'alice', displayName: 'Alice', photoURL: null }, contentType: 'image/webp', createdAt: 1,
+        storyId: 'story-1', owner: { username: 'alice', displayName: 'alice' }, contentType: 'image/webp', createdAt: 1,
         expiresAt: 86_400_001, isOwner: true, isViewed: true, ownerId: 'user-1',
       }],
     }).success, false)
@@ -154,7 +154,7 @@ describe('shared contracts', () => {
 
   it('accepts identity contracts and rejects unsafe relationship data', () => {
     assert.equal(publicProfileSchema.safeParse({
-      uid: 'user-1', username: 'alice_7', displayName: 'Alice', photoURL: null, createdAt: 1,
+      uid: 'user-1', username: 'alice_7', displayName: 'alice_7', createdAt: 1,
     }).success, true)
     assert.equal(usernameDocumentSchema.safeParse({ uid: 'user-1', createdAt: 1 }).success, true)
     assert.equal(friendRequestSchema.safeParse({

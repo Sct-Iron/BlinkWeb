@@ -28,7 +28,7 @@ export interface StoryStore {
   createStory(story: Story): Promise<boolean>
   listStories(limit: number, status?: Story['status'], expiresAtBefore?: number): Promise<Story[]>
   canViewerAccessStory(viewerId: string, ownerId: string): Promise<boolean>
-  getPublicProfile(uid: string): Promise<{ username: string; displayName: string; photoURL: string | null } | null>
+  getPublicProfile(uid: string): Promise<{ username: string; displayName: string } | null>
   updateStoryIfVersion(story: Story, expectedVersion: number): Promise<boolean>
   hasViewerViewedStory(viewerId: string, storyId: string): Promise<boolean>
   recordStoryView(viewerId: string, storyId: string, viewedAt: number): Promise<void>
@@ -36,12 +36,11 @@ export interface StoryStore {
 
 export interface ProfileStore {
   getProfile(uid: string): Promise<UserProfile | null>
-  initializeProfile(uid: string, displayName: string, avatarPath?: string | null): Promise<UserProfile>
+  initializeProfile(uid: string): Promise<UserProfile>
   isUsernameAvailable(username: string, uid: string): Promise<boolean>
   updateUsername(uid: string, username: string): Promise<UserProfile>
-  updateAvatarPath(uid: string, avatarPath: string | null): Promise<UserProfile>
-  getPublicProfile(uid: string): Promise<{ username: string; displayName: string; photoURL: string | null } | null>
-  findPublicProfile(username: string): Promise<{ uid: string; username: string; displayName: string; photoURL: string | null } | null>
+  getPublicProfile(uid: string): Promise<{ username: string; displayName: string } | null>
+  findPublicProfile(username: string): Promise<{ uid: string; username: string; displayName: string } | null>
 }
 
 export interface BlinkMirrorStore extends BlinkMirrorWriter, BlinkInboxReader {}
@@ -105,15 +104,11 @@ export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuth
     throw new Error('Firestore profile storage is not configured.')
   }
 
-  async updateAvatarPath(): Promise<UserProfile> {
+  async getPublicProfile(): Promise<{ username: string; displayName: string } | null> {
     throw new Error('Firestore profile storage is not configured.')
   }
 
-  async getPublicProfile(): Promise<{ username: string; displayName: string; photoURL: string | null } | null> {
-    throw new Error('Firestore profile storage is not configured.')
-  }
-
-  async findPublicProfile(): Promise<{ uid: string; username: string; displayName: string; photoURL: string | null } | null> {
+  async findPublicProfile(): Promise<{ uid: string; username: string; displayName: string } | null> {
     throw new Error('Firestore profile storage is not configured.')
   }
 

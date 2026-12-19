@@ -17,7 +17,6 @@ describe('server-state cache keys', () => {
     const uid = 'user-1'
     const keys = [
       queryKeys.profile(uid),
-      queryKeys.avatar(uid),
       queryKeys.friends(uid),
       queryKeys.relationships(uid),
       queryKeys.stories(uid),

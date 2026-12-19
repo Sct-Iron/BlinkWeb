@@ -26,7 +26,6 @@ export const queryKeys = {
   stories: (uid: string) => ['stories', uid] as const,
   storyMedia: (uid: string, storyId: string) => ['story-media', uid, storyId] as const,
   profile: (uid: string) => ['profile', uid] as const,
-  avatar: (uid: string) => ['avatar', uid] as const,
   publicProfile: (uid: string, profileUid: string) => ['public-profile', uid, profileUid] as const,
   usernameAvailability: (uid: string, username: string) => ['username-availability', uid, username] as const,
 }

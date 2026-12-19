@@ -6,8 +6,6 @@ export type WorkspaceTab = 'inbox' | 'friends' | 'camera' | 'stories' | 'profile
 
 export interface WorkspaceMe {
   username: string
-  displayName: string
-  avatarUrl?: string | null
 }
 
 interface AppShellProps {
@@ -54,13 +52,8 @@ function useMediaQuery(query: string) {
 }
 
 function Avatar({ me, size = 44 }: { me: WorkspaceMe; size?: number }) {
-  return me.avatarUrl ? (
-    <img className="workspace-avatar" src={me.avatarUrl} alt="" width={size} height={size} loading="lazy" decoding="async" />
-  ) : (
-    <span className="workspace-avatar workspace-avatar-fallback" style={{ width: size, height: size }} aria-hidden="true">
-      {me.displayName.trim().charAt(0).toUpperCase() || me.username.charAt(0).toUpperCase()}
-    </span>
-  )
+  const initial = me.username.trim().charAt(0).toUpperCase() || '?'
+  return <span className="workspace-avatar workspace-avatar-fallback" style={{ width: size, height: size }} aria-label={`${me.username}'s avatar`}>{initial}</span>
 }
 
 function Count({ value }: { value?: number }) {
@@ -101,7 +94,7 @@ function Sidebar({
       <div className="workspace-current-user">
         <button type="button" className="workspace-current-user-button" onClick={onProfile} aria-label="Open your profile" aria-current={profileActive || undefined}>
           <Avatar me={me} size={44} />
-          <span><strong>{me.displayName}</strong><small>@{me.username}</small></span>
+          <span><strong>{me.username}</strong><small>@{me.username}</small></span>
         </button>
         <button type="button" className="workspace-icon-button workspace-add-friends-button" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
           <WorkspaceIcon name="userPlus" size={20} />

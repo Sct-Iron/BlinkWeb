@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import type { UserProfile } from '@blinkweb/shared'
-import { createStory, deleteStory, getAvatar, getInbox, getProfile, getStories, updateUsername, uploadAvatar, removeAvatar } from './apiClient'
+import { createStory, deleteStory, getInbox, getProfile, getStories, updateUsername } from './apiClient'
 import { getPublicProfileByUid } from './usernameSearchService'
 import { queryKeys } from '../../app/queryClient'
 import {
@@ -35,24 +35,6 @@ export function useProfileQuery(user: User) {
     queryKey: queryKeys.profile(user.uid),
     queryFn: ({ signal }) => getProfile(user, signal),
     staleTime: 60_000,
-  })
-}
-
-export function useAvatarQuery(user: User, enabled: boolean) {
-  return useQuery({
-    queryKey: queryKeys.avatar(user.uid),
-    queryFn: async ({ signal }) => blobToDataUrl(await getAvatar(user, signal)),
-    staleTime: 2 * 60_000,
-    enabled,
-  })
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Avatar response could not be read.'))
-    reader.onerror = () => reject(new Error('Avatar response could not be read.'))
-    reader.readAsDataURL(blob)
   })
 }
 
@@ -141,19 +123,5 @@ export function useProfileMutations(user: User) {
     mutationFn: (username: string) => updateUsername(user, username),
     onSuccess: (profile) => client.setQueryData<UserProfile>(key, profile),
   })
-  const avatar = useMutation({
-    mutationFn: (file: File) => uploadAvatar(user, file),
-    onSuccess: async (profile) => {
-      client.setQueryData<UserProfile>(key, profile)
-      await client.invalidateQueries({ queryKey: queryKeys.avatar(user.uid) })
-    },
-  })
-  const removeAvatarMutation = useMutation({
-    mutationFn: () => removeAvatar(user),
-    onSuccess: () => {
-      client.setQueryData<UserProfile>(key, (current) => current ? { ...current, avatarPath: null } : current)
-      client.removeQueries({ queryKey: queryKeys.avatar(user.uid) })
-    },
-  })
-  return { update, avatar, removeAvatar: removeAvatarMutation }
+  return { update }
 }

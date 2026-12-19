@@ -15,7 +15,6 @@ let certificateFetch: Promise<CertificateCache> | null = null
 export interface AuthenticatedUser {
   uid: string
   email?: string
-  displayName?: string
 }
 
 export function parseBearerToken(header: string | null): string | null {
@@ -46,7 +45,6 @@ function assertFirebasePayload(payload: JWTPayload): AuthenticatedUser {
   return {
     uid: subject,
     email: typeof payload.email === 'string' ? payload.email : undefined,
-    displayName: typeof payload.name === 'string' ? payload.name : undefined,
   }
 }
 

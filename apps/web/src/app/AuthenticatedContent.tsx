@@ -14,26 +14,19 @@ interface AuthenticatedContentProps {
 
 export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   const { profile } = useAuth()
-  const username = profile?.username ?? user.email?.split('@')[0] ?? 'you'
-  const displayName = profile?.displayName || username
-  const [me, setMe] = useState({ username, displayName, avatarUrl: profile?.photoURL ?? user.photoURL })
+  const username = profile?.username ?? 'you'
+  const [me, setMe] = useState({ username })
   const [immersive, setImmersive] = useState(false)
   const [storyImmersive, setStoryImmersive] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
 
   useEffect(() => {
-    setMe((current) => ({ ...current, username, displayName }))
-  }, [displayName, username])
+    setMe({ username })
+  }, [username])
 
-  useEffect(() => () => {
-    if (me.avatarUrl?.startsWith('blob:')) URL.revokeObjectURL(me.avatarUrl)
-  }, [me.avatarUrl])
-
-  const handleProfileChange = useCallback((change: { username?: string; avatarUrl?: string | null }) => {
+  const handleProfileChange = useCallback((change: { username?: string }) => {
     setMe((current) => ({
       username: change.username ?? current.username,
-      displayName: current.displayName,
-      avatarUrl: change.avatarUrl === undefined ? current.avatarUrl : change.avatarUrl,
     }))
   }, [])
   const handleUnreadCountChange = useCallback((count: number) => setUnreadCount(count), [])
@@ -48,7 +41,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
       camera={<BlinkComposer user={user} onImmersiveChange={setImmersive} />}
       stories={(layout) => (
         <div className={`workspace-feature-slot workspace-stories-${layout}`}>
-          <StoryPanel user={user} onImmersiveChange={setStoryImmersive} />
+          <StoryPanel user={user} username={me.username} onImmersiveChange={setStoryImmersive} />
         </div>
       )}
       inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} /></div>}

@@ -66,7 +66,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
   }, [blocked, friends, incoming, outgoing, result, user.uid])
 
   function profileLabel(uid: string): string {
-    return profiles[uid]?.displayName ?? 'Unavailable user'
+    return profiles[uid]?.username ?? 'Unavailable user'
   }
 
   function profileHandle(uid: string): string {
@@ -150,7 +150,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
         <div className="relationship-result">
           <RelationshipAvatar profile={result} />
           <div className="workspace-friend-result-main">
-            <strong>{result.displayName}</strong>
+            <strong>{result.username}</strong>
             <p>@{result.username}</p>
           </div>
           {relationship === 'SELF' && <span className="relationship-state">You</span>}
@@ -211,10 +211,8 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
 }
 
 function RelationshipAvatar({ profile, fallback }: { profile?: UsernameSearchResult | null; fallback?: string }) {
-  const displayName = profile?.displayName ?? fallback ?? '?'
-  const initial = displayName.trim().charAt(0).toUpperCase() || '?'
-  return profile?.photoURL
-    ? <img className="workspace-avatar workspace-friend-avatar" src={profile.photoURL} alt="" width={44} height={44} loading="lazy" decoding="async" />
-    : <span className={`workspace-avatar workspace-friend-avatar workspace-avatar-fallback workspace-tone-${displayName.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
+  const username = profile?.username ?? fallback ?? '?'
+  const initial = username.trim().charAt(0).toUpperCase() || '?'
+  return <span className={`workspace-avatar workspace-friend-avatar workspace-avatar-fallback workspace-tone-${username.charCodeAt(0) % 3}`} aria-hidden="true">{initial}</span>
 }
 import '../../styles/features/friends.css'

@@ -3,7 +3,6 @@ import { describe, it } from 'node:test'
 import { handleRequest } from '../src/index.ts'
 import type { ProfileStore } from '../src/firestore/mirror.ts'
 import type { UserProfile } from '@blinkweb/shared'
-import type { AvatarStore } from '../src/avatar-store.ts'
 
 const env = {
   FIREBASE_PROJECT_ID: 'blinkweb-test',
@@ -17,19 +16,17 @@ function profileStore(initial?: UserProfile): ProfileStore & { profile?: UserPro
     async getProfile() {
       return this.profile ?? null
     },
-    async initializeProfile(uid, displayName) {
+    async initializeProfile(uid) {
       if (!this.profile) {
         this.profile = {
           uid,
           username: null,
           normalizedUsername: null,
-          displayName: 'A user',
-          avatarPath: null,
+          displayName: 'user',
           createdAt: 1,
           updatedAt: 1,
         }
       }
-      assert.equal(displayName, 'A user')
       return this.profile
     },
     async isUsernameAvailable(username, uid) {
@@ -40,18 +37,6 @@ function profileStore(initial?: UserProfile): ProfileStore & { profile?: UserPro
       this.profile = { ...(this.profile as UserProfile), uid, username, normalizedUsername: username, displayName: username, updatedAt: 2 }
       return this.profile
     },
-    async updateAvatarPath(uid, avatarPath) {
-      this.profile = { ...(this.profile as UserProfile), uid, avatarPath, updatedAt: 2 }
-      return this.profile
-    },
-  }
-}
-
-function avatarStore(): AvatarStore {
-  return {
-    async createUploadGrant(uid) { return { objectKey: `avatars/${uid}/avatar-test`, uploadUrl: 'https://upload.example.test/signed', expiresIn: 600 } },
-    async get() { return { body: new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])).body!, contentType: 'image/jpeg', contentLength: 4 } },
-    async delete() {},
   }
 }
 
@@ -65,7 +50,7 @@ describe('profile routes', () => {
       }),
       env,
       {
-        authenticate: async () => ({ uid: 'user-1', displayName: 'A user' }),
+        authenticate: async () => ({ uid: 'user-1' }),
         profileStore: store,
       },
     )
@@ -75,8 +60,7 @@ describe('profile routes', () => {
       uid: 'user-1',
       username: null,
       normalizedUsername: null,
-      avatarPath: null,
-      displayName: 'A user',
+      displayName: 'user',
       createdAt: 1,
       updatedAt: 1,
     })
@@ -87,8 +71,7 @@ describe('profile routes', () => {
       uid: 'user-1',
       username: 'blinkuser',
       normalizedUsername: 'blinkuser',
-      avatarPath: null,
-      displayName: 'A user',
+      displayName: 'blinkuser',
       createdAt: 1,
       updatedAt: 2,
     })
@@ -104,7 +87,9 @@ describe('profile routes', () => {
     )
 
     assert.equal(response.status, 200)
-    assert.equal((await response.json()).uid, 'user-1')
+    const profile = await response.json()
+    assert.equal(profile.uid, 'user-1')
+    assert.equal(profile.displayName, 'blinkuser')
   })
 
   it('requires authentication for profile initialization', async () => {
@@ -117,34 +102,22 @@ describe('profile routes', () => {
     assert.equal(response.status, 401)
   })
 
+  it('does not expose profile photo upload or retrieval routes', async () => {
+    const dependencies = { authenticate: async () => ({ uid: 'user-1' }), profileStore: profileStore() }
+    const upload = await handleRequest(new Request('http://localhost/profile/avatar/upload', { method: 'POST', headers: { Authorization: 'Bearer test-token' } }), env, dependencies)
+    const retrieval = await handleRequest(new Request('http://localhost/profile/avatar', { headers: { Authorization: 'Bearer test-token' } }), env, dependencies)
+
+    assert.equal(upload.status, 404)
+    assert.equal(retrieval.status, 404)
+  })
+
   it('checks and updates usernames through authenticated Worker routes', async () => {
-    const store = profileStore({ uid: 'user-1', username: null, normalizedUsername: null, displayName: 'A user', avatarPath: null, createdAt: 1, updatedAt: 1 })
+    const store = profileStore({ uid: 'user-1', username: null, normalizedUsername: null, displayName: 'user', createdAt: 1, updatedAt: 1 })
     const dependencies = { authenticate: async () => ({ uid: 'user-1' }), profileStore: store }
     const available = await handleRequest(new Request('http://localhost/profile/username/availability?username=New_Name', { headers: { Authorization: 'Bearer test-token' } }), env, dependencies)
     assert.deepEqual(await available.json(), { username: 'new_name', available: true })
     const updated = await handleRequest(new Request('http://localhost/profile/username', { method: 'PATCH', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'new_name' }) }), env, dependencies)
     assert.equal(updated.status, 200)
     assert.equal((await updated.clone().json()).displayName, 'new_name')
-  })
-
-  it('authorizes and confirms an avatar without making storage public', async () => {
-    const store = profileStore({ uid: 'user-1', username: 'blinkuser', normalizedUsername: 'blinkuser', displayName: 'A user', avatarPath: null, createdAt: 1, updatedAt: 1 })
-    const dependencies = { authenticate: async () => ({ uid: 'user-1' }), profileStore: store, avatarStore: avatarStore() }
-    const grant = await handleRequest(new Request('http://localhost/profile/avatar/upload', { method: 'POST', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' }, body: JSON.stringify({ sizeBytes: 4 }) }), env, dependencies)
-    assert.equal(grant.status, 201)
-    const confirmed = await handleRequest(new Request('http://localhost/profile/avatar/confirm', { method: 'POST', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' }, body: JSON.stringify({ objectKey: 'avatars/user-1/avatar-test' }) }), env, dependencies)
-    assert.equal(confirmed.status, 200)
-    assert.equal((await confirmed.json()).avatarPath, 'avatars/user-1/avatar-test')
-    const retrieved = await handleRequest(new Request('http://localhost/profile/avatar', { headers: { Authorization: 'Bearer test-token' } }), env, dependencies)
-    assert.equal(retrieved.status, 200)
-    assert.equal(retrieved.headers.get('Content-Type'), 'image/jpeg')
-  })
-
-  it('adds the requesting origin to the private avatar response', async () => {
-    const store = profileStore({ uid: 'user-1', username: 'blinkuser', normalizedUsername: 'blinkuser', displayName: 'A user', avatarPath: 'avatars/user-1/avatar-test', createdAt: 1, updatedAt: 1 })
-    const dependencies = { authenticate: async () => ({ uid: 'user-1' }), profileStore: store, avatarStore: avatarStore() }
-    const response = await handleRequest(new Request('http://localhost/profile/avatar', { headers: { Authorization: 'Bearer test-token', Origin: 'http://localhost:5173' } }), env, dependencies)
-    assert.equal(response.status, 200)
-    assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173')
   })
 })

@@ -214,11 +214,9 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
           <ul className="composer-friend-list">
             {friends.map((friend) => (
               <li key={friend.uid}>
-                {friend.photoURL
-                  ? <img className="composer-friend-avatar" src={friend.photoURL} alt="" width={44} height={44} />
-                  : <span className="composer-friend-avatar" aria-hidden="true">{friend.displayName.trim().charAt(0).toUpperCase()}</span>}
+                <span className="composer-friend-avatar" aria-hidden="true">{friend.username.trim().charAt(0).toUpperCase()}</span>
                 <span className="composer-friend-copy">
-                  <strong>{friend.displayName}</strong>
+                  <strong>{friend.username}</strong>
                   <small>@{friend.username}</small>
                 </span>
                 <button type="button" className="composer-friend-send" onClick={() => void sendToFriend(friend.uid)} disabled={isBusy}>

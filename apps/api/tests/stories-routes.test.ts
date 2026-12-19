@@ -41,7 +41,7 @@ function createStoryStore(overrides: Partial<StoryStore> = {}): StoryStore {
     createStory: async () => true,
     listStories: async () => [activeStory],
     canViewerAccessStory: async () => true,
-    getPublicProfile: async () => ({ username: 'friend', displayName: 'Friend', photoURL: null }),
+    getPublicProfile: async () => ({ username: 'friend', displayName: 'friend' }),
     updateStoryIfVersion: async () => true,
     hasViewerViewedStory: async () => false,
     recordStoryView: async () => undefined,
@@ -154,7 +154,7 @@ describe('Story Worker routes', () => {
       items: [
         {
           storyId: 'story-1',
-          owner: { username: 'friend', displayName: 'Friend', photoURL: null },
+          owner: { username: 'friend', displayName: 'friend' },
           contentType: 'image/webp',
           createdAt: activeStory.createdAt,
           expiresAt: activeStory.expiresAt,
@@ -163,7 +163,7 @@ describe('Story Worker routes', () => {
         },
         {
           storyId: 'story-2',
-          owner: { username: 'friend', displayName: 'Friend', photoURL: null },
+          owner: { username: 'friend', displayName: 'friend' },
           contentType: 'image/webp',
           createdAt: activeStory.createdAt,
           expiresAt: activeStory.expiresAt,

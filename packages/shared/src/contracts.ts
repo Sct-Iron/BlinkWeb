@@ -137,7 +137,6 @@ export const storyListItemSchema = z.object({
   owner: z.object({
     username: z.string().min(1),
     displayName: z.string().min(1),
-    photoURL: z.string().url().nullable(),
   }).strict(),
   contentType: storyContentTypeSchema,
   createdAt: z.number().int().nonnegative(),
@@ -228,7 +227,6 @@ export const publicProfileSchema = z.object({
   uid: z.string().min(1),
   username: z.string().min(3).max(20),
   displayName: z.string().min(1).max(80),
-  photoURL: z.string().url().nullable(),
   createdAt: z.number().int().nonnegative(),
 }).strict()
 
@@ -236,7 +234,6 @@ export const publicProfileResultSchema = z.object({
   uid: z.string().min(1),
   username: z.string().min(3).max(20),
   displayName: z.string().min(1).max(80),
-  photoURL: z.string().url().nullable(),
 }).strict()
 
 export const userProfileSchema = z.object({
@@ -244,7 +241,6 @@ export const userProfileSchema = z.object({
   username: z.string().min(3).max(20).nullable(),
   normalizedUsername: z.string().min(3).max(20).nullable(),
   displayName: z.string().min(1).max(80),
-  avatarPath: z.string().min(1).nullable(),
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
 }).strict()
@@ -252,24 +248,6 @@ export const userProfileSchema = z.object({
 export const usernameAvailabilityResponseSchema = z.object({
   username: z.string().min(3).max(20),
   available: z.boolean(),
-}).strict()
-
-export const avatarUploadRequestSchema = z.object({
-  sizeBytes: z.number().int().positive().max(5 * 1024 * 1024),
-}).strict()
-
-export const avatarUploadResponseSchema = z.object({
-  objectKey: z.string().min(1),
-  uploadUrl: z.string().url(),
-  expiresIn: z.number().int().positive(),
-}).strict()
-
-export const avatarConfirmRequestSchema = z.object({
-  objectKey: z.string().min(1),
-}).strict()
-
-export const avatarRemoveResponseSchema = z.object({
-  removed: z.literal(true),
 }).strict()
 
 export const usernameDocumentSchema = z.object({
@@ -341,8 +319,6 @@ export type PublicProfile = z.infer<typeof publicProfileSchema>
 export type PublicProfileResult = z.infer<typeof publicProfileResultSchema>
 export type UserProfile = z.infer<typeof userProfileSchema>
 export type UsernameAvailabilityResponse = z.infer<typeof usernameAvailabilityResponseSchema>
-export type AvatarUploadRequest = z.infer<typeof avatarUploadRequestSchema>
-export type AvatarUploadResponse = z.infer<typeof avatarUploadResponseSchema>
 export type UsernameDocument = z.infer<typeof usernameDocumentSchema>
 export type FriendRequestStatus = z.infer<typeof friendRequestStatusSchema>
 export type FriendRequest = z.infer<typeof friendRequestSchema>

@@ -8,8 +8,7 @@
     "FIREBASE_WEB_API_KEY": "AIzaSyBpG3UMH_74j9qNh27Hi6lK6TdRivcFQlg",
     "AUTH_ACTION_CONTINUE_URL": "https://blink-web01.vercel.app/auth",
     "CORS_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,https://blink-web01.vercel.app",
-    "SUPABASE_STORAGE_BUCKET": "blink-media",
-    "SUPABASE_AVATAR_BUCKET": "blink-avatars"
+    "SUPABASE_STORAGE_BUCKET": "blink-media"
   },
   "triggers": {
     "crons": ["*/5 * * * *"]

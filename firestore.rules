@@ -42,14 +42,14 @@ service cloud.firestore {
     }
 
     function validProfile(profile) {
-      return profile.keys().hasOnly(['uid', 'username', 'normalizedUsername', 'avatarPath', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+      return profile.keys().hasOnly(['uid', 'username', 'normalizedUsername', 'displayName', 'createdAt', 'updatedAt'])
         && profile.uid is string
         && (profile.username is string || profile.username == null)
         && (profile.normalizedUsername is string || profile.normalizedUsername == null)
         && profile.displayName is string
         && profile.displayName.size() >= 1
         && profile.displayName.size() <= 80
-        && (profile.photoURL is string || profile.photoURL == null)
+        && (profile.username == null || profile.displayName == profile.username)
         && profile.createdAt is timestamp
         && profile.updatedAt is timestamp;
     }

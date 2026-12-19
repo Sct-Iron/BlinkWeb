@@ -116,7 +116,6 @@ These are non-negotiable rules for the implementation:
 users/{uid}
   username: string
   displayName: string
-  photoURL: string | null
   createdAt: Timestamp
 
 usernames/{normalizedUsername}
