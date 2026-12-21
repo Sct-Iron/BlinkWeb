@@ -55,9 +55,8 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
         {state === 'requesting' && <p className="camera-starting" role="status">Starting your camera…</p>}
         {state === 'live' && (
           <>
-            <span className="camera-live-chip"><i />LIVE</span>
-            <button type="button" className="camera-stop workspace-icon-button" onClick={stop} aria-label="Stop camera">
-              <WorkspaceIcon name="stop" size={20} />
+            <button type="button" className="camera-close workspace-icon-button" onClick={stop} aria-label="Close camera" title="Close camera">
+              <WorkspaceIcon name="x" size={20} />
             </button>
           </>
         )}

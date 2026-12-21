@@ -7,6 +7,7 @@ import { InboxPanel } from '../features/inbox/InboxPanel'
 import { RelationshipPanel } from '../features/friends/RelationshipPanel'
 import { StoryPanel } from '../features/stories/StoryPanel'
 import { UserProfilePanel } from '../features/auth/UserProfilePanel'
+import { SuccessToast } from '../components/ui/SuccessToast'
 
 interface AuthenticatedContentProps {
   user: User
@@ -19,6 +20,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   const [immersive, setImmersive] = useState(false)
   const [storyImmersive, setStoryImmersive] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [successNotice, setSuccessNotice] = useState<{ id: string; message: string } | null>(null)
 
   useEffect(() => {
     setMe({ username })
@@ -30,23 +32,34 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
     }))
   }, [])
   const handleUnreadCountChange = useCallback((count: number) => setUnreadCount(count), [])
+  const showSuccess = useCallback((message: string) => {
+    setSuccessNotice({ id: crypto.randomUUID(), message })
+  }, [])
+  const handleStoryPublished = useCallback(() => showSuccess('Your story has been posted successfully.'), [showSuccess])
+  const dismissSuccess = useCallback((id: string) => {
+    setSuccessNotice((current) => current?.id === id ? null : current)
+  }, [])
 
   return (
-    <AppShell
-      me={me}
-      initialTab="camera"
-      immersive={immersive}
-      storyImmersive={storyImmersive}
-      unreadCount={unreadCount}
-      camera={<BlinkComposer user={user} onImmersiveChange={setImmersive} />}
-      stories={(layout) => (
-        <div className={`workspace-feature-slot workspace-stories-${layout}`}>
-          <StoryPanel user={user} username={me.username} onImmersiveChange={setStoryImmersive} />
-        </div>
-      )}
-      inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} /></div>}
-      friends={<div className="workspace-feature-slot"><RelationshipPanel user={user} /></div>}
-      profile={<div className="workspace-feature-slot"><UserProfilePanel user={user} onProfileChange={handleProfileChange} /></div>}
-    />
+    <>
+      <AppShell
+        me={me}
+        initialTab="camera"
+        immersive={immersive}
+        storyImmersive={storyImmersive}
+        unreadCount={unreadCount}
+        onStoryPublished={handleStoryPublished}
+        camera={<BlinkComposer user={user} onImmersiveChange={setImmersive} onSuccess={showSuccess} />}
+        stories={(layout, onStoryPublished) => (
+          <div className={`workspace-feature-slot workspace-stories-${layout}`}>
+            <StoryPanel user={user} username={me.username} onImmersiveChange={setStoryImmersive} onPublished={onStoryPublished} />
+          </div>
+        )}
+        inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} /></div>}
+        friends={<div className="workspace-feature-slot"><RelationshipPanel user={user} /></div>}
+        profile={<div className="workspace-feature-slot"><UserProfilePanel user={user} onProfileChange={handleProfileChange} /></div>}
+      />
+      <SuccessToast notice={successNotice} onDismiss={dismissSuccess} />
+    </>
   )
 }

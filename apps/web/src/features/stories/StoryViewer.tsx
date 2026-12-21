@@ -79,6 +79,7 @@ export function StoryViewer({
   const [position, setPosition] = useState<StoryPosition>({ groupIndex: initialGroupIndex, storyIndex: initialStoryIndex })
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [hasCachedMedia, setHasCachedMedia] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
@@ -113,8 +114,11 @@ export function StoryViewer({
     }
 
     const requestId = ++requestIdRef.current
+    const mediaKey = queryKeys.storyMedia(user.uid, story.storyId)
+    const cachedMedia = queryClient.getQueryData<Blob>(mediaKey)
     positionRef.current = next
     setPosition(next)
+    setHasCachedMedia(Boolean(cachedMedia))
     setImageUrl(null)
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
     objectUrlRef.current = null
@@ -124,15 +128,22 @@ export function StoryViewer({
     setIsPaused(false)
     elapsedMsRef.current = 0
 
+    let preparedObjectUrl: string | null = null
     try {
       if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
-      const mediaKey = queryKeys.storyMedia(user.uid, story.storyId)
-      const cachedMedia = queryClient.getQueryData<Blob>(mediaKey)
       let blob: Blob
       if (cachedMedia) {
+        // Create and decode the object URL while the server rechecks access. This
+        // removes Blob-to-image work from the critical path after authorization.
+        preparedObjectUrl = URL.createObjectURL(cachedMedia)
+        const image = new Image()
+        image.src = preparedObjectUrl
+        const imageReady = image.decode().catch(() => undefined)
         try {
-          await reauthorizeStoryImage(user, story.storyId)
+          await Promise.all([reauthorizeStoryImage(user, story.storyId), imageReady])
         } catch (error) {
+          URL.revokeObjectURL(preparedObjectUrl)
+          preparedObjectUrl = null
           queryClient.removeQueries({ queryKey: mediaKey, exact: true })
           throw error
         }
@@ -150,12 +161,17 @@ export function StoryViewer({
           gcTime: Math.max(1, story.expiresAt - Date.now()),
         })
       }
-      if (requestId !== requestIdRef.current) return
-      const objectUrl = URL.createObjectURL(blob)
+      if (requestId !== requestIdRef.current) {
+        if (preparedObjectUrl) URL.revokeObjectURL(preparedObjectUrl)
+        return
+      }
+      const objectUrl = preparedObjectUrl ?? URL.createObjectURL(blob)
+      preparedObjectUrl = null
       objectUrlRef.current = objectUrl
       setImageUrl(objectUrl)
       viewedRef.current(story.storyId)
     } catch (error) {
+      if (preparedObjectUrl) URL.revokeObjectURL(preparedObjectUrl)
       if (requestId !== requestIdRef.current) return
       if (error instanceof StoryUnavailableError) {
         unavailableStoriesRef.current.add(story.storyId)
@@ -355,7 +371,11 @@ export function StoryViewer({
         </>
       )}
 
-      {isLoading && <p className="workspace-story-viewer-message" role="status">Loading Story...</p>}
+      {isLoading && (
+        <p className="workspace-story-viewer-message" role="status">
+          {hasCachedMedia ? 'Checking access to cached Story...' : 'Loading Story...'}
+        </p>
+      )}
       {errorMessage && (
         <p className="workspace-story-viewer-message workspace-story-viewer-error" role="alert">{errorMessage}</p>
       )}

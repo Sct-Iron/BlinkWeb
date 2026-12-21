@@ -40,7 +40,7 @@
   aspect-ratio: 3 / 4;
   max-height: calc(100dvh - 150px);
   overflow: hidden;
-  background: repeating-linear-gradient(-45deg, #0f1d22 0 14px, #12232a 14px 28px);
+  background: #171a1b;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%);
 }
 .workspace-app .camera-preview {
@@ -91,33 +91,14 @@
   border-radius: 0;
   font-size: 0.78rem;
 }
-.workspace-app .camera-live-chip {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  color: var(--on-teal);
-  background: var(--teal-hi);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
-.workspace-app .camera-live-chip i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #d62e2e;
-  animation: workspace-blink 1.2s ease-in-out infinite;
-}
-.workspace-app .camera-stop {
+.workspace-app .camera-close {
   position: absolute;
   z-index: 3;
   top: 10px;
   right: 10px;
+  color: #fff;
+  background: rgba(16, 20, 20, 0.42);
+  backdrop-filter: blur(10px);
 }
 .workspace-app .camera-starting {
   position: absolute;
@@ -146,7 +127,8 @@
   min-height: 52px;
   padding: 0;
   color: var(--text);
-  background: rgba(16, 29, 34, 0.9);
+  background: rgba(16, 20, 20, 0.42);
+  backdrop-filter: blur(10px);
   clip-path: none;
 }
 .workspace-app .camera-controls button[aria-label='Switch camera'] {

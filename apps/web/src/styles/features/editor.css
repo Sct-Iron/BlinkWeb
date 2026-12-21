@@ -28,7 +28,7 @@
   max-width: 100%;
   max-height: min(56dvh, 620px);
   margin: auto;
-  background: #0b161a;
+  background: #111516;
   touch-action: none;
   cursor: crosshair;
 }
@@ -173,7 +173,7 @@
     gap: 8px;
     padding: 6px 0;
     border: 1px solid var(--line);
-    background: #162d34;
+    background: var(--raised);
   }
   .workspace-mobile .editor-colors legend {
     display: grid;
@@ -232,12 +232,6 @@
   .workspace-mobile .editor-actions button {
     width: 100%;
     min-height: 52px;
-  }
-  .workspace-mobile .editor-actions .workspace-button-ghost {
-    clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
-  }
-  .workspace-mobile .editor-actions .editor-done {
-    clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
   }
   .workspace-app .editor-actions {
     display: grid;

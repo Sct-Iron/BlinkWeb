@@ -45,7 +45,7 @@
   right: 16px;
 }
 .workspace-app .stories-actions button {
-  min-height: 40px;
+  min-height: 44px;
 }
 .workspace-app .stories-actions button:disabled {
   opacity: 0.55;

@@ -21,18 +21,26 @@ const CanvasEditor = lazy(async () => {
 interface BlinkComposerProps {
   user: User
   onImmersiveChange?: (immersive: boolean) => void
+  onSuccess: (message: string) => void
 }
 
-export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
-  const [image, setImage] = useState<File | null>(null)
+type ComposerFlow =
+  | { screen: 'camera' }
+  | { screen: 'editing'; source: File }
+  | {
+      screen: 'sharing'
+      image: File
+      previewUrl: string
+      blinkKey: string
+      storyKey: string
+      friendPickerOpen: boolean
+    }
+
+export function BlinkComposer({ user, onImmersiveChange, onSuccess }: BlinkComposerProps) {
+  const [flow, setFlow] = useState<ComposerFlow>({ screen: 'camera' })
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
-  const [isFriendSendOpen, setIsFriendSendOpen] = useState(false)
-  const [isCameraOpen, setIsCameraOpen] = useState(true)
-  const [editorSource, setEditorSource] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null)
-  const [storyIdempotencyKey, setStoryIdempotencyKey] = useState<string | null>(null)
+  const [durationSeconds, setDurationSeconds] = useState(5)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const client = useQueryClient()
   const friendsQuery = useQuery(friendsQueryOptions(user))
@@ -42,55 +50,30 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
   })
   const friends = useMemo(() => friendProfileQueries.flatMap((query) => query.data ? [query.data] : []), [friendProfileQueries])
   const areFriendsLoading = friendsQuery.isLoading || friendProfileQueries.some((query) => query.isLoading)
+  const previewUrl = flow.screen === 'sharing' ? flow.previewUrl : null
+
+  useEffect(() => () => {
+    if (previewUrl) revokeImagePreviewUrl(previewUrl)
+  }, [previewUrl])
+
+  useEffect(() => {
+    onImmersiveChange?.(flow.screen !== 'camera')
+  }, [flow.screen, onImmersiveChange])
 
   async function loadFriends() {
     await client.invalidateQueries({ queryKey: queryKeys.friends(user.uid) })
     await friendsQuery.refetch()
   }
 
-  useEffect(() => {
-    return () => {
-      if (previewUrl) revokeImagePreviewUrl(previewUrl)
-    }
-  }, [previewUrl])
-
-  useEffect(() => {
-    onImmersiveChange?.(Boolean(editorSource || image || isFriendSendOpen))
-  }, [editorSource, image, isFriendSendOpen, onImmersiveChange])
-
-  function selectImage(nextImage: File | null) {
-    setPreviewUrl(null)
-    setImage(null)
-    setIdempotencyKey(null)
-    setStoryIdempotencyKey(null)
-    setIsFriendSendOpen(false)
-
-    if (!nextImage) return
-    const validationError = validateImageFile(nextImage)
+  function openEditor(source: File | null) {
+    if (!source) return
+    const validationError = validateImageFile(source)
     if (validationError) {
       setMessage(validationError)
       return
     }
-
-    setImage(nextImage)
-    setPreviewUrl(createImagePreviewUrl(nextImage))
-    setIdempotencyKey(crypto.randomUUID())
-    setStoryIdempotencyKey(crypto.randomUUID())
     setMessage('')
-  }
-
-  function openEditor(nextImage: File | null) {
-    if (!nextImage) return
-    const validationError = validateImageFile(nextImage)
-    if (validationError) {
-      setMessage(validationError)
-      return
-    }
-
-    selectImage(null)
-    setEditorSource(nextImage)
-    setIsCameraOpen(false)
-    setMessage('')
+    setFlow({ screen: 'editing', source })
   }
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
@@ -99,30 +82,35 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
     openEditor(file)
   }
 
-  function discardImage() {
-    selectImage(null)
-    setEditorSource(null)
+  function discardDraft() {
+    setMessage('')
+    setFlow({ screen: 'camera' })
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   function handleEditorDone(result: EditorResult) {
     const extension = result.type === 'image/webp' ? 'webp' : 'jpg'
-    const editedFile = new File([result.blob], `blink-${Date.now()}.${extension}`, { type: result.type })
-    setEditorSource(null)
-    selectImage(editedFile)
+    const editedImage = new File([result.blob], `blink-${Date.now()}.${extension}`, { type: result.type })
+    setFlow({
+      screen: 'sharing',
+      image: editedImage,
+      previewUrl: createImagePreviewUrl(editedImage),
+      blinkKey: crypto.randomUUID(),
+      storyKey: crypto.randomUUID(),
+      friendPickerOpen: false,
+    })
+    setMessage('')
   }
 
   async function handlePostToStory() {
-    if (!image || !storyIdempotencyKey) {
-      setMessage('Choose and edit a photo first.')
-      return
-    }
-
+    if (flow.screen !== 'sharing') return
     setIsBusy(true)
     setMessage('')
     try {
-      await createStory(user, image, storyIdempotencyKey)
-      setMessage('Story posted. It will expire after 24 hours.')
+      await createStory(user, flow.image, flow.storyKey)
+      setFlow({ screen: 'camera' })
+      onSuccess('Your story has been posted successfully.')
+      void client.invalidateQueries({ queryKey: queryKeys.stories(user.uid) })
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Story could not be posted.')
     } finally {
@@ -131,24 +119,27 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
   }
 
   async function sendToFriend(friendUid: string) {
-    if (!image || !idempotencyKey) {
-      setMessage('Choose and edit a photo first.')
+    if (flow.screen !== 'sharing') return
+    const friend = friends.find((candidate) => candidate.uid === friendUid)
+    if (!friend) {
+      setMessage('That friend is no longer available. Refresh your friends and try again.')
       return
     }
 
     setIsBusy(true)
     setMessage('')
     try {
-      const result = await createBlink(user, {
-        image,
+      await createBlink(user, {
+        image: flow.image,
         recipientId: friendUid,
-        durationSeconds: 5,
-        idempotencyKey,
+        durationSeconds,
+        idempotencyKey: flow.blinkKey,
       })
-      setMessage(`Blink ${result.blinkId} was created.`)
-      selectImage(null)
+      setFlow({ screen: 'camera' })
+      onSuccess(`Blink has been sent to '${friend.username}'`)
+      void client.invalidateQueries({ queryKey: queryKeys.inbox(user.uid) })
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Blink creation failed.')
+      setMessage(error instanceof Error ? error.message : 'Blink could not be sent.')
     } finally {
       setIsBusy(false)
     }
@@ -157,23 +148,22 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
   return (
     <section className="composer-panel" aria-labelledby="composer-title">
       <h2 id="composer-title">Send a Blink</h2>
-      {isCameraOpen ? (
+
+      {flow.screen === 'camera' && (
         <Suspense fallback={<p className="status-message" role="status">Loading camera...</p>}>
           <CameraPanel
             onCaptured={openEditor}
-            onChooseFile={() => {
-              setIsCameraOpen(false)
-              fileInputRef.current?.click()
-            }}
+            onChooseFile={() => fileInputRef.current?.click()}
           />
         </Suspense>
-      ) : editorSource ? (
-        <Suspense fallback={<p className="status-message" role="status">Loading image editor...</p>}>
-          <CanvasEditor source={editorSource} onDone={handleEditorDone} onDiscard={discardImage} />
-        </Suspense>
-      ) : (
-        <button type="button" onClick={() => setIsCameraOpen(true)} disabled={isBusy}>Use camera</button>
       )}
+
+      {flow.screen === 'editing' && (
+        <Suspense fallback={<p className="status-message" role="status">Loading image editor...</p>}>
+          <CanvasEditor source={flow.source} onDone={handleEditorDone} onDiscard={discardDraft} />
+        </Suspense>
+      )}
+
       <input
         ref={fileInputRef}
         type="file"
@@ -183,63 +173,75 @@ export function BlinkComposer({ user, onImmersiveChange }: BlinkComposerProps) {
         aria-label="Choose a photo for your Blink"
         hidden
       />
-      {!editorSource && image && <form>
-        <div className="composer-heading">
-          <button type="button" className="composer-back" onClick={discardImage} disabled={isBusy} aria-label="Discard photo and go back">
-            <WorkspaceIcon name="back" size={20} />
-          </button>
-          <h2>Send to</h2>
-        </div>
-        {previewUrl && (
-          <div className="composer-preview-wrap">
-            <img className="composer-preview" src={previewUrl} alt="Selected Blink preview" />
-            <button type="button" onClick={discardImage} disabled={isBusy}>
-              Discard photo
+
+      {flow.screen === 'sharing' && (
+        <form>
+          <div className="composer-heading">
+            <h2>Send to</h2>
+          </div>
+          <div className="composer-preview-section">
+            <div className="composer-preview-wrap">
+              <img className="composer-preview" src={flow.previewUrl} alt="Selected Blink preview" />
+            </div>
+            <button type="button" className="composer-discard" onClick={discardDraft} disabled={isBusy}>Discard photo</button>
+          </div>
+          <label className="composer-timer">
+            <span>How long should your friend see it?</span>
+            <select
+              value={durationSeconds}
+              onChange={(event) => setDurationSeconds(Number(event.target.value))}
+              disabled={isBusy}
+            >
+              {Array.from({ length: 10 }, (_, index) => index + 1).map((seconds) => (
+                <option key={seconds} value={seconds}>{seconds} {seconds === 1 ? 'second' : 'seconds'}</option>
+              ))}
+            </select>
+          </label>
+          <div className="destination-actions" aria-label="Choose where to share this photo">
+            <button type="button" onClick={() => void handlePostToStory()} disabled={isBusy}>
+              {isBusy ? 'Working...' : 'Post to Story'}
+            </button>
+            <button type="button" onClick={() => setFlow({ ...flow, friendPickerOpen: true })} disabled={isBusy}>
+              Send to a friend
             </button>
           </div>
-        )}
-        <div className="destination-actions" aria-label="Choose where to share this photo">
-          <button type="button" onClick={() => void handlePostToStory()} disabled={isBusy || !image}>
-            {isBusy ? 'Working...' : 'Post to Story'}
-          </button>
-          <span>or</span>
-          <button type="button" onClick={() => setIsFriendSendOpen(true)} disabled={isBusy || !image}>
-            Send to a friend
-          </button>
-        </div>
-        {isFriendSendOpen && <div className="friend-send-options">
-          <h3>Or send to a friend</h3>
-          {friendsQuery.isError && <p className="status-message" role="alert">Your friends could not be loaded. Refresh and try again.</p>}
-          {!areFriendsLoading && !friendsQuery.isError && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
-          <ul className="composer-friend-list">
-            {friends.map((friend) => (
-              <li key={friend.uid}>
-                <span className="composer-friend-avatar" aria-hidden="true">{friend.username.trim().charAt(0).toUpperCase()}</span>
-                <span className="composer-friend-copy">
-                  <strong>{friend.username}</strong>
-                  <small>@{friend.username}</small>
-                </span>
-                <button type="button" className="composer-friend-send" onClick={() => void sendToFriend(friend.uid)} disabled={isBusy}>
-                  <WorkspaceIcon name="send" size={16} />Send
-                </button>
-              </li>
-            ))}
-          </ul>
-          {areFriendsLoading && <p className="status-message">Loading friends...</p>}
-          <button
-            type="button"
-            className={`workspace-icon-button workspace-tilt-on-hover${areFriendsLoading ? ' is-spinning' : ''}`}
-            onClick={() => void loadFriends()}
-            disabled={areFriendsLoading || isBusy}
-            aria-label="Refresh friends"
-            title="Refresh friends"
-          >
-            <WorkspaceIcon name="refresh" size={18} />
-          </button>
-        </div>}
-      </form>}
-      {message && <p className="status-message" role="status">{message}</p>}
+
+          {flow.friendPickerOpen && (
+            <div className="friend-send-options">
+              <h3>Choose a friend</h3>
+              {friendsQuery.isError && <p className="status-message" role="alert">Your friends could not be loaded. Refresh and try again.</p>}
+              {!areFriendsLoading && !friendsQuery.isError && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
+              <ul className="composer-friend-list">
+                {friends.map((friend) => (
+                  <li key={friend.uid}>
+                    <span className="composer-friend-avatar" aria-hidden="true">{friend.displayName.trim().charAt(0).toUpperCase() || '?'}</span>
+                    <span className="composer-friend-copy">
+                      <strong>{friend.displayName}</strong>
+                      <small>@{friend.username}</small>
+                    </span>
+                    <button type="button" className="composer-friend-send" onClick={() => void sendToFriend(friend.uid)} disabled={isBusy}>
+                      <WorkspaceIcon name="send" size={16} />Send
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {areFriendsLoading && <p className="status-message">Loading friends...</p>}
+              <button
+                type="button"
+                className={`workspace-icon-button workspace-tilt-on-hover${areFriendsLoading ? ' is-spinning' : ''}`}
+                onClick={() => void loadFriends()}
+                disabled={areFriendsLoading || isBusy}
+                aria-label="Refresh friends"
+                title="Refresh friends"
+              >
+                <WorkspaceIcon name="refresh" size={18} />
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+
+      {message && <p className="status-message" role="alert">{message}</p>}
     </section>
   )
 }
-import '../../styles/features/composer.css'

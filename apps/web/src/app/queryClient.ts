@@ -19,6 +19,9 @@ export const queryClient = new QueryClient({
   },
 })
 
+export const storiesFeedStaleTime = Infinity
+export const storiesFeedGcTime = 24 * 60 * 60_000
+
 export const queryKeys = {
   inbox: (uid: string) => ['inbox', uid] as const,
   relationships: (uid: string) => ['relationships', uid] as const,

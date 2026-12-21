@@ -20,6 +20,7 @@ interface StoryPanelProps {
   user: User
   username: string
   onImmersiveChange?: (immersive: boolean) => void
+  onPublished?: () => void
 }
 
 interface StoryViewerState {
@@ -44,11 +45,12 @@ function firstUnviewedIndex(group: StoryGroup): number {
   return index < 0 ? 0 : index
 }
 
-export function StoryPanel({ user, username, onImmersiveChange }: StoryPanelProps) {
+export function StoryPanel({ user, username, onImmersiveChange, onPublished }: StoryPanelProps) {
   const client = useQueryClient()
   const storiesQuery = useStoriesQuery(user)
   const storyMutations = useStoryMutations(user)
-  const items = storiesQuery.data?.items ?? emptyStoryItems
+  const now = Date.now()
+  const items = (storiesQuery.data?.items ?? emptyStoryItems).filter((story) => story.expiresAt > now)
   const [viewer, setViewer] = useState<StoryViewerState | null>(null)
   const [editorSource, setEditorSource] = useState<File | null>(null)
   const [editedImage, setEditedImage] = useState<File | null>(null)
@@ -108,7 +110,7 @@ export function StoryPanel({ user, username, onImmersiveChange }: StoryPanelProp
     try {
       await storyMutations.create.mutateAsync({ file: editedImage, idempotencyKey: crypto.randomUUID() })
       setEditedImage(null)
-      setMessage('Story posted. It will expire after 24 hours.')
+      onPublished?.()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Story could not be posted.')
     } finally {

@@ -11,7 +11,8 @@ export interface WorkspaceMe {
 interface AppShellProps {
   me: WorkspaceMe
   camera: ReactNode
-  stories: (layout: 'row' | 'grid') => ReactNode
+  stories: (layout: 'row' | 'grid', onStoryPublished: () => void) => ReactNode
+  onStoryPublished: () => void
   inbox: ReactNode
   friends: ReactNode
   profile: ReactNode
@@ -131,20 +132,18 @@ function DesktopShell({ props }: { props: AppShellProps }) {
       data-immersive={props.immersive || undefined}
       data-story-immersive={storyImmersive || undefined}
     >
-      <div className="workspace-dots" aria-hidden="true" />
       <Sidebar
         me={props.me}
         tab={side}
         setTab={setSide}
         unreadCount={props.unreadCount}
-        stories={<div className="workspace-feature-slot workspace-stories-row">{props.stories('row')}</div>}
+        stories={<div className="workspace-feature-slot workspace-stories-row">{props.stories('row', props.onStoryPublished)}</div>}
         inbox={props.inbox}
         friends={props.friends}
         onProfile={() => setPickedView('profile')}
         profileActive={view === 'profile'}
       />
       <main className="workspace-stage">
-        <div className="workspace-slab" aria-hidden="true" />
         <div className="workspace-stage-inner">
           {view === 'profile' ? (
             <>
@@ -167,12 +166,16 @@ function DesktopShell({ props }: { props: AppShellProps }) {
 
 function MobileShell({ props }: { props: AppShellProps }) {
   const [tab, setTab] = useState<WorkspaceTab>(props.initialTab ?? 'camera')
+  const storyContent = props.stories('grid', () => {
+    setTab('camera')
+    props.onStoryPublished()
+  })
   const content = props.storyImmersive
-    ? props.stories('grid')
+    ? storyContent
     : props.immersive || tab === 'camera'
       ? props.camera
       : tab === 'stories'
-        ? props.stories('grid')
+        ? storyContent
         : tab === 'inbox'
           ? props.inbox
           : tab === 'friends'
@@ -181,7 +184,6 @@ function MobileShell({ props }: { props: AppShellProps }) {
 
   return (
     <div className="workspace-app workspace-mobile" data-tab={tab} data-immersive={props.immersive || props.storyImmersive || undefined}>
-      <div className="workspace-dots" aria-hidden="true" />
       {!props.immersive && !props.storyImmersive && (
         <header className="workspace-topbar">
           <div className="workspace-badge"><BlinkLogo /></div>

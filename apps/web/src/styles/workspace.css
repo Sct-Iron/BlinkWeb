@@ -1,8 +1,8 @@
 .workspace-app {
-  --bg: #101d22;
-  --surface: #192b31;
-  --raised: #22383e;
-  --line: #30464b;
+  --bg: #171a1b;
+  --surface: #202526;
+  --raised: #2a3031;
+  --line: #394143;
   --text: #f0f7f8;
   --muted: #a8bec2;
   --teal: #20b9c9;
@@ -39,15 +39,6 @@
   outline: 3px solid var(--teal-hi);
   outline-offset: 3px;
 }
-.workspace-dots {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image: radial-gradient(#1b3037 1.6px, transparent 1.7px);
-  background-size: 14px 14px;
-  animation: workspace-background-drift 18s linear infinite;
-}
 .workspace-screen-reader-only {
   position: absolute;
   width: 1px;
@@ -77,26 +68,28 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: 9px;
+  min-height: 46px;
   padding: 0 16px;
   overflow: hidden;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
   color: var(--on-teal);
   background: var(--teal-hi);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
-  transition: color 0.25s;
+  transition: color 0.2s, background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 .workspace-app .workspace-icon-button {
   width: 44px;
   min-width: 44px;
   height: 44px;
   padding: 0;
+  border-radius: 50%;
   color: var(--text);
   background: var(--raised);
 }
@@ -117,8 +110,10 @@
   inset: 0;
   background: var(--deep);
   content: '';
-  transform: translateX(-125%) skewX(-18deg);
-  transition: transform 0.3s cubic-bezier(0.2, 1, 0.3, 1);
+  border-radius: inherit;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.2s ease;
 }
 .workspace-app .workspace-icon-button:hover:not(:disabled)::before,
 .workspace-app .workspace-button:hover:not(:disabled)::before,
@@ -132,7 +127,7 @@
 .workspace-app .composer-panel button:hover:not(:disabled)::before,
 .workspace-app .editor-panel button:hover:not(:disabled)::before,
 .workspace-app .camera-panel button:hover:not(:disabled)::before {
-  transform: translateX(0) skewX(-18deg);
+  transform: scaleX(1);
 }
 .workspace-app .workspace-icon-button:hover:not(:disabled),
 .workspace-app .workspace-button:hover:not(:disabled),
@@ -152,12 +147,32 @@
   color: var(--danger);
   background: #3a2326;
 }
+.workspace-app .workspace-button:focus-visible,
+.workspace-app .workspace-icon-button:focus-visible,
+.workspace-app .relationship-result button:focus-visible,
+.workspace-app .relationship-list button:focus-visible,
+.workspace-app .inbox-heading > button:focus-visible,
+.workspace-app .stories-actions > button:focus-visible,
+.workspace-app .story-viewer button:focus-visible,
+.workspace-app .story-item > button:last-child:focus-visible,
+.workspace-app .composer-panel button:focus-visible,
+.workspace-app .editor-panel button:focus-visible,
+.workspace-app .camera-panel button:focus-visible {
+  outline: 2px solid var(--teal-hi);
+  outline-offset: 3px;
+}
 .workspace-app button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
 .workspace-app button:disabled::before {
   display: none;
+}
+.workspace-app button:hover {
+  outline: none;
+}
+.workspace-app button:hover:focus-visible {
+  outline: none;
 }
 .workspace-app .workspace-button-small {
   min-height: 40px;
@@ -179,6 +194,7 @@
   height: 44px;
   min-height: 44px;
   padding: 0;
+  border-radius: 50%;
   color: var(--text);
   background: var(--raised);
   clip-path: none;
@@ -222,7 +238,7 @@
   display: flex;
   min-height: 0;
   flex-direction: column;
-  background: rgba(16, 29, 34, 0.96);
+  background: rgba(23, 26, 27, 0.98);
   border-right: 3px solid var(--teal);
 }
 .workspace-sidebar-header {
@@ -346,22 +362,13 @@
   min-width: 0;
   overflow-y: auto;
 }
-.workspace-slab {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--deep);
-  clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
-  opacity: 0.55;
-  animation: workspace-stage-enter 0.8s cubic-bezier(0.2, 0.9, 0.2, 1) both;
-}
 .workspace-stage-inner {
   position: relative;
   display: grid;
   align-content: start;
   justify-items: center;
   gap: 22px;
-  width: min(560px, 100%);
+  width: min(760px, 100%);
   margin: 0 auto;
   padding: 36px 24px 48px;
 }
@@ -428,7 +435,7 @@
   border: 0;
   border-left: 0;
   border-radius: 0;
-  background: rgba(16, 29, 34, 0.94);
+  background: rgba(23, 26, 27, 0.96);
   box-shadow: none;
 }
 .workspace-app .composer-panel,
@@ -510,9 +517,11 @@
   border-left-color: var(--danger);
 }
 .workspace-app .workspace-button-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
+  width: 100%;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
@@ -692,8 +701,26 @@
 .workspace-app .inbox-panel,
 .workspace-app .relationship-panel {
   display: grid;
+  width: 100%;
+  min-width: 0;
   gap: 16px;
   padding: 22px 20px 26px;
+}
+.workspace-app .inbox-list,
+.workspace-app .relationship-list {
+  width: 100%;
+  min-width: 0;
+}
+.workspace-app .inbox-list > li {
+  width: 100%;
+  min-width: 0;
+}
+.workspace-app .destination-actions > button,
+.workspace-app .relationship-actions > button,
+.workspace-app .editor-actions > button {
+  min-height: 46px;
+  justify-content: center;
+  border-radius: 8px;
 }
 .workspace-app .stories-panel[data-editor-open] {
   display: grid;
@@ -725,6 +752,7 @@
 }
 .workspace-sidebar .relationship-list li,
 .workspace-sidebar .inbox-item {
+  width: 100%;
   gap: 8px;
   padding: 9px;
 }
@@ -741,7 +769,7 @@
   width: 100%;
   max-height: 60dvh;
   object-fit: contain;
-  background: #0b161a;
+  background: #111516;
 }
 .workspace-app .viewer-countdown {
   margin: 0;
@@ -810,7 +838,7 @@
   height: calc(68px + env(safe-area-inset-bottom));
   padding: 0 4px env(safe-area-inset-bottom);
   border-top: 3px solid var(--teal);
-  background: #0b161a;
+  background: #111516;
 }
 .workspace-navigation-button {
   position: relative;
@@ -883,11 +911,6 @@
   position: relative;
   min-height: calc(100dvh - 24px);
 }
-@keyframes workspace-background-drift {
-  to {
-    background-position: 140px 70px;
-  }
-}
 @keyframes workspace-spin {
   to {
     transform: rotate(360deg);
@@ -910,14 +933,6 @@
   }
   to {
     opacity: 1;
-    transform: none;
-  }
-}
-@keyframes workspace-stage-enter {
-  from {
-    transform: translateX(60%);
-  }
-  to {
     transform: none;
   }
 }

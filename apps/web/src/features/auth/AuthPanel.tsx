@@ -88,10 +88,10 @@ export function AuthPanel() {
   }
 
   if (isBusy && !user && mode === 'signin') {
-    return <LoadingScreen label="Signing you in" />
+    return <LoadingScreen />
   }
 
-  if (status === 'loading' && !user) return <p className="status-message" role="status">Restoring your session...</p>
+  if (status === 'loading' && !user) return <LoadingScreen />
 
   if (user) {
     if (status === 'needsVerification') {

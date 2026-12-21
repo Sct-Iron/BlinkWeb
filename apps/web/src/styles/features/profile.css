@@ -1,5 +1,6 @@
 .workspace-app .workspace-profile {
   width: 100%;
+  min-width: 0;
 }
 .workspace-app .workspace-profile {
   display: grid;

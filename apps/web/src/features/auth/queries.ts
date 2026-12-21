@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth'
 import type { UserProfile } from '@blinkweb/shared'
 import { createStory, deleteStory, getInbox, getProfile, getStories, updateUsername } from './apiClient'
 import { getPublicProfileByUid } from './usernameSearchService'
-import { queryKeys } from '../../app/queryClient'
+import { queryKeys, storiesFeedGcTime, storiesFeedStaleTime } from '../../app/queryClient'
 import {
   listBlockedUsers,
   listFriends,
@@ -19,15 +19,19 @@ export function useInboxQuery(user: User) {
   })
 }
 
-export function useStoriesQuery(user: User) {
-  return useQuery({
+export function storiesQueryOptions(user: User) {
+  return {
     queryKey: queryKeys.stories(user.uid),
-    queryFn: ({ signal }) => getStories(user, signal),
-    // Keep the feed fresh across ordinary section navigation. The API remains
-    // authoritative; explicit refresh and Story mutations still revalidate it.
-    staleTime: 5 * 60_000,
-    gcTime: 30 * 60_000,
-  })
+    queryFn: ({ signal }: { signal: AbortSignal }) => getStories(user, signal),
+    // Keep the small feed cached for the signed-in session. Explicit refresh,
+    // publishing, and deletion still revalidate; expiration is filtered at render.
+    staleTime: storiesFeedStaleTime,
+    gcTime: storiesFeedGcTime,
+  }
+}
+
+export function useStoriesQuery(user: User) {
+  return useQuery(storiesQueryOptions(user))
 }
 
 export function useProfileQuery(user: User) {

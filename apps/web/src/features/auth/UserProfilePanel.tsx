@@ -71,20 +71,6 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
     }
   }
 
-  async function checkUsername() {
-    setAvailability('checking')
-    setMessage('')
-    setMessageIsError(false)
-    try {
-      const result = await checkUsernameAvailability(user, normalizedUsername)
-      setAvailability(result.available ? 'available' : 'taken')
-    } catch (error) {
-      setAvailability('invalid')
-      setMessage(friendlyProfileError(error))
-      setMessageIsError(true)
-    }
-  }
-
   async function handleSignOut() {
     setIsBusy(true)
     setMessage('')
@@ -142,9 +128,6 @@ export function UserProfilePanel({ user, onProfileChange }: UserProfilePanelProp
                   : ''}
         </p>
         <div className="workspace-button-row">
-          <button type="button" className="workspace-button workspace-button-ghost" onClick={() => void checkUsername()} disabled={profileQuery.isLoading || isBusy || !isValidUsername || !usernameChanged || availability === 'checking'}>
-            <span><WorkspaceIcon name="search" size={16} />Check username</span>
-          </button>
           <button type="button" className="workspace-button workspace-button-primary" onClick={() => void saveUsername()} disabled={profileQuery.isLoading || isBusy || !isValidUsername || !usernameChanged || availability !== 'available'}>
             <span><WorkspaceIcon name="check" size={16} />{isBusy ? 'Saving…' : 'Save username'}</span>
           </button>

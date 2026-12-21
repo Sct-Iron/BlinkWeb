@@ -36,7 +36,7 @@ function Workspace() {
 
   if (status === 'needsUsername' && user) return <AuthPanel />
   if (status === 'ready' && user) {
-    return <Suspense fallback={<LoadingScreen label="Loading your workspace" />}><AuthenticatedContent key={user.uid} user={user} /></Suspense>
+    return <Suspense fallback={<LoadingScreen />}><AuthenticatedContent key={user.uid} user={user} /></Suspense>
   }
   return <AuthPanel />
 }
@@ -51,16 +51,16 @@ function AuthenticatedApp() {
   }, [navigate, pathname, status, user])
 
   if (pathname === '/auth') {
-    if (status === 'loading' && !user) return <LoadingScreen label="Restoring your session" />
+    if (status === 'loading' && !user) return <LoadingScreen />
     return <AuthPanel />
   }
 
   if (pathname === '/app') {
-    if (status === 'loading' && !user) return <LoadingScreen label="Restoring your session" />
-    return user ? <Workspace /> : <LoadingScreen label="Taking you to sign in" />
+    if (status === 'loading' && !user) return <LoadingScreen />
+    return user ? <Workspace /> : <LoadingScreen />
   }
 
-  return <Suspense fallback={<LoadingScreen label="Loading BlinkWeb" />}><LandingPage /></Suspense>
+  return <Suspense fallback={<LoadingScreen />}><LandingPage /></Suspense>
 }
 
 export function App() {

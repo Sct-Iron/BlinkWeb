@@ -2,7 +2,6 @@ import { useId } from 'react'
 import './loading.css'
 
 export interface LoadingScreenProps {
-  label?: string
   fullScreen?: boolean
 }
 
@@ -47,17 +46,13 @@ function LoaderMark() {
   )
 }
 
-export function LoadingScreen({ label = 'Getting things ready', fullScreen = true }: LoadingScreenProps) {
+export function LoadingScreen({ fullScreen = true }: LoadingScreenProps) {
   return (
     <div className={fullScreen ? 'ld ld-full' : 'ld'} role="status" aria-live="polite" aria-busy="true">
-      <span className="ld-sr">{`Loading. ${label}.`}</span>
+      <span className="ld-sr">Loading.</span>
       <div className="ld-dots" aria-hidden="true" />
       <div className="ld-band ld-band-bright" aria-hidden="true" />
       <div className="ld-band ld-band-deep" aria-hidden="true" />
-      <svg className="ld-star" viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M50 0L61 39L100 50L61 61L50 100L39 61L0 50L39 39Z" />
-      </svg>
-
       <div className="ld-center" aria-hidden="true">
         <div className="ld-card"><LoaderMark /></div>
         <p className="ld-word">
@@ -66,7 +61,6 @@ export function LoadingScreen({ label = 'Getting things ready', fullScreen = tru
           ))}
         </p>
         <div className="ld-bar"><i /></div>
-        <p className="ld-label">{label}</p>
       </div>
     </div>
   )
