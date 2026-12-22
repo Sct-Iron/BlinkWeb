@@ -15,31 +15,39 @@ export function fitWithin(width: number, height: number, maxSide: number): Dimen
   }
 }
 
-export function normalizePoint(x: number, y: number, bounds: DOMRect): NormalizedPoint {
-  return {
-    x: Math.min(1, Math.max(0, (x - bounds.left) / bounds.width)),
-    y: Math.min(1, Math.max(0, (y - bounds.top) / bounds.height)),
-  }
-}
-
-export function normalizeCoverPoint(
+export function normalizeContainPoint(
   x: number,
   y: number,
   bounds: DOMRect,
   imageWidth: number,
   imageHeight: number,
-): NormalizedPoint {
-  const point = normalizePoint(x, y, bounds)
+): NormalizedPoint | null {
   const viewportRatio = bounds.width / bounds.height
   const imageRatio = imageWidth / imageHeight
+  let contentLeft = bounds.left
+  let contentTop = bounds.top
+  let contentWidth = bounds.width
+  let contentHeight = bounds.height
 
   if (imageRatio > viewportRatio) {
-    const visibleWidth = viewportRatio / imageRatio
-    return { x: (1 - visibleWidth) / 2 + point.x * visibleWidth, y: point.y }
+    contentHeight = bounds.width / imageRatio
+    contentTop += (bounds.height - contentHeight) / 2
+  } else {
+    contentWidth = bounds.height * imageRatio
+    contentLeft += (bounds.width - contentWidth) / 2
   }
 
-  const visibleHeight = imageRatio / viewportRatio
-  return { x: point.x, y: (1 - visibleHeight) / 2 + point.y * visibleHeight }
+  if (
+    x < contentLeft
+    || x > contentLeft + contentWidth
+    || y < contentTop
+    || y > contentTop + contentHeight
+  ) return null
+
+  return {
+    x: (x - contentLeft) / contentWidth,
+    y: (y - contentTop) / contentHeight,
+  }
 }
 
 export function denormalizePoint(point: NormalizedPoint, width: number, height: number): { x: number; y: number } {

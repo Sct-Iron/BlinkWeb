@@ -51,6 +51,8 @@
   min-height: 0;
   object-fit: cover;
   opacity: 0;
+  /* Rear camera stays in source orientation. */
+  transform: none;
   transition: opacity 0.3s;
 }
 .workspace-app .camera-state-live .camera-preview {

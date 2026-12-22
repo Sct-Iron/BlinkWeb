@@ -34,7 +34,7 @@
   max-width: none;
   max-height: none;
   margin: 0;
-  object-fit: cover;
+  object-fit: contain;
   background: #000;
   touch-action: none;
   cursor: default;

@@ -169,7 +169,6 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess }: BlinkCompo
         ref={fileInputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-        capture="environment"
         onChange={handleImageChange}
         aria-label="Choose a photo for your Blink"
         hidden

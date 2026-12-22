@@ -4,7 +4,7 @@ import type { NormalizedPoint } from '../types.ts'
 interface DrawingCallbacks {
   onCommit: (points: NormalizedPoint[]) => void
   onPreview?: (points: NormalizedPoint[]) => void
-  pointFromEvent: (event: PointerEvent<HTMLCanvasElement>) => NormalizedPoint
+  pointFromEvent: (event: PointerEvent<HTMLCanvasElement>) => NormalizedPoint | null
 }
 
 export interface DrawingHandlers {
@@ -21,15 +21,19 @@ export function useDrawing({ onCommit, onPreview, pointFromEvent }: DrawingCallb
 
   const onPointerDown = useCallback((event: PointerEvent<HTMLCanvasElement>) => {
     if (activePointerRef.current !== null) return
+    const point = pointFromEvent(event)
+    if (!point) return
     activePointerRef.current = event.pointerId
-    pointsRef.current = [pointFromEvent(event)]
+    pointsRef.current = [point]
     event.currentTarget.setPointerCapture(event.pointerId)
     onPreview?.(pointsRef.current)
   }, [onPreview, pointFromEvent])
 
   const onPointerMove = useCallback((event: PointerEvent<HTMLCanvasElement>) => {
     if (activePointerRef.current !== event.pointerId) return
-    pointsRef.current.push(pointFromEvent(event))
+    const point = pointFromEvent(event)
+    if (!point) return
+    pointsRef.current.push(point)
     if (frameRef.current === null) {
       frameRef.current = window.requestAnimationFrame(() => {
         frameRef.current = null

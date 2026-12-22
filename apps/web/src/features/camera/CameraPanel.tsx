@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useCamera } from './useCamera'
 import { validateImageFile } from './image'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
@@ -12,6 +12,7 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
   const {
     videoRef,
     state,
+    facingMode,
     error,
     start,
     stop,
@@ -19,6 +20,20 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
     capture,
   } = useCamera()
   const [message, setMessage] = useState('')
+  const autoStartedRef = useRef(false)
+
+  useEffect(() => {
+    let active = true
+    void navigator.permissions?.query({ name: 'camera' as PermissionName }).then((permission) => {
+      if (!active || permission.state !== 'granted' || autoStartedRef.current) return
+      autoStartedRef.current = true
+      void start()
+    }).catch(() => {
+      // Some browsers do not expose camera permission state. Keep the explicit
+      // Use camera button as the fallback in those browsers.
+    })
+    return () => { active = false }
+  }, [start])
 
   async function handleCapture() {
     setMessage('')
@@ -42,7 +57,16 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
         <button type="button" className="camera-attachment" onClick={onChooseFile}><WorkspaceIcon name="paperclip" size={18} />Choose a photo</button>
       </div>
       <div className="camera-viewfinder">
-        <video ref={videoRef} className="camera-preview" autoPlay muted playsInline aria-label="Live camera preview" />
+        <video
+          ref={videoRef}
+          className="camera-preview"
+          data-facing-mode={facingMode}
+          style={{ transform: facingMode === 'user' ? 'rotateY(180deg)' : 'none' }}
+          autoPlay
+          muted
+          playsInline
+          aria-label="Live camera preview"
+        />
         {state === 'idle' && (
           <div className="camera-idle">
             <span className="camera-diamond"><WorkspaceIcon name="camera" size={40} /></span>

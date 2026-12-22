@@ -53,12 +53,11 @@ export function StoryPanel({ user, username, onImmersiveChange, onPublished }: S
   const items = (storiesQuery.data?.items ?? emptyStoryItems).filter((story) => story.expiresAt > now)
   const [viewer, setViewer] = useState<StoryViewerState | null>(null)
   const [editorSource, setEditorSource] = useState<File | null>(null)
-  const [editedImage, setEditedImage] = useState<File | null>(null)
   const isLoading = storiesQuery.isLoading
   const [isBusy, setIsBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
-  const editorActive = Boolean(editorSource || editedImage)
+  const editorActive = Boolean(editorSource)
   const viewerActive = viewer !== null
   const updates = useMemo(() => organizeStoryUpdates(items), [items])
   const playbackGroups = useMemo(() => [...updates.recent, ...updates.viewed], [updates.recent, updates.viewed])
@@ -88,31 +87,27 @@ export function StoryPanel({ user, username, onImmersiveChange, onPublished }: S
       return
     }
     setMessage(null)
-    setEditedImage(null)
     setEditorSource(file)
   }
 
   function discardStoryDraft() {
     setEditorSource(null)
-    setEditedImage(null)
   }
 
-  function finishStoryEditing(result: EditorResult) {
-    setEditorSource(null)
-    setEditedImage(editedFile(result))
-    setMessage(null)
-  }
-
-  async function publishStory() {
-    if (!editedImage) return
+  async function finishStoryEditing(result: EditorResult) {
     setIsBusy(true)
     setMessage(null)
     try {
-      await storyMutations.create.mutateAsync({ file: editedImage, idempotencyKey: crypto.randomUUID() })
-      setEditedImage(null)
+      await storyMutations.create.mutateAsync({
+        file: editedFile(result),
+        idempotencyKey: crypto.randomUUID(),
+      })
+      setEditorSource(null)
       onPublished?.()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Story could not be posted.')
+      const detail = error instanceof Error ? error.message : 'Story could not be posted.'
+      setMessage(detail)
+      throw new Error(detail)
     } finally {
       setIsBusy(false)
     }
@@ -186,16 +181,6 @@ export function StoryPanel({ user, username, onImmersiveChange, onPublished }: S
           <PhotoEditor source={editorSource} onDone={finishStoryEditing} onDiscard={discardStoryDraft} />
         </Suspense>
       )}
-      {editedImage && !editorSource && (
-        <div className="story-draft-actions">
-          <p className="status-message">Your edited Story is ready to publish.</p>
-          <div className="destination-actions">
-            <button type="button" onClick={() => void publishStory()} disabled={isBusy}>{isBusy ? 'Posting...' : 'Post to Story'}</button>
-            <button type="button" onClick={discardStoryDraft} disabled={isBusy}>Discard</button>
-          </div>
-        </div>
-      )}
-
       {!viewer && (
         <>
           <div className="stories-actions">
@@ -207,7 +192,7 @@ export function StoryPanel({ user, username, onImmersiveChange, onPublished }: S
           {message && <p className="status-message" role="status">{message}</p>}
           {!message && storiesQuery.isError && !storiesQuery.data && <p className="status-message" role="alert">{storiesQuery.error.message} <button type="button" onClick={() => void loadStories()}>Try again</button></p>}
 
-          {!isLoading && !editorSource && !editedImage && (
+          {!isLoading && !editorSource && (
             <div className="workspace-story-status-list">
               <div className="workspace-story-own-row">
                 <button

@@ -3,7 +3,7 @@ import { editorBrushColors, editorBrushWidth } from '../config.ts'
 import { useDrawing } from '../hooks/useDrawing.ts'
 import { useEditorSession } from '../hooks/useEditorSession.ts'
 import { exportImage } from '../lib/exportImage.ts'
-import { normalizeCoverPoint } from '../lib/geometry.ts'
+import { normalizeContainPoint } from '../lib/geometry.ts'
 import { renderScene } from '../lib/render.ts'
 import type { EditorResult, EditorSource, NormalizedPoint, Scene } from '../types.ts'
 import { CaptionBar } from './CaptionBar.tsx'
@@ -13,7 +13,7 @@ import '../../../styles/features/editor.css'
 
 interface PhotoEditorProps {
   source: EditorSource
-  onDone: (result: EditorResult) => void
+  onDone: (result: EditorResult) => void | Promise<void>
   onDiscard: () => void
 }
 
@@ -86,7 +86,7 @@ function CanvasLayer({ scene, isDrawing, activeColor, onCommit, onPreviewChange 
   const pointFromEvent = useCallback((event: PointerEvent<HTMLCanvasElement>) => {
     const currentScene = sceneRef.current
     const bounds = event.currentTarget.getBoundingClientRect()
-    return normalizeCoverPoint(
+    return normalizeContainPoint(
       event.clientX,
       event.clientY,
       bounds,
@@ -132,7 +132,7 @@ export function PhotoEditor({ source, onDone, onDiscard }: PhotoEditorProps) {
     setIsExporting(true)
     setExportError(null)
     try {
-      onDone(await exportImage(scene))
+      await onDone(await exportImage(scene))
     } catch (error) {
       setExportError(editorErrorMessage(error instanceof Error ? error : null))
     } finally {

@@ -158,8 +158,12 @@ export function useCamera(): UseCameraResult {
       } else {
         throw cameraError('NotReadableError', 'The camera preview is unavailable.')
       }
-      facingModeRef.current = mode
-      setFacingMode(mode)
+      const actualFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode
+      const resolvedMode: CameraFacingMode = actualFacingMode === 'user' || actualFacingMode === 'environment'
+        ? actualFacingMode
+        : mode
+      facingModeRef.current = resolvedMode
+      setFacingMode(resolvedMode)
       setState('live')
     } catch (caughtError) {
       if (!mountedRef.current || requestId !== requestIdRef.current) return
@@ -190,6 +194,8 @@ export function useCamera(): UseCameraResult {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('The camera image could not be prepared.')
 
+    // Draw the source frame directly. The fresh canvas context has its default
+    // identity transform, so the captured photo is not mirrored or flipped.
     context.drawImage(video, 0, 0, canvas.width, canvas.height)
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((result) => {
