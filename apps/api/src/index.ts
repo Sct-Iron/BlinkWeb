@@ -566,7 +566,7 @@ async function listStories(env: Env, viewer: AuthenticatedUser, origin: string |
   }), 200, origin)
 }
 
-async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: string, origin: string | null, dependencies: WorkerDependencies): Promise<Response> {
+async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: string, origin: string | null, dependencies: WorkerDependencies, recordView = true): Promise<Response> {
   const firestore = storyStore(env, dependencies)
   const story = await firestore.getStory(storyId)
   if (!story) return errorResponse('NOT_FOUND', 'Story not found.', 404, origin)
@@ -591,15 +591,17 @@ async function getStoryImage(env: Env, viewer: AuthenticatedUser, storyId: strin
   }
   if (!object) return errorResponse('GONE', 'Story media is no longer available.', 410, origin)
 
-  try {
-    await firestore.recordStoryView(viewer.uid, storyId, Date.now())
-  } catch (error) {
-    console.error('Story view recording failed.', {
-      storyId,
-      viewerId: viewer.uid,
-      reason: error instanceof Error ? error.message : String(error),
-    })
-    return errorResponse('UNAVAILABLE', 'Story view could not be recorded.', 503, origin)
+  if (recordView) {
+    try {
+      await firestore.recordStoryView(viewer.uid, storyId, Date.now())
+    } catch (error) {
+      console.error('Story view recording failed.', {
+        storyId,
+        viewerId: viewer.uid,
+        reason: error instanceof Error ? error.message : String(error),
+      })
+      return errorResponse('UNAVAILABLE', 'Story view could not be recorded.', 503, origin)
+    }
   }
 
   const headers = new Headers({
@@ -847,7 +849,7 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
     if (request.method === 'GET' && storyImageMatch) {
       const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
-      return finish(await getStoryImage(env, user, storyImageMatch[1], origin, dependencies))
+      return finish(await getStoryImage(env, user, storyImageMatch[1], origin, dependencies, url.searchParams.get('preload') !== '1'))
     }
 
     const storyAuthorizationMatch = /^\/stories\/([^/]+)\/authorize-image$/.exec(url.pathname)

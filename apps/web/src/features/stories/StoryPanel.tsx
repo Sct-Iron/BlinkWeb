@@ -11,9 +11,9 @@ import { StoryViewer } from './StoryViewer'
 import { organizeStoryUpdates, timeAgo, type StoryGroup } from './storyGroups'
 import { queryKeys } from '../../app/queryClient'
 
-const CanvasEditor = lazy(async () => {
-  const module = await import('../editor/components/CanvasEditor')
-  return { default: module.CanvasEditor }
+const PhotoEditor = lazy(async () => {
+  const module = await import('../editor/components/PhotoEditor')
+  return { default: module.PhotoEditor }
 })
 
 interface StoryPanelProps {
@@ -183,7 +183,7 @@ export function StoryPanel({ user, username, onImmersiveChange, onPublished }: S
 
       {editorSource && (
         <Suspense fallback={<p className="status-message" role="status">Loading image editor...</p>}>
-          <CanvasEditor source={editorSource} onDone={finishStoryEditing} onDiscard={discardStoryDraft} />
+          <PhotoEditor source={editorSource} onDone={finishStoryEditing} onDiscard={discardStoryDraft} />
         </Suspense>
       )}
       {editedImage && !editorSource && (

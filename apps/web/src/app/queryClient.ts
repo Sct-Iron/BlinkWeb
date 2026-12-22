@@ -19,7 +19,7 @@ export const queryClient = new QueryClient({
   },
 })
 
-export const storiesFeedStaleTime = Infinity
+export const storiesFeedStaleTime = 60_000
 export const storiesFeedGcTime = 24 * 60 * 60_000
 
 export const queryKeys = {

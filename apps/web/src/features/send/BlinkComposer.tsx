@@ -7,15 +7,16 @@ import { createImagePreviewUrl, revokeImagePreviewUrl, validateImageFile } from 
 import type { EditorResult } from '../editor/types'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
 import { queryKeys } from '../../app/queryClient'
+import '../../styles/features/composer.css'
 
 const CameraPanel = lazy(async () => {
   const module = await import('../camera/CameraPanel')
   return { default: module.CameraPanel }
 })
 
-const CanvasEditor = lazy(async () => {
-  const module = await import('../editor/components/CanvasEditor')
-  return { default: module.CanvasEditor }
+const PhotoEditor = lazy(async () => {
+  const module = await import('../editor/components/PhotoEditor')
+  return { default: module.PhotoEditor }
 })
 
 interface BlinkComposerProps {
@@ -160,7 +161,7 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess }: BlinkCompo
 
       {flow.screen === 'editing' && (
         <Suspense fallback={<p className="status-message" role="status">Loading image editor...</p>}>
-          <CanvasEditor source={flow.source} onDone={handleEditorDone} onDiscard={discardDraft} />
+          <PhotoEditor source={flow.source} onDone={handleEditorDone} onDiscard={discardDraft} />
         </Suspense>
       )}
 

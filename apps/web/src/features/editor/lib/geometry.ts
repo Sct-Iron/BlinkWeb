@@ -22,6 +22,26 @@ export function normalizePoint(x: number, y: number, bounds: DOMRect): Normalize
   }
 }
 
+export function normalizeCoverPoint(
+  x: number,
+  y: number,
+  bounds: DOMRect,
+  imageWidth: number,
+  imageHeight: number,
+): NormalizedPoint {
+  const point = normalizePoint(x, y, bounds)
+  const viewportRatio = bounds.width / bounds.height
+  const imageRatio = imageWidth / imageHeight
+
+  if (imageRatio > viewportRatio) {
+    const visibleWidth = viewportRatio / imageRatio
+    return { x: (1 - visibleWidth) / 2 + point.x * visibleWidth, y: point.y }
+  }
+
+  const visibleHeight = imageRatio / viewportRatio
+  return { x: point.x, y: (1 - visibleHeight) / 2 + point.y * visibleHeight }
+}
+
 export function denormalizePoint(point: NormalizedPoint, width: number, height: number): { x: number; y: number } {
   return { x: point.x * width, y: point.y * height }
 }

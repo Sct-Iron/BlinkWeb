@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { maxEditorInputBytes, maxEditorInputPixels } from '../src/features/editor/config.ts'
 import { EditorError } from '../src/features/editor/errors.ts'
-import { denormalizePoint, fitWithin } from '../src/features/editor/lib/geometry.ts'
+import { denormalizePoint, fitWithin, normalizeCoverPoint } from '../src/features/editor/lib/geometry.ts'
 import { wrapCaption } from '../src/features/editor/lib/render.ts'
 import { validateBitmapDimensions, validateEditorBlob } from '../src/features/editor/lib/validate.ts'
 
@@ -53,6 +53,18 @@ describe('editor foundations', () => {
 
   it('converts normalized points back to export coordinates', () => {
     assert.deepEqual(denormalizePoint({ x: 0.25, y: 0.5 }, 800, 600), { x: 200, y: 300 })
+  })
+
+  it('maps cover-preview points into the visible portion of a landscape image', () => {
+    const bounds = { left: 0, top: 0, width: 400, height: 800 } as DOMRect
+    assert.deepEqual(normalizeCoverPoint(0, 400, bounds, 1600, 900), { x: 0.359375, y: 0.5 })
+    assert.deepEqual(normalizeCoverPoint(400, 400, bounds, 1600, 900), { x: 0.640625, y: 0.5 })
+  })
+
+  it('maps cover-preview points into the visible portion of a portrait image', () => {
+    const bounds = { left: 0, top: 0, width: 800, height: 400 } as DOMRect
+    assert.deepEqual(normalizeCoverPoint(400, 0, bounds, 900, 1600), { x: 0.5, y: 0.359375 })
+    assert.deepEqual(normalizeCoverPoint(400, 400, bounds, 900, 1600), { x: 0.5, y: 0.640625 })
   })
 
   it('wraps captions and keeps them within the line limit', () => {

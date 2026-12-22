@@ -1,3 +1,5 @@
-# Editor
+# Photo editor
 
-Canvas editing, captions, brush strokes, and image export will live here.
+The full-screen editor supports captions and freehand drawing on photos. Drawing
+colors and the caption remain local to the editor session; the exported image
+preserves the original image dimensions and editor content.

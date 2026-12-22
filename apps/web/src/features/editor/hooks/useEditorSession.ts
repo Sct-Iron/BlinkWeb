@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useReducer } from 'react'
-import { editorBrushColors, editorBrushWidth } from '../config.ts'
+import { useCallback, useEffect, useMemo, useReducer } from 'react'
+import { editorBrushWidth } from '../config.ts'
 import { EditorError } from '../errors.ts'
 import { decodeEditorSource } from '../lib/decode.ts'
 import type { EditorSource, NormalizedPoint, Scene, Stroke } from '../types.ts'
@@ -11,7 +11,6 @@ export interface EditorSessionState {
   base: ImageBitmap | null
   strokes: Stroke[]
   caption: string
-  brushColor: string
   error: EditorError | null
 }
 
@@ -20,8 +19,7 @@ type EditorAction =
   | { type: 'ready'; base: ImageBitmap }
   | { type: 'error'; error: EditorError }
   | { type: 'setCaption'; caption: string }
-  | { type: 'setBrushColor'; color: string }
-  | { type: 'commitStroke'; points: NormalizedPoint[] }
+  | { type: 'commitStroke'; points: NormalizedPoint[]; color: string }
   | { type: 'undo' }
 
 const initialState: EditorSessionState = {
@@ -29,7 +27,6 @@ const initialState: EditorSessionState = {
   base: null,
   strokes: [],
   caption: '',
-  brushColor: editorBrushColors[0],
   error: null,
 }
 
@@ -43,13 +40,11 @@ function reducer(state: EditorSessionState, action: EditorAction): EditorSession
       return { ...state, status: 'error', base: null, strokes: [], error: action.error }
     case 'setCaption':
       return { ...state, caption: action.caption }
-    case 'setBrushColor':
-      return { ...state, brushColor: action.color }
     case 'commitStroke':
       if (action.points.length === 0) return state
       return {
         ...state,
-        strokes: [...state.strokes, { color: state.brushColor, width: editorBrushWidth, points: action.points }],
+        strokes: [...state.strokes, { color: action.color, width: editorBrushWidth, points: action.points }],
       }
     case 'undo':
       return state.strokes.length === 0
@@ -67,8 +62,7 @@ export interface EditorSessionResult {
   state: EditorSessionState
   scene: Scene | null
   setCaption: (caption: string) => void
-  setBrushColor: (color: string) => void
-  commitStroke: (points: NormalizedPoint[]) => void
+  commitStroke: (points: NormalizedPoint[], color: string) => void
   undo: () => void
 }
 
@@ -100,14 +94,14 @@ export function useEditorSession(source: EditorSource): EditorSessionResult {
   }, [source])
 
   const setCaption = useCallback((caption: string) => dispatch({ type: 'setCaption', caption }), [])
-  const setBrushColor = useCallback((color: string) => dispatch({ type: 'setBrushColor', color }), [])
-  const commitStroke = useCallback((points: NormalizedPoint[]) => dispatch({ type: 'commitStroke', points }), [])
+  const commitStroke = useCallback((points: NormalizedPoint[], color: string) => dispatch({ type: 'commitStroke', points, color }), [])
   const undo = useCallback(() => dispatch({ type: 'undo' }), [])
 
-  const scene = state.base
-    ? { base: state.base, strokes: state.strokes, caption: state.caption }
-    : null
+  const scene = useMemo(
+    () => state.base ? { base: state.base, strokes: state.strokes, caption: state.caption } : null,
+    [state.base, state.strokes, state.caption],
+  )
 
-  return { state, scene, setCaption, setBrushColor, commitStroke, undo }
+  return { state, scene, setCaption, commitStroke, undo }
 }
 

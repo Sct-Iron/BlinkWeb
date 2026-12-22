@@ -163,9 +163,10 @@ export class StoryUnavailableError extends Error {
   }
 }
 
-export async function getStoryImage(user: User, storyId: string): Promise<Blob> {
+export async function getStoryImage(user: User, storyId: string, preload = false): Promise<Blob> {
   const token = await user.getIdToken()
-  const response = await fetch(`${apiBaseUrl}/stories/${encodeURIComponent(storyId)}/image`, {
+  const preloadQuery = preload ? '?preload=1' : ''
+  const response = await fetch(`${apiBaseUrl}/stories/${encodeURIComponent(storyId)}/image${preloadQuery}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
 
@@ -204,7 +205,7 @@ export async function claimBlink(user: User, blinkId: string) {
     headers: { Authorization: `Bearer ${token}` },
   })
 
-  if (!response.ok) throw new Error(`Blink claim failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Blink claim failed.')
   return claimResponseSchema.parse(await response.json())
 }
 
@@ -217,7 +218,7 @@ export async function getBlinkImage(user: User, blinkId: string, imageToken: str
     },
   })
 
-  if (!response.ok) throw new Error(`Blink image could not be loaded (status ${response.status}).`)
+  if (!response.ok) throw await apiError(response, 'Blink image could not be loaded.')
   return response.blob()
 }
 
@@ -232,7 +233,7 @@ export async function acknowledgeBlink(user: User, blinkId: string, imageToken: 
     body: JSON.stringify({ imageToken }),
   })
 
-  if (!response.ok) throw new Error(`Blink could not be opened (status ${response.status}).`)
+  if (!response.ok) throw await apiError(response, 'Blink could not be opened.')
   return ackResponseSchema.parse(await response.json())
 }
 
@@ -247,6 +248,6 @@ export async function closeBlink(user: User, blinkId: string, imageToken: string
     body: JSON.stringify({ imageToken }),
   })
 
-  if (!response.ok) throw new Error(`Blink could not be closed (status ${response.status}).`)
+  if (!response.ok) throw await apiError(response, 'Blink could not be closed.')
   return closeResponseSchema.parse(await response.json())
 }

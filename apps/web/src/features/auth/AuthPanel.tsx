@@ -15,6 +15,49 @@ const UsernameSetup = lazy(async () => {
 
 type AuthMode = 'signin' | 'signup' | 'reset'
 
+function ProfileRecovery({
+  user,
+  message,
+  isBusy,
+  onRetry,
+  onSignOut,
+}: {
+  user: NonNullable<ReturnType<typeof useAuth>['user']>
+  message: string
+  isBusy: boolean
+  onRetry: () => void
+  onSignOut: () => void
+}) {
+  return (
+    <div className="auth-page">
+      <div className="auth-dots" aria-hidden="true" />
+      <div className="auth-slab auth-slab-deep" aria-hidden="true" />
+      <div className="auth-slab auth-slab-bright" aria-hidden="true" />
+      <div className="auth-badge"><BlinkLogo /></div>
+      <main className="auth-stage">
+        <div className="auth-art" aria-hidden="true">
+          <p className="auth-art-line">Back</p>
+          <p className="auth-art-line auth-art-line-2">soon</p>
+        </div>
+        <div className="auth-card-wrap">
+          <section className="auth-card" role="alert">
+            <h1>One moment</h1>
+            <p className="auth-sub">We signed you in, but could not finish loading your Blink profile.</p>
+            <p className="auth-alert">{message}</p>
+            <button type="button" className="auth-submit" disabled={isBusy} onClick={onRetry}>
+              {isBusy ? 'Trying again...' : 'Try again'}
+            </button>
+            <button type="button" className="auth-link auth-back" disabled={isBusy} onClick={onSignOut}>
+              Sign out and use a different account
+            </button>
+            <p className="auth-fine">Signed in as {user.email ?? 'your account'}.</p>
+          </section>
+        </div>
+      </main>
+    </div>
+  )
+}
+
 const copy: Record<AuthMode, { title: string; subtitle: string; action: string; art: [string, string] }> = {
   signin: { title: 'Welcome back', subtitle: 'Sign in to share a moment with your friends.', action: 'Sign in', art: ['Welcome', 'back'] },
   signup: { title: 'Create your account', subtitle: 'Start sharing photos that do not stick around.', action: 'Create account', art: ['Join the', 'moment'] },
@@ -91,9 +134,21 @@ export function AuthPanel() {
     return <LoadingScreen />
   }
 
-  if (status === 'loading' && !user) return <LoadingScreen />
+  if (status === 'loading') return <LoadingScreen />
 
   if (user) {
+    if (status === 'profileError') {
+      return (
+        <ProfileRecovery
+          user={user}
+          message={message || error || 'Your profile could not be loaded. Please try again.'}
+          isBusy={isBusy}
+          onRetry={() => void run(refreshProfile)}
+          onSignOut={() => void run(signOut)}
+        />
+      )
+    }
+
     if (status === 'needsVerification') {
       return (
         <div className="auth-page">

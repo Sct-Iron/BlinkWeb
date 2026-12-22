@@ -68,7 +68,7 @@
   object-fit: contain;
 }
 
-.workspace-app .composer-discard {
+.workspace-app .composer-panel form .composer-discard {
   justify-self: end;
   width: auto;
   min-height: 42px;
@@ -80,7 +80,7 @@
   font-weight: 650;
 }
 
-.workspace-app .composer-discard:hover:not(:disabled) {
+.workspace-app .composer-panel form .composer-discard:hover:not(:disabled) {
   border-color: transparent;
   color: var(--danger);
   background: rgba(255, 180, 171, 0.08);

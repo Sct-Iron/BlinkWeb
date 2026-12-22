@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Trash2, X } from 'lucide-react'
+import { LoaderCircle, Trash2, X } from 'lucide-react'
 import type { User } from 'firebase/auth'
 import type { StoryListItem } from '@blinkweb/shared'
 import { getStoryImage, reauthorizeStoryImage, StoryUnavailableError } from '../auth/apiClient'
 import { queryKeys } from '../../app/queryClient'
 import { timeAgo, type StoryGroup } from './storyGroups'
+import { deleteCachedStoryMedia, getCachedStoryMedia, setCachedStoryMedia } from './storyMediaCache'
 
 const storyDurationMs = 5_000
 const holdPauseDelayMs = 180
@@ -79,7 +80,6 @@ export function StoryViewer({
   const [position, setPosition] = useState<StoryPosition>({ groupIndex: initialGroupIndex, storyIndex: initialStoryIndex })
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [hasCachedMedia, setHasCachedMedia] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
@@ -115,10 +115,9 @@ export function StoryViewer({
 
     const requestId = ++requestIdRef.current
     const mediaKey = queryKeys.storyMedia(user.uid, story.storyId)
-    const cachedMedia = queryClient.getQueryData<Blob>(mediaKey)
+    const memoryCachedMedia = queryClient.getQueryData<Blob>(mediaKey)
     positionRef.current = next
     setPosition(next)
-    setHasCachedMedia(Boolean(cachedMedia))
     setImageUrl(null)
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
     objectUrlRef.current = null
@@ -129,24 +128,21 @@ export function StoryViewer({
     elapsedMsRef.current = 0
 
     let preparedObjectUrl: string | null = null
+    let cameFromCache = false
     try {
       if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
       let blob: Blob
+      const cachedMedia = memoryCachedMedia ?? await getCachedStoryMedia(user.uid, story.storyId)
       if (cachedMedia) {
-        // Create and decode the object URL while the server rechecks access. This
-        // removes Blob-to-image work from the critical path after authorization.
+        cameFromCache = true
+        queryClient.setQueryData(mediaKey, cachedMedia)
+        // The authenticated feed already checked this Story's access on app
+        // entry. Decode cached bytes immediately instead of waiting on another
+        // per-Story access round trip.
         preparedObjectUrl = URL.createObjectURL(cachedMedia)
         const image = new Image()
         image.src = preparedObjectUrl
-        const imageReady = image.decode().catch(() => undefined)
-        try {
-          await Promise.all([reauthorizeStoryImage(user, story.storyId), imageReady])
-        } catch (error) {
-          URL.revokeObjectURL(preparedObjectUrl)
-          preparedObjectUrl = null
-          queryClient.removeQueries({ queryKey: mediaKey, exact: true })
-          throw error
-        }
+        await image.decode().catch(() => undefined)
         if (story.expiresAt <= Date.now()) throw new StoryUnavailableError()
         blob = cachedMedia
       } else {
@@ -160,6 +156,7 @@ export function StoryViewer({
           staleTime: Infinity,
           gcTime: Math.max(1, story.expiresAt - Date.now()),
         })
+        void setCachedStoryMedia(user.uid, story.storyId, blob, story.expiresAt)
       }
       if (requestId !== requestIdRef.current) {
         if (preparedObjectUrl) URL.revokeObjectURL(preparedObjectUrl)
@@ -170,10 +167,18 @@ export function StoryViewer({
       objectUrlRef.current = objectUrl
       setImageUrl(objectUrl)
       viewedRef.current(story.storyId)
+      // Keep the existing server-side viewed state in sync without holding the
+      // image behind this request. Feed authorization is the display gate.
+      if (cameFromCache) {
+        void reauthorizeStoryImage(user, story.storyId).catch((error) => {
+          if (error instanceof StoryUnavailableError) void deleteCachedStoryMedia(user.uid, story.storyId)
+        })
+      }
     } catch (error) {
       if (preparedObjectUrl) URL.revokeObjectURL(preparedObjectUrl)
       if (requestId !== requestIdRef.current) return
       if (error instanceof StoryUnavailableError) {
+        void deleteCachedStoryMedia(user.uid, story.storyId)
         unavailableStoriesRef.current.add(story.storyId)
         unavailableRef.current(story.storyId)
         const nextPositionToPlay = nextPositionInSequence(sequenceGroups, next, unavailableStoriesRef.current)
@@ -266,6 +271,31 @@ export function StoryViewer({
 
   const currentGroup = sequenceGroups[position.groupIndex]
   const currentStory = currentGroup?.stories[position.storyIndex]
+
+  // Warm at most the next Story. The Worker validates access for this request
+  // but does not mark a preloaded Story as viewed; opening it still reauthorizes.
+  useEffect(() => {
+    if (!imageUrl || !currentStory || !navigator.onLine) return
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (connection?.saveData || connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g') return
+    const next = nextPositionInSequence(sequenceGroups, position, unavailableStoriesRef.current)
+    const nextStory = next && sequenceGroups[next.groupIndex]?.stories[next.storyIndex]
+    if (!nextStory || nextStory.expiresAt <= Date.now()) return
+    const nextKey = queryKeys.storyMedia(user.uid, nextStory.storyId)
+    if (queryClient.getQueryData(nextKey)) return
+    let cancelled = false
+    void queryClient.fetchQuery({
+      queryKey: nextKey,
+      queryFn: () => getStoryImage(user, nextStory.storyId, true),
+      staleTime: Infinity,
+      gcTime: Math.max(1, nextStory.expiresAt - Date.now()),
+    }).then((blob) => {
+      if (!cancelled && nextStory.expiresAt > Date.now()) {
+        void setCachedStoryMedia(user.uid, nextStory.storyId, blob, nextStory.expiresAt)
+      }
+    }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [currentStory, imageUrl, position, queryClient, sequenceGroups, user])
 
   function beginHold(event: PointerEvent<HTMLButtonElement>) {
     if (!imageUrl || isLoading || (event.pointerType === 'mouse' && event.button !== 0)) return
@@ -372,9 +402,10 @@ export function StoryViewer({
       )}
 
       {isLoading && (
-        <p className="workspace-story-viewer-message" role="status">
-          {hasCachedMedia ? 'Checking access to cached Story...' : 'Loading Story...'}
-        </p>
+        <div className="workspace-story-viewer-loader" role="status" aria-label="Loading Story">
+          <span className="workspace-story-viewer-loader-text">Loading Story</span>
+          <LoaderCircle size={30} strokeWidth={2.5} aria-hidden="true" />
+        </div>
       )}
       {errorMessage && (
         <p className="workspace-story-viewer-message workspace-story-viewer-error" role="alert">{errorMessage}</p>

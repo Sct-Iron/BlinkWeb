@@ -1,10 +1,10 @@
 import { useCallback, useRef, type PointerEvent } from 'react'
-import { normalizePoint } from '../lib/geometry.ts'
 import type { NormalizedPoint } from '../types.ts'
 
 interface DrawingCallbacks {
   onCommit: (points: NormalizedPoint[]) => void
   onPreview?: (points: NormalizedPoint[]) => void
+  pointFromEvent: (event: PointerEvent<HTMLCanvasElement>) => NormalizedPoint
 }
 
 export interface DrawingHandlers {
@@ -14,14 +14,10 @@ export interface DrawingHandlers {
   onPointerCancel: (event: PointerEvent<HTMLCanvasElement>) => void
 }
 
-export function useDrawing({ onCommit, onPreview }: DrawingCallbacks): DrawingHandlers {
+export function useDrawing({ onCommit, onPreview, pointFromEvent }: DrawingCallbacks): DrawingHandlers {
   const activePointerRef = useRef<number | null>(null)
   const pointsRef = useRef<NormalizedPoint[]>([])
   const frameRef = useRef<number | null>(null)
-
-  const pointFromEvent = useCallback((event: PointerEvent<HTMLCanvasElement>): NormalizedPoint => {
-    return normalizePoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
-  }, [])
 
   const onPointerDown = useCallback((event: PointerEvent<HTMLCanvasElement>) => {
     if (activePointerRef.current !== null) return

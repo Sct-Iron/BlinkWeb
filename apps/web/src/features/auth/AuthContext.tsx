@@ -6,6 +6,7 @@ import { initializeProfile } from './apiClient'
 import { signOutCurrentUser } from './authService'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authState'
 import { queryClient } from '../../app/queryClient'
+import { clearCachedStoryMediaForUser } from '../stories/storyMediaCache'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(() => isFirebaseConfigured() ? 'loading' : 'signedOut')
@@ -14,18 +15,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const sessionVersionRef = useRef(0)
   const signOutRequestedRef = useRef(false)
+  const previousUidRef = useRef<string | null>(null)
 
   const refreshProfile = useCallback(async () => {
     const currentUser = getFirebaseAuth()?.currentUser
     if (!currentUser) return
     const sessionVersion = sessionVersionRef.current
-    const nextProfile = await initializeProfile(currentUser)
-    if (sessionVersion !== sessionVersionRef.current) return
-    const bootstrap: BootstrapProfile | null = nextProfile.username
-      ? { username: nextProfile.username }
-      : null
-    setProfile(bootstrap)
-    setStatus(bootstrap ? 'ready' : 'needsUsername')
+    setError(null)
+    setStatus('loading')
+    try {
+      const nextProfile = await initializeProfile(currentUser)
+      if (sessionVersion !== sessionVersionRef.current) return
+      const bootstrap: BootstrapProfile | null = nextProfile.username
+        ? { username: nextProfile.username }
+        : null
+      setProfile(bootstrap)
+      setError(null)
+      setStatus(bootstrap ? 'ready' : 'needsUsername')
+    } catch (profileError: unknown) {
+      if (sessionVersion !== sessionVersionRef.current) return
+      setError('Your account profile could not be loaded. Check your connection and try again.')
+      setStatus('profileError')
+      console.error('Profile refresh failed.', { reason: profileError instanceof Error ? profileError.message : String(profileError) })
+      throw profileError
+    }
   }, [])
 
   useEffect(() => {
@@ -37,6 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const unsubscribeAuth = onAuthStateChanged(auth, (nextUser) => {
       if (signOutRequestedRef.current && nextUser) return
+      const previousUid = previousUidRef.current
+      const nextUid = nextUser?.uid ?? null
+      if (previousUid && previousUid !== nextUid) void clearCachedStoryMediaForUser(previousUid)
+      previousUidRef.current = nextUid
       if (!nextUser) signOutRequestedRef.current = false
       if (!nextUser) queryClient.clear()
       const sessionVersion = sessionVersionRef.current + 1
@@ -63,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }).catch((profileError: unknown) => {
         if (sessionVersion !== sessionVersionRef.current) return
         setError('Your account profile could not be loaded. Check your connection and try again.')
+        setStatus('profileError')
         console.error('Profile bootstrap failed.', { reason: profileError instanceof Error ? profileError.message : String(profileError) })
       })
     })
@@ -80,8 +98,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null)
     setError(null)
     queryClient.clear()
+    if (user) void clearCachedStoryMediaForUser(user.uid)
     await signOutCurrentUser()
-  }, [])
+  }, [user])
 
   const refreshVerification = useCallback(async () => {
     const auth = getFirebaseAuth()
@@ -105,7 +124,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(bootstrap)
       setStatus(bootstrap ? 'ready' : 'needsUsername')
     }).catch(() => {
-      if (sessionVersion === sessionVersionRef.current) setError('Your account profile could not be loaded. Check your connection and try again.')
+      if (sessionVersion === sessionVersionRef.current) {
+        setError('Your account profile could not be loaded. Check your connection and try again.')
+        setStatus('profileError')
+      }
     })
     return true
   }, [])

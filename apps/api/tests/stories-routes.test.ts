@@ -209,6 +209,31 @@ describe('Story Worker routes', () => {
     )
   })
 
+  it('allows authorized media preloading without marking an unseen Story as viewed', async () => {
+    let recorded = 0
+    let mediaReads = 0
+    const response = await handleRequest(
+      new Request('http://localhost/stories/story-1/image?preload=1'),
+      env,
+      {
+        authenticate: async () => ({ uid: 'viewer-1' }),
+        storyStore: createStoryStore({ recordStoryView: async () => { recorded += 1 } }),
+        storyMediaStore: {
+          put: async () => undefined,
+          get: async () => {
+            mediaReads += 1
+            return { body: new Response(new Uint8Array([1, 2, 3])).body!, contentType: 'image/webp', contentLength: 3 }
+          },
+          delete: async () => undefined,
+        },
+      },
+    )
+
+    assert.equal(response.status, 200)
+    assert.equal(mediaReads, 1)
+    assert.equal(recorded, 0)
+  })
+
   it('does not record a Story view when access is denied', async () => {
     let viewRecords = 0
     const response = await handleRequest(

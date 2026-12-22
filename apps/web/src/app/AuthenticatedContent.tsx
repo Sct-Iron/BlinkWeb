@@ -8,6 +8,7 @@ import { RelationshipPanel } from '../features/friends/RelationshipPanel'
 import { StoryPanel } from '../features/stories/StoryPanel'
 import { UserProfilePanel } from '../features/auth/UserProfilePanel'
 import { SuccessToast } from '../components/ui/SuccessToast'
+import { useStoriesQuery } from '../features/auth/queries'
 
 interface AuthenticatedContentProps {
   user: User
@@ -15,6 +16,9 @@ interface AuthenticatedContentProps {
 
 export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   const { profile } = useAuth()
+  // The authenticated feed is the session's initial Story-access check. The
+  // Stories panel observes the same query and reuses its cached result.
+  useStoriesQuery(user)
   const username = profile?.username ?? 'you'
   const [me, setMe] = useState({ username })
   const [immersive, setImmersive] = useState(false)

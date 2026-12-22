@@ -4,6 +4,7 @@ import type { UserProfile } from '@blinkweb/shared'
 import { createStory, deleteStory, getInbox, getProfile, getStories, updateUsername } from './apiClient'
 import { getPublicProfileByUid } from './usernameSearchService'
 import { queryKeys, storiesFeedGcTime, storiesFeedStaleTime } from '../../app/queryClient'
+import { deleteCachedStoryMedia, pruneCachedStoryMedia } from '../stories/storyMediaCache'
 import {
   listBlockedUsers,
   listFriends,
@@ -22,11 +23,18 @@ export function useInboxQuery(user: User) {
 export function storiesQueryOptions(user: User) {
   return {
     queryKey: queryKeys.stories(user.uid),
-    queryFn: ({ signal }: { signal: AbortSignal }) => getStories(user, signal),
-    // Keep the small feed cached for the signed-in session. Explicit refresh,
-    // publishing, and deletion still revalidate; expiration is filtered at render.
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const feed = await getStories(user, signal)
+      const activeIds = new Set(feed.items.filter((story) => story.expiresAt > Date.now()).map((story) => story.storyId))
+      void pruneCachedStoryMedia(user.uid, activeIds)
+      return feed
+    },
+    // Cached stories render immediately. Once stale, navigation/focus/reconnect
+    // can refresh in the background without replacing the existing feed UI.
     staleTime: storiesFeedStaleTime,
     gcTime: storiesFeedGcTime,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   }
 }
 
@@ -111,6 +119,7 @@ export function useStoryMutations(user: User) {
     mutationFn: (storyId: string) => deleteStory(user, storyId),
     onSuccess: async (_result, storyId) => {
       client.removeQueries({ queryKey: queryKeys.storyMedia(user.uid, storyId), exact: true })
+      void deleteCachedStoryMedia(user.uid, storyId)
       client.setQueryData<{ items: Array<{ storyId: string }> }>(queryKeys.stories(user.uid), (current) => current
         ? { ...current, items: current.items.filter((story) => story.storyId !== storyId) }
         : current)
