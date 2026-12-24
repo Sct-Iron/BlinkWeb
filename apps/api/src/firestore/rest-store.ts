@@ -317,7 +317,10 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
         authenticationRetried = true
         continue
       }
-      if (!response.ok) throw new Error(`Firestore inbox query failed with ${response.status}.`)
+      if (!response.ok) {
+        const details = (await response.text()).slice(0, 600)
+        throw new Error(`Firestore inbox query failed with ${response.status}: ${details}`)
+      }
 
       const body = await response.json() as unknown
       if (!Array.isArray(body)) throw new Error('Firestore inbox response was invalid.')

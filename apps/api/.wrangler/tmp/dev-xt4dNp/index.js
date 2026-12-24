@@ -23655,7 +23655,10 @@ var FirestoreRestStore = class {
         authenticationRetried = true;
         continue;
       }
-      if (!response.ok) throw new Error(`Firestore inbox query failed with ${response.status}.`);
+      if (!response.ok) {
+        const details = (await response.text()).slice(0, 600);
+        throw new Error(`Firestore inbox query failed with ${response.status}: ${details}`);
+      }
       const body = await response.json();
       if (!Array.isArray(body)) throw new Error("Firestore inbox response was invalid.");
       return body.map((result) => result).map((result) => result.document ? inboxItemFromDocument(result.document) : null).filter((item) => item !== null && item.recipientId === recipientId);
@@ -29025,8 +29028,16 @@ async function cleanupStories(env, now = Date.now()) {
 }
 __name(cleanupStories, "cleanupStories");
 async function getInbox(env, user, origin) {
-  const items = await createFirestoreStore(env).listInbox(user.uid);
-  return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin);
+  try {
+    const items = await createFirestoreStore(env).listInbox(user.uid);
+    return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin);
+  } catch (error62) {
+    console.error("Inbox lookup failed.", {
+      userId: user.uid,
+      reason: error62 instanceof Error ? error62.message : String(error62)
+    });
+    return errorResponse("INBOX_UNAVAILABLE", "Your Inbox is temporarily unavailable.", 503, origin);
+  }
 }
 __name(getInbox, "getInbox");
 async function handleRequest(request, env, dependencies = {}) {

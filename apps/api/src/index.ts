@@ -744,8 +744,16 @@ export async function cleanupStories(env: Env, now = Date.now()): Promise<void> 
 }
 
 async function getInbox(env: Env, user: AuthenticatedUser, origin: string | null): Promise<Response> {
-  const items = await createFirestoreStore(env).listInbox(user.uid)
-  return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin)
+  try {
+    const items = await createFirestoreStore(env).listInbox(user.uid)
+    return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin)
+  } catch (error) {
+    console.error('Inbox lookup failed.', {
+      userId: user.uid,
+      reason: error instanceof Error ? error.message : String(error),
+    })
+    return errorResponse('INBOX_UNAVAILABLE', 'Your Inbox is temporarily unavailable.', 503, origin)
+  }
 }
 
 export async function handleRequest(request: Request, env: Env, dependencies: WorkerDependencies = {}): Promise<Response> {

@@ -187,6 +187,25 @@ describe('Firestore mirror REST adapter', () => {
     assert.equal(structuredQuery?.limit, 50)
   })
 
+  it('includes Firestore details when the Inbox query is rejected', async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = async (input) => {
+      if (String(input) === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'access-token', expires_in: 3600 }), { status: 200 })
+      }
+      return new Response('{"error":{"message":"The query requires an index. Create it here: https://console.firebase.google.com/example"}}', { status: 400 })
+    }
+
+    try {
+      await assert.rejects(
+        new FirestoreRestStore('project-1', 'inbox@example.com', privateKey()).listInbox('recipient-1'),
+        /Firestore inbox query failed with 400: .*requires an index/,
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
   it('returns a sorted conversation only for reciprocal unblocked friends', async () => {
     const originalFetch = globalThis.fetch
     const queryFields: string[] = []
