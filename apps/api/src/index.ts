@@ -884,7 +884,15 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
         return finish(errorResponse('INVALID_INPUT', 'The conversation identifier is invalid.', 400, origin))
       }
       const friendId = participants.find((participant) => participant !== user.uid)!
-      const items = await createFirestoreStore(env).listConversation(user.uid, friendId)
+      let items
+      try {
+        items = await createFirestoreStore(env).listConversation(user.uid, friendId)
+      } catch (error) {
+        console.error('Conversation history lookup failed.', {
+          reason: error instanceof Error ? error.message : String(error),
+        })
+        return finish(errorResponse('CONVERSATION_UNAVAILABLE', 'Conversation history is temporarily unavailable.', 503, origin))
+      }
       if (items === null) return finish(errorResponse('FORBIDDEN', 'Conversations are only available between friends.', 403, origin))
       return finish(jsonResponse(conversationResponseSchema.parse({ items }), 200, origin))
     }

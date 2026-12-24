@@ -350,7 +350,6 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
           body: JSON.stringify({ structuredQuery: {
             from: [{ collectionId: 'blinks' }],
             where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: userId } } },
-            orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
             limit: 100,
           } }),
         })
@@ -360,7 +359,10 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
           authenticationRetried = true
           continue
         }
-        if (!response.ok) throw new Error(`Firestore conversation query failed with ${response.status}.`)
+        if (!response.ok) {
+          const details = (await response.text()).slice(0, 600)
+          throw new Error(`Firestore conversation query failed with ${response.status}: ${details}`)
+        }
         const body = await response.json() as unknown
         if (!Array.isArray(body)) throw new Error('Firestore conversation response was invalid.')
         return body.map((result) => (result as FirestoreQueryResult).document)

@@ -24,6 +24,12 @@ interface BlinkComposerProps {
   user: User
   onImmersiveChange?: (immersive: boolean) => void
   onSuccess: (message: string) => void
+  onSendFailure?: (attempt: {
+    image: File
+    recipientId: string
+    durationSeconds: number
+    idempotencyKey: string
+  }) => void
   directRecipientId?: string
   directRecipientName?: string
   onClose?: () => void
@@ -41,7 +47,7 @@ type ComposerFlow =
       friendPickerOpen: boolean
     }
 
-export function BlinkComposer({ user, onImmersiveChange, onSuccess, directRecipientId, directRecipientName, onClose }: BlinkComposerProps) {
+export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailure, directRecipientId, directRecipientName, onClose }: BlinkComposerProps) {
   const [flow, setFlow] = useState<ComposerFlow>({ screen: 'camera' })
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
@@ -150,9 +156,18 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, directRecipi
         code: error instanceof ApiRequestError ? error.code : undefined,
         reason: error instanceof Error ? error.message : String(error),
       })
-      setMessage(error instanceof ApiRequestError && error.status === 403
-        ? 'This friend is no longer available. Refresh your friends and try again.'
-        : 'Your Blink could not be sent. Check your connection and try again.')
+      if (onSendFailure) {
+        onSendFailure({
+          image: flow.image,
+          recipientId: friendUid,
+          durationSeconds,
+          idempotencyKey: flow.blinkKey,
+        })
+      } else {
+        setMessage(error instanceof ApiRequestError && error.status === 403
+          ? 'This friend is no longer available. Refresh your friends and try again.'
+          : 'Your Blink could not be sent. Check your connection and try again.')
+      }
     } finally {
       setIsBusy(false)
     }

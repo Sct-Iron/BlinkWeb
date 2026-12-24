@@ -199,10 +199,11 @@ describe('Firestore mirror REST adapter', () => {
 
       if (url.pathname.endsWith(':runQuery')) {
         const body = JSON.parse(String(init?.body)) as {
-          structuredQuery: { where: { fieldFilter: { field: { fieldPath: string } } } }
+          structuredQuery: { where: { fieldFilter: { field: { fieldPath: string } } }; orderBy?: unknown }
         }
         const field = body.structuredQuery.where.fieldFilter.field.fieldPath
         queryFields.push(field)
+        assert.equal(body.structuredQuery.orderBy, undefined)
         const conversationItems = [
           { blinkId: 'sent-to-friend', senderId: 'alice', recipientId: 'bob', status: 'OPENED', createdAt: 1, updatedAt: 8 },
           { blinkId: 'received-from-friend', senderId: 'bob', recipientId: 'alice', status: 'DELIVERED', createdAt: 2, updatedAt: 5 },

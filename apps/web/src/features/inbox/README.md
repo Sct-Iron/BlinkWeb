@@ -6,4 +6,6 @@ On desktop, the Inbox uses a conversation list and active conversation pane. On 
 
 Sending from a conversation opens the existing `BlinkComposer` with a fixed recipient. It continues through the existing camera or upload, editor, preview, and send API. Received Blinks are opened through `BlinkViewer`, which keeps claim, image authorization, acknowledgement, countdown, and close behavior in the existing backend lifecycle.
 
+Thread entries align like messages and show sender-colored delivery or opened states. A failed direct send is retained in component state with its original image and idempotency key so the recipient can retry it from the thread; retry status changes optimistically and returns to failed if the send request fails.
+
 Private query keys include the authenticated user's UID. Inbox data refreshes every 30 seconds while active and inbox/conversation queries refresh on focus and reconnect. Sending or opening a Blink invalidates the affected cache entries. Inbox and Blink delivery data currently use the authenticated Worker REST API; there is no client-side Firestore real-time listener for those records to preserve.

@@ -23681,7 +23681,6 @@ var FirestoreRestStore = class {
           body: JSON.stringify({ structuredQuery: {
             from: [{ collectionId: "blinks" }],
             where: { fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: userId } } },
-            orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
             limit: 100
           } })
         });
@@ -23691,7 +23690,10 @@ var FirestoreRestStore = class {
           authenticationRetried = true;
           continue;
         }
-        if (!response.ok) throw new Error(`Firestore conversation query failed with ${response.status}.`);
+        if (!response.ok) {
+          const details = (await response.text()).slice(0, 600);
+          throw new Error(`Firestore conversation query failed with ${response.status}: ${details}`);
+        }
         const body = await response.json();
         if (!Array.isArray(body)) throw new Error("Firestore conversation response was invalid.");
         return body.map((result) => result.document).filter((document2) => Boolean(document2)).map(inboxItemFromDocument).filter((item) => item !== null && (item.senderId === friendId || item.recipientId === friendId));
@@ -29143,7 +29145,15 @@ async function handleRequest(request, env, dependencies = {}) {
         return finish(errorResponse("INVALID_INPUT", "The conversation identifier is invalid.", 400, origin));
       }
       const friendId = participants.find((participant) => participant !== user.uid);
-      const items = await createFirestoreStore(env).listConversation(user.uid, friendId);
+      let items;
+      try {
+        items = await createFirestoreStore(env).listConversation(user.uid, friendId);
+      } catch (error62) {
+        console.error("Conversation history lookup failed.", {
+          reason: error62 instanceof Error ? error62.message : String(error62)
+        });
+        return finish(errorResponse("CONVERSATION_UNAVAILABLE", "Conversation history is temporarily unavailable.", 503, origin));
+      }
       if (items === null) return finish(errorResponse("FORBIDDEN", "Conversations are only available between friends.", 403, origin));
       return finish(jsonResponse(conversationResponseSchema.parse({ items }), 200, origin));
     }

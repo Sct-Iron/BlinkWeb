@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { Square, TriangleAlert } from 'lucide-react'
 import type { User } from 'firebase/auth'
 import type { InboxItem } from '@blinkweb/shared'
 import { conversationQueryOptions, friendsQueryOptions, publicProfileQueryOptions, useConversationQuery, useInboxQuery } from '../auth/queries'
+import { createBlink } from '../auth/apiClient'
 import { ApiRequestError } from '../auth/api-error'
 import type { UsernameSearchResult } from '../auth/usernameSearchService'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
@@ -10,6 +12,7 @@ import { BlinkViewer } from '../viewer/BlinkViewer'
 import { BlinkComposer } from '../send/BlinkComposer'
 import { queryKeys } from '../../app/queryClient'
 import { mergeConversationItems } from './conversation-utils'
+import '../../styles/features/inbox.css'
 
 interface InboxPanelProps {
   user: User
@@ -19,13 +22,33 @@ interface InboxPanelProps {
 
 const emptyItems: InboxItem[] = []
 
+type BlinkStatus = 'opened' | 'delivered' | 'failed'
+
+interface FailedBlink {
+  localId: string
+  recipientId: string
+  image: File
+  durationSeconds: number
+  idempotencyKey: string
+  createdAt: number
+  status: 'failed' | 'delivered'
+}
+
 function initials(name: string) {
   return name.trim().charAt(0).toUpperCase() || '?'
 }
 
 function activityLabel(timestamp: number | undefined) {
   if (!timestamp) return 'No activity yet'
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(timestamp)
+  const date = new Date(timestamp)
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date)
+
+  if (date.toDateString() === today.toDateString()) return `Today, ${time}`
+  if (date.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date)
 }
 
 function friendlyError(error: unknown, fallback: string) {
@@ -62,6 +85,7 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
   const [selectedBlink, setSelectedBlink] = useState<InboxItem | null>(null)
   const [isComposing, setIsComposing] = useState(false)
   const [search, setSearch] = useState('')
+  const [failedBlinks, setFailedBlinks] = useState<FailedBlink[]>([])
   const activeConversation = useConversationQuery(user, activeFriendId ?? '')
   const activeProfile = activeFriendId ? profiles[activeFriendId] : undefined
   const incomingUnread = inboxItems.filter((item) => item.status === 'DELIVERED').length
@@ -78,6 +102,39 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
       friendsQuery.refetch(),
       client.invalidateQueries({ queryKey: ['conversation', user.uid] }),
     ])
+  }
+
+  async function retryBlink(blink: FailedBlink) {
+    const updatedAt = Date.now()
+    setFailedBlinks((current) => current.map((entry) =>
+      entry.localId === blink.localId ? { ...entry, status: 'delivered', createdAt: updatedAt } : entry))
+    try {
+      await createBlink(user, {
+        image: blink.image,
+        recipientId: blink.recipientId,
+        durationSeconds: blink.durationSeconds,
+        idempotencyKey: blink.idempotencyKey,
+      })
+    } catch (error) {
+      console.error('Blink retry could not be sent.', {
+        status: error instanceof ApiRequestError ? error.status : undefined,
+        code: error instanceof ApiRequestError ? error.code : undefined,
+        reason: error instanceof Error ? error.message : String(error),
+      })
+      setFailedBlinks((current) => current.map((entry) =>
+        entry.localId === blink.localId ? { ...entry, status: 'failed' } : entry))
+      return
+    }
+
+    try {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.inbox(user.uid) }),
+        client.invalidateQueries({ queryKey: queryKeys.conversation(user.uid, blink.recipientId) }),
+      ])
+      setFailedBlinks((current) => current.filter((entry) => entry.localId !== blink.localId))
+    } catch (error) {
+      console.error('Blink was sent, but the conversation could not be refreshed.', error)
+    }
   }
 
   function finishBlink() {
@@ -107,6 +164,16 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
       directRecipientId={activeFriendId}
       directRecipientName={activeProfile?.username}
       onSuccess={(message) => { onSuccess?.(message); setIsComposing(false); refresh() }}
+      onSendFailure={(attempt) => {
+        setFailedBlinks((current) => [...current, {
+          ...attempt,
+          localId: attempt.idempotencyKey,
+          recipientId: attempt.recipientId,
+          createdAt: Date.now(),
+          status: 'failed',
+        }])
+        setIsComposing(false)
+      }}
       onClose={() => setIsComposing(false)}
     />
   }
@@ -116,7 +183,7 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
       <section className="conversation-list-pane" aria-labelledby="inbox-title">
         <header className="conversation-list-heading">
           <div>
-            <p className="conversation-eyebrow">BlinkWeb</p>
+            <p className="conversation-eyebrow">Conversations</p>
             <h2 id="inbox-title">Inbox</h2>
           </div>
           <button
@@ -183,9 +250,9 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
                       </small>
                     </span>
                     <span className="conversation-list-meta">
-                      {latest && <BlinkStatus status={latest.status} />}
-                      {latest?.status === 'DELIVERED' && latest.senderId !== user.uid && <b className="conversation-new">NEW</b>}
-                      <small>{activityLabel(latest?.updatedAt)}</small>
+                      {latest?.status === 'DELIVERED' && latest.senderId !== user.uid
+                        ? <b className="conversation-new">NEW</b>
+                        : <small>{activityLabel(latest?.updatedAt)}</small>}
                     </span>
                     <WorkspaceIcon className="conversation-chevron" name="back" size={16} />
                   </button>
@@ -212,6 +279,8 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
           onBack={() => setActiveFriendId(null)}
           onCompose={() => setIsComposing(true)}
           onOpenBlink={setSelectedBlink}
+          pendingBlinks={failedBlinks.filter((blink) => blink.recipientId === activeFriendId)}
+          onRetryBlink={(blink) => void retryBlink(blink)}
         />
       ) : (
         <section className="conversation-empty-state" aria-label="No conversation selected">
@@ -238,11 +307,11 @@ function ConversationListSkeleton() {
   )
 }
 
-function BlinkStatus({ status }: { status: InboxItem['status'] }) {
-  const opened = status === 'OPENED'
+function BlinkStatus({ status, isMine }: { status: Exclude<BlinkStatus, 'failed'>; isMine: boolean }) {
+  const opened = status === 'opened'
   return (
-    <span className={`conversation-status${opened ? ' is-opened' : ' is-delivered'}`}>
-      <WorkspaceIcon name={opened ? 'eye' : 'send'} size={13} />
+    <span className={`conversation-status-bubble${isMine ? ' is-sent' : ' is-received'}`}>
+      <Square size={12} strokeWidth={2.5} fill={opened ? 'none' : 'currentColor'} aria-hidden="true" />
       {opened ? 'Opened' : 'Delivered'}
     </span>
   )
@@ -261,6 +330,8 @@ function ConversationThread({
   onBack,
   onCompose,
   onOpenBlink,
+  pendingBlinks,
+  onRetryBlink,
 }: {
   user: User
   friendId: string
@@ -274,15 +345,22 @@ function ConversationThread({
   onBack: () => void
   onCompose: () => void
   onOpenBlink: (item: InboxItem) => void
+  pendingBlinks: FailedBlink[]
+  onRetryBlink: (blink: FailedBlink) => void
 }) {
   const historyRef = useRef<HTMLDivElement>(null)
   const chronologicalItems = useMemo(() => [...items].sort((a, b) => a.createdAt - b.createdAt), [items])
+
+  const threadItems = [
+    ...chronologicalItems.map((item) => ({ key: item.blinkId, createdAt: item.createdAt, item, pending: null })),
+    ...pendingBlinks.map((pending) => ({ key: pending.localId, createdAt: pending.createdAt, item: null, pending })),
+  ].sort((left, right) => left.createdAt - right.createdAt)
 
   useEffect(() => {
     if (!isLoading && !isError && historyRef.current) {
       historyRef.current.scrollTop = historyRef.current.scrollHeight
     }
-  }, [chronologicalItems.length, friendId, isError, isLoading])
+  }, [chronologicalItems.length, friendId, isError, isLoading, pendingBlinks.length])
 
   return (
     <section className="conversation-thread" aria-label={`Conversation with ${friendName}`}>
@@ -295,9 +373,6 @@ function ConversationThread({
           <strong>{friendName}</strong>
           <small>@{friendUsername}</small>
         </span>
-        <button type="button" className="conversation-send" onClick={onCompose}>
-          <WorkspaceIcon name="camera" size={17} /> Send a Blink
-        </button>
       </header>
       <div className="conversation-history" aria-label="Blink history" aria-live="polite" ref={historyRef}>
         {isLoading && <ConversationHistorySkeleton />}
@@ -307,28 +382,48 @@ function ConversationThread({
             <button type="button" onClick={onRetry}>Try again</button>
           </div>
         )}
-        {!isLoading && !isError && chronologicalItems.length === 0 && (
-          <p className="conversation-empty">No Blinks here yet. Send one to get things started.</p>
+        {!isLoading && !isError && chronologicalItems.length === 0 && pendingBlinks.length === 0 && (
+          <div className="conversation-history-empty">
+            <span className="conversation-empty-icon"><WorkspaceIcon name="camera" size={22} /></span>
+            <strong>No Blinks shared yet</strong>
+            <p>Send the first one whenever you’re ready.</p>
+          </div>
         )}
-        {chronologicalItems.map((item) => {
-          const isMine = item.senderId === user.uid
-          const canOpen = !isMine && item.status === 'DELIVERED'
+        {threadItems.map(({ key, item, pending }) => {
+          const isMine = pending !== null || item?.senderId === user.uid
+          const status = pending?.status ?? (item?.status === 'OPENED' ? 'opened' : 'delivered')
+          const canOpen = item !== null && !isMine && item.status === 'DELIVERED'
           return (
-            <button
-              key={item.blinkId}
-              type="button"
-              className={`conversation-blink${isMine ? ' conversation-blink-sent' : ' conversation-blink-received'}`}
-              onClick={() => canOpen && onOpenBlink(item)}
-              disabled={!canOpen}
-              aria-label={`${isMine ? 'Sent' : 'Received'} Blink, ${item.status === 'DELIVERED' ? 'Delivered' : 'Opened'}`}
-            >
-              <span className="conversation-blink-icon"><WorkspaceIcon name="camera" size={19} /></span>
-              <span className="conversation-blink-copy">
-                <strong>{isMine ? 'You sent a Blink' : `${friendName} sent a Blink`}</strong>
-                <small>{activityLabel(item.updatedAt)}</small>
-              </span>
-              <BlinkStatus status={item.status} />
-            </button>
+            <div className={`conversation-message-row${isMine ? ' is-sent' : ' is-received'}`} key={key}>
+              {status === 'failed'
+                ? <div className="conversation-status-bubble is-failed" role="status">
+                    <TriangleAlert size={14} strokeWidth={2.5} aria-hidden="true" />
+                    <span>Not sent</span>
+                  </div>
+                : canOpen
+                  ? <button
+                      type="button"
+                      className="conversation-status-button"
+                      onClick={() => item && onOpenBlink(item)}
+                      aria-label={`Received Blink, ${status}. Open Blink`}
+                    >
+                      <BlinkStatus status={status} isMine={isMine} />
+                    </button>
+                  : <BlinkStatus status={status} isMine={isMine} />}
+              <time className="conversation-message-time" dateTime={new Date(pending?.createdAt ?? item!.updatedAt).toISOString()}>
+                {activityLabel(pending?.createdAt ?? item!.updatedAt)}
+              </time>
+              {pending && status === 'failed' && (
+                <button
+                  type="button"
+                  className="conversation-retry"
+                  onClick={() => onRetryBlink(pending)}
+                  aria-label="Retry sending Blink"
+                >
+                  Tap to retry
+                </button>
+              )}
+            </div>
           )
         })}
       </div>
