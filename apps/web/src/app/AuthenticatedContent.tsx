@@ -24,6 +24,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   const [immersive, setImmersive] = useState(false)
   const [storyImmersive, setStoryImmersive] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [inboxConversationOpen, setInboxConversationOpen] = useState(false)
   const [successNotice, setSuccessNotice] = useState<{ id: string; message: string } | null>(null)
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
         initialTab="camera"
         immersive={immersive}
         storyImmersive={storyImmersive}
+        inboxConversationOpen={inboxConversationOpen}
         unreadCount={unreadCount}
         onStoryPublished={handleStoryPublished}
         camera={<BlinkComposer user={user} onImmersiveChange={setImmersive} onSuccess={showSuccess} />}
@@ -59,7 +61,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
             <StoryPanel user={user} username={me.username} onImmersiveChange={setStoryImmersive} onPublished={onStoryPublished} />
           </div>
         )}
-        inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} onSuccess={showSuccess} /></div>}
+        inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} onConversationActiveChange={setInboxConversationOpen} onSuccess={showSuccess} /></div>}
         friends={<div className="workspace-feature-slot"><RelationshipPanel user={user} /></div>}
         profile={<div className="workspace-feature-slot"><UserProfilePanel user={user} onProfileChange={handleProfileChange} /></div>}
       />

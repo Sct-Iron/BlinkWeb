@@ -17,6 +17,7 @@ import '../../styles/features/inbox.css'
 interface InboxPanelProps {
   user: User
   onUnreadCountChange?: (count: number) => void
+  onConversationActiveChange?: (active: boolean) => void
   onSuccess?: (message: string) => void
 }
 
@@ -61,7 +62,7 @@ function friendlyError(error: unknown, fallback: string) {
   return fallback
 }
 
-export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelProps) {
+export function InboxPanel({ user, onUnreadCountChange, onConversationActiveChange, onSuccess }: InboxPanelProps) {
   const client = useQueryClient()
   const inboxQuery = useInboxQuery(user)
   const friendsQuery = useQueries({ queries: [friendsQueryOptions(user)] })[0]!
@@ -217,7 +218,10 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
                   <button
                     type="button"
                     className="conversation-list-item"
-                    onClick={() => setActiveFriendId(friend.uid)}
+                    onClick={() => {
+                      setActiveFriendId(friend.uid)
+                      onConversationActiveChange?.(true)
+                    }}
                     aria-current={activeFriendId === friend.uid ? 'true' : undefined}
                   >
                     <span className="conversation-avatar" aria-hidden="true">{initials(displayName)}</span>
@@ -256,7 +260,10 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
             ? friendlyError(activeConversation.error, 'We couldn’t load this conversation.')
             : ''}
           onRetry={() => void activeConversation.refetch()}
-          onBack={() => setActiveFriendId(null)}
+          onBack={() => {
+            setActiveFriendId(null)
+            onConversationActiveChange?.(false)
+          }}
           onCompose={() => setIsComposing(true)}
           onOpenBlink={setSelectedBlink}
           pendingBlinks={failedBlinks.filter((blink) => blink.recipientId === activeFriendId)}

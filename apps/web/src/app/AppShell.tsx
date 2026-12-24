@@ -19,6 +19,7 @@ interface AppShellProps {
   unreadCount?: number
   immersive?: boolean
   storyImmersive?: boolean
+  inboxConversationOpen?: boolean
   initialTab?: WorkspaceTab
 }
 
@@ -172,6 +173,9 @@ function DesktopShell({ props }: { props: AppShellProps }) {
 
 function MobileShell({ props }: { props: AppShellProps }) {
   const [tab, setTab] = useState<WorkspaceTab>(props.initialTab ?? 'camera')
+  const showMobileChrome = !props.immersive
+    && !props.storyImmersive
+    && !(tab === 'inbox' && props.inboxConversationOpen)
   const storyContent = props.stories('grid', () => {
     setTab('camera')
     props.onStoryPublished()
@@ -190,7 +194,7 @@ function MobileShell({ props }: { props: AppShellProps }) {
 
   return (
     <div className="workspace-app workspace-mobile" data-tab={tab} data-immersive={props.immersive || props.storyImmersive || undefined}>
-      {!props.immersive && !props.storyImmersive && (
+      {showMobileChrome && (
         <header className="workspace-topbar">
           <div className="workspace-badge"><BlinkLogo /></div>
           <button type="button" className="workspace-icon-button workspace-add-friends-button" aria-label="Find friends" title="Find friends" onClick={() => setTab('friends')}>
@@ -199,13 +203,13 @@ function MobileShell({ props }: { props: AppShellProps }) {
         </header>
       )}
       <main className="workspace-pane">
-        {!props.immersive && !props.storyImmersive && (
+        {showMobileChrome && (
           <h1 className="workspace-mobile-section-title">{mobileTitles[tab]}</h1>
         )}
         <div hidden={tab !== 'inbox' || props.immersive || props.storyImmersive}>{props.inbox}</div>
         {tab !== 'inbox' || props.immersive || props.storyImmersive ? content : null}
       </main>
-      {!props.immersive && !props.storyImmersive && (
+      {showMobileChrome && (
         <nav className="workspace-navigation" aria-label="Main">
           {navigation.map((item) => (
             <button
