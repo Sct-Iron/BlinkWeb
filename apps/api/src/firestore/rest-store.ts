@@ -149,7 +149,8 @@ function inboxItemFromDocument(document: FirestoreDocument): InboxItem | null {
     blinkId: fields?.blinkId?.stringValue,
     senderId: fields?.senderId?.stringValue,
     recipientId: fields?.recipientId?.stringValue,
-    status: fields?.status?.stringValue,
+    // Expired media remains part of the conversation history as an opened Blink.
+    status: fields?.status?.stringValue === 'EXPIRED' ? 'OPENED' : fields?.status?.stringValue,
     durationSeconds: fieldNumber(document, 'durationSeconds'),
     createdAt: fieldNumber(document, 'createdAt'),
     updatedAt: fieldNumber(document, 'updatedAt'),
@@ -326,6 +327,52 @@ export class FirestoreRestStore implements BlinkMirrorStore, BlinkAuthorizationR
         .map((result) => result.document ? inboxItemFromDocument(result.document) : null)
         .filter((item): item is InboxItem => item !== null && item.recipientId === recipientId)
     }
+  }
+
+  async listConversation(userId: string, friendId: string): Promise<InboxItem[] | null> {
+    if (!userId || !friendId || userId === friendId) return null
+    const [ownFriend, theirFriend, ownBlock, theirBlock] = await Promise.all([
+      this.readDocument(`friends/${encodeURIComponent(userId)}/list/${encodeURIComponent(friendId)}`),
+      this.readDocument(`friends/${encodeURIComponent(friendId)}/list/${encodeURIComponent(userId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(userId)}/list/${encodeURIComponent(friendId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(friendId)}/list/${encodeURIComponent(userId)}`),
+    ])
+    if (!ownFriend || !theirFriend || ownBlock || theirBlock) return null
+
+    const queryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents:runQuery`
+    const listDirection = async (field: 'senderId' | 'recipientId') => {
+      let authenticationRetried = false
+      for (;;) {
+        const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried)
+        const response = await fetch(queryUrl, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ structuredQuery: {
+            from: [{ collectionId: 'blinks' }],
+            where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: userId } } },
+            orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
+            limit: 100,
+          } }),
+        })
+        if (response.status === 401 || response.status === 403) {
+          if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`)
+          cachedAccessToken = undefined
+          authenticationRetried = true
+          continue
+        }
+        if (!response.ok) throw new Error(`Firestore conversation query failed with ${response.status}.`)
+        const body = await response.json() as unknown
+        if (!Array.isArray(body)) throw new Error('Firestore conversation response was invalid.')
+        return body.map((result) => (result as FirestoreQueryResult).document)
+          .filter((document): document is FirestoreDocument => Boolean(document))
+          .map(inboxItemFromDocument)
+          .filter((item): item is InboxItem => item !== null && (item.senderId === friendId || item.recipientId === friendId))
+      }
+    }
+    const [sent, received] = await Promise.all([listDirection('senderId'), listDirection('recipientId')])
+    return [...new Map([...sent, ...received].map((item) => [item.blinkId, item])).values()]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 100)
   }
 
   async authorizeBlinkRecipient(senderId: string, recipientInput: string): Promise<string | null> {

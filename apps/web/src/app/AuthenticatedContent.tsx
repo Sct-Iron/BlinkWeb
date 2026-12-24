@@ -59,7 +59,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
             <StoryPanel user={user} username={me.username} onImmersiveChange={setStoryImmersive} onPublished={onStoryPublished} />
           </div>
         )}
-        inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} /></div>}
+        inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} onSuccess={showSuccess} /></div>}
         friends={<div className="workspace-feature-slot"><RelationshipPanel user={user} /></div>}
         profile={<div className="workspace-feature-slot"><UserProfilePanel user={user} onProfileChange={handleProfileChange} /></div>}
       />

@@ -7,9 +7,12 @@ describe('server-state cache keys', () => {
   it('isolates private cache entries by authenticated user', () => {
     const client = new QueryClient()
     client.setQueryData(queryKeys.inbox('alice'), { items: ['alice-private'] })
+    client.setQueryData(queryKeys.conversation('alice', 'bob'), { items: ['alice-and-bob-private'] })
 
     assert.deepEqual(client.getQueryData(queryKeys.inbox('alice')), { items: ['alice-private'] })
     assert.equal(client.getQueryData(queryKeys.inbox('bob')), undefined)
+    assert.deepEqual(client.getQueryData(queryKeys.conversation('alice', 'bob')), { items: ['alice-and-bob-private'] })
+    assert.equal(client.getQueryData(queryKeys.conversation('bob', 'alice')), undefined)
     client.clear()
   })
 

@@ -5,7 +5,6 @@ import type {
 } from './contracts.ts'
 
 export const claimWindowMs = 30_000
-export const unopenedBlinkLifetimeMs = 30 * 24 * 60 * 60 * 1000
 
 export type BlinkEffect =
   | { type: 'issueImageToken'; expiresAt: number }
@@ -76,29 +75,32 @@ export function transition(
   }
 
   if (event.type === 'alarm') {
-    if (record.status === 'DELIVERED' && now >= record.unopenedExpiresAt) return expire(record)
     if (record.status === 'CLAIMED' && record.claimTokenExpiresAt !== undefined && now >= record.claimTokenExpiresAt) {
-      return expire(record)
+      return {
+        ok: true,
+        next: updateRecord(record, {
+          status: 'DELIVERED',
+          claimTokenHash: undefined,
+          claimTokenExpiresAt: undefined,
+        }),
+        effects: [{ type: 'mirror', status: 'DELIVERED' }],
+      }
     }
     if (record.status === 'OPENED' && record.expiresAt !== undefined && now >= record.expiresAt) {
       return expire(record)
     }
 
-    const nextAlarm = record.status === 'DELIVERED'
-      ? record.unopenedExpiresAt
-      : record.status === 'CLAIMED'
+    const nextAlarm = record.status === 'CLAIMED'
         ? record.claimTokenExpiresAt
         : record.expiresAt
 
     return nextAlarm === undefined
-      ? conflict()
+      ? { ok: true, next: record, effects: [] }
       : { ok: true, next: record, effects: [setAlarm(nextAlarm)] }
   }
 
   if (event.type === 'claim') {
     if (record.status === 'DELIVERED') {
-      if (now >= record.unopenedExpiresAt) return expire(record)
-
       const claimTokenExpiresAt = now + claimWindowMs
       return {
         ok: true,
@@ -118,8 +120,18 @@ export function transition(
     }
 
     if (record.status === 'CLAIMED') {
-      if (record.claimTokenExpiresAt === undefined || now >= record.claimTokenExpiresAt) return expire(record)
-      if (record.claimAttempts >= 5) return conflict()
+      if (record.claimTokenExpiresAt === undefined || now >= record.claimTokenExpiresAt) {
+        const claimTokenExpiresAt = now + claimWindowMs
+        return {
+          ok: true,
+          next: updateRecord(record, { status: 'CLAIMED', claimedAt: now, claimAttempts: record.claimAttempts + 1, claimTokenHash: undefined, claimTokenExpiresAt }),
+          effects: [
+            { type: 'issueImageToken', expiresAt: claimTokenExpiresAt },
+            setAlarm(claimTokenExpiresAt),
+            { type: 'mirror', status: 'CLAIMED' },
+          ],
+        }
+      }
 
       return {
         ok: true,

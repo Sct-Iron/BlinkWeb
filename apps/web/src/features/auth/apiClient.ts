@@ -6,6 +6,8 @@ import {
   createBlinkResponseSchema,
   healthResponseSchema,
   inboxResponseSchema,
+  conversationResponseSchema,
+  createConversationId,
   createStoryResponseSchema,
   deleteStoryResponseSchema,
   storiesResponseSchema,
@@ -62,15 +64,16 @@ export async function authenticatedRequest(user: User, path: string, init: Reque
 }
 
 async function apiError(response: Response, fallback: string): Promise<ApiRequestError> {
+  const requestId = response.headers.get('X-Request-ID') ?? undefined
   try {
     const body = await response.json() as { message?: unknown; code?: unknown }
     if (typeof body.message === 'string' && body.message.length > 0) {
-      return new ApiRequestError(`${body.message} (HTTP ${response.status}${typeof body.code === 'string' ? `, ${body.code}` : ''}).`, response.status, typeof body.code === 'string' ? body.code : undefined)
+      return new ApiRequestError(`${body.message} (HTTP ${response.status}${typeof body.code === 'string' ? `, ${body.code}` : ''}).`, response.status, typeof body.code === 'string' ? body.code : undefined, requestId)
     }
   } catch {
     // Some provider responses are not JSON. The HTTP status remains useful.
   }
-  return new ApiRequestError(`${fallback} (HTTP ${response.status}).`, response.status)
+  return new ApiRequestError(`${fallback} (HTTP ${response.status}).`, response.status, undefined, requestId)
 }
 
 export async function initializeProfile(user: User) {
@@ -123,7 +126,7 @@ export async function createBlink(user: User, input: {
     body: form,
   })
 
-  if (!response.ok) throw new Error(`Blink creation failed with status ${response.status}.`)
+  if (!response.ok) throw await apiError(response, 'Blink creation failed.')
   return createBlinkResponseSchema.parse(await response.json())
 }
 
@@ -132,6 +135,13 @@ export async function getInbox(user: User, signal?: AbortSignal) {
 
   if (!response.ok) throw await apiError(response, 'Inbox request failed.')
   return inboxResponseSchema.parse(await response.json())
+}
+
+export async function getConversation(user: User, friendId: string, signal?: AbortSignal) {
+  const id = createConversationId(user.uid, friendId)
+  const response = await authenticatedRequest(user, `/conversations/${encodeURIComponent(id)}`, { signal })
+  if (!response.ok) throw await apiError(response, 'Conversation request failed.')
+  return conversationResponseSchema.parse(await response.json())
 }
 
 export async function getStories(user: User, signal?: AbortSignal) {

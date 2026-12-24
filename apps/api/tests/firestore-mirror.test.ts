@@ -150,7 +150,7 @@ describe('Firestore mirror REST adapter', () => {
     assert.equal(patchCalled, false)
   })
 
-  it('queries only the recipient inbox and filters expired or malformed documents', async () => {
+  it('queries the recipient inbox, retains opened history, and filters malformed documents', async () => {
     const originalFetch = globalThis.fetch
     let queryBody: Record<string, unknown> | undefined
     globalThis.fetch = async (input, init) => {
@@ -176,7 +176,8 @@ describe('Firestore mirror REST adapter', () => {
 
     try {
       const items = await new FirestoreRestStore('project-1', 'inbox@example.com', privateKey()).listInbox('recipient-1')
-      assert.deepEqual(items.map((item) => item.blinkId), ['blink-1'])
+      assert.deepEqual(items.map((item) => item.blinkId), ['blink-1', 'blink-2'])
+      assert.equal(items[1]?.status, 'OPENED')
     } finally {
       globalThis.fetch = originalFetch
     }
@@ -184,6 +185,57 @@ describe('Firestore mirror REST adapter', () => {
     const structuredQuery = queryBody?.structuredQuery as { where?: { fieldFilter?: { value?: { stringValue?: string } } }; limit?: number } | undefined
     assert.equal(structuredQuery?.where?.fieldFilter?.value?.stringValue, 'recipient-1')
     assert.equal(structuredQuery?.limit, 50)
+  })
+
+  it('returns a sorted conversation only for reciprocal unblocked friends', async () => {
+    const originalFetch = globalThis.fetch
+    const queryFields: string[] = []
+    let friendshipsExist = false
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(String(input))
+      if (url.href === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'access-token', expires_in: 3600 }), { status: 200 })
+      }
+
+      if (url.pathname.endsWith(':runQuery')) {
+        const body = JSON.parse(String(init?.body)) as {
+          structuredQuery: { where: { fieldFilter: { field: { fieldPath: string } } } }
+        }
+        const field = body.structuredQuery.where.fieldFilter.field.fieldPath
+        queryFields.push(field)
+        const conversationItems = [
+          { blinkId: 'sent-to-friend', senderId: 'alice', recipientId: 'bob', status: 'OPENED', createdAt: 1, updatedAt: 8 },
+          { blinkId: 'received-from-friend', senderId: 'bob', recipientId: 'alice', status: 'DELIVERED', createdAt: 2, updatedAt: 5 },
+        ]
+        const matching = conversationItems.filter((item) => item[field as 'senderId' | 'recipientId'] === 'alice')
+        return new Response(JSON.stringify(matching.map((item) => ({ document: { fields: {
+          blinkId: { stringValue: item.blinkId },
+          senderId: { stringValue: item.senderId },
+          recipientId: { stringValue: item.recipientId },
+          status: { stringValue: item.status },
+          durationSeconds: { integerValue: '5' },
+          createdAt: { integerValue: String(item.createdAt) },
+          updatedAt: { integerValue: String(item.updatedAt) },
+          version: { integerValue: '1' },
+        } } }))), { status: 200 })
+      }
+
+      if (url.pathname.includes('/friends/') && friendshipsExist) return new Response('{}', { status: 200 })
+      return new Response('{}', { status: 404 })
+    }
+
+    try {
+      const store = new FirestoreRestStore('project-1', 'conversation@example.com', privateKey())
+      assert.equal(await store.listConversation('alice', 'bob'), null)
+      assert.deepEqual(queryFields, [])
+
+      friendshipsExist = true
+      const items = await store.listConversation('alice', 'bob')
+      assert.deepEqual(items?.map((item) => item.blinkId), ['sent-to-friend', 'received-from-friend'])
+      assert.deepEqual(queryFields.sort(), ['recipientId', 'senderId'])
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 
   it('authorizes only reciprocal friendships without either-direction blocks', async () => {

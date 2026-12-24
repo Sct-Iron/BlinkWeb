@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import type { InboxItem } from '@blinkweb/shared'
 import { acknowledgeBlink, claimBlink, closeBlink, getBlinkImage } from '../auth/apiClient'
+import { ApiRequestError } from '../auth/api-error'
 
 interface BlinkViewerProps {
   user: User
@@ -40,7 +41,14 @@ export function BlinkViewer({ user, item, senderName, onFinished }: BlinkViewerP
         deadlineRef.current = Date.now() + acknowledgement.remainingMs
         setMessage('')
       } catch (error) {
-        if (isCurrent) setMessage(error instanceof Error ? error.message : 'Blink could not be opened.')
+        console.error('Blink could not be opened.', {
+          status: error instanceof ApiRequestError ? error.status : undefined,
+          code: error instanceof ApiRequestError ? error.code : undefined,
+          reason: error instanceof Error ? error.message : String(error),
+        })
+        if (isCurrent) setMessage(error instanceof ApiRequestError && error.status === 410
+          ? 'This Blink is no longer available.'
+          : 'This Blink could not be opened. Check your connection and try again.')
       }
     }
 
@@ -79,7 +87,12 @@ export function BlinkViewer({ user, item, senderName, onFinished }: BlinkViewerP
       await closeBlink(user, item.blinkId, imageToken)
       onFinished()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Blink could not be closed.')
+      console.error('Blink could not be closed.', {
+        status: error instanceof ApiRequestError ? error.status : undefined,
+        code: error instanceof ApiRequestError ? error.code : undefined,
+        reason: error instanceof Error ? error.message : String(error),
+      })
+      setMessage('This Blink could not be closed. Try again.')
       setIsClosing(false)
     }
   }

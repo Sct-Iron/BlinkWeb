@@ -40,7 +40,8 @@ export const blinkSchema = z.object({
 export const blinkRecordSchema = blinkSchema.extend({
   version: z.number().int().positive(),
   claimAttempts: z.number().int().nonnegative(),
-  unopenedExpiresAt: z.number().int().nonnegative(),
+  // Retained as optional for records created before unopened Blinks became durable.
+  unopenedExpiresAt: z.number().int().nonnegative().optional(),
   idempotencyKey: z.string().min(1).max(128),
   cleanupStatus: cleanupStatusSchema,
   cleanupAttempts: z.number().int().nonnegative(),
@@ -104,6 +105,10 @@ export const inboxItemSchema = z.object({
 
 export const inboxResponseSchema = z.object({
   items: z.array(inboxItemSchema).max(50),
+}).strict()
+
+export const conversationResponseSchema = z.object({
+  items: z.array(inboxItemSchema).max(100),
 }).strict()
 
 export const storyStatusSchema = z.enum(['ACTIVE', 'EXPIRED'])
@@ -304,6 +309,12 @@ export type CreateBlinkRequest = z.infer<typeof createBlinkRequestSchema>
 export type CreateBlinkResponse = z.infer<typeof createBlinkResponseSchema>
 export type InboxItem = z.infer<typeof inboxItemSchema>
 export type InboxResponse = z.infer<typeof inboxResponseSchema>
+export type ConversationResponse = z.infer<typeof conversationResponseSchema>
+
+/** Stable for both members, independent of who created or opened the conversation. */
+export function createConversationId(firstUid: string, secondUid: string): string {
+  return [firstUid, secondUid].sort().join('~')
+}
 export type StoryListItem = z.infer<typeof storyListItemSchema>
 export type StoryView = z.infer<typeof storyViewSchema>
 export type StoriesResponse = z.infer<typeof storiesResponseSchema>

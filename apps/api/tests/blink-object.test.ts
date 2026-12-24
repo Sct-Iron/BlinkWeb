@@ -146,7 +146,7 @@ describe('Blink Durable Object', () => {
     }))
 
     assert.equal(initialized.status, 201)
-    assert.equal(storage.alarm !== null, true)
+    assert.equal(storage.alarm, null)
 
     const claimed = await object.fetch(internalRequest('https://blink-object/transition', {
       method: 'POST',

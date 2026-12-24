@@ -136,7 +136,6 @@ export class BlinkDurableObject {
       createdAt: now,
       version: 1,
       claimAttempts: 0,
-      unopenedExpiresAt: now + 30 * 24 * 60 * 60 * 1000,
       cleanupStatus: 'NOT_REQUIRED',
       cleanupAttempts: 0,
     })
@@ -172,7 +171,6 @@ export class BlinkDurableObject {
       return json(createBlinkResponseSchema.parse({ blinkId: initialization.blinkId }))
     }
 
-    await this.state.storage.setAlarm(record.unopenedExpiresAt)
     await this.processOutbox(now)
     return json(createBlinkResponseSchema.parse({ blinkId: record.id }), 201)
   }
@@ -357,9 +355,7 @@ export class BlinkDurableObject {
     }
 
     if (event.type === 'alarm' && record.status !== 'EXPIRED') {
-      const deadline = record.status === 'DELIVERED'
-        ? record.unopenedExpiresAt
-        : record.status === 'CLAIMED'
+      const deadline = record.status === 'CLAIMED'
           ? record.claimTokenExpiresAt
           : record.expiresAt
       if (deadline !== undefined) await this.state.storage.setAlarm(deadline)

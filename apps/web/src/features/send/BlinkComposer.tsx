@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent 
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import { createBlink, createStory } from '../auth/apiClient'
+import { ApiRequestError } from '../auth/api-error'
 import { friendsQueryOptions, publicProfileQueryOptions } from '../auth/queries'
 import { createImagePreviewUrl, revokeImagePreviewUrl, validateImageFile } from '../camera/image'
 import type { EditorResult } from '../editor/types'
@@ -23,6 +24,9 @@ interface BlinkComposerProps {
   user: User
   onImmersiveChange?: (immersive: boolean) => void
   onSuccess: (message: string) => void
+  directRecipientId?: string
+  directRecipientName?: string
+  onClose?: () => void
 }
 
 type ComposerFlow =
@@ -37,7 +41,7 @@ type ComposerFlow =
       friendPickerOpen: boolean
     }
 
-export function BlinkComposer({ user, onImmersiveChange, onSuccess }: BlinkComposerProps) {
+export function BlinkComposer({ user, onImmersiveChange, onSuccess, directRecipientId, directRecipientName, onClose }: BlinkComposerProps) {
   const [flow, setFlow] = useState<ComposerFlow>({ screen: 'camera' })
   const [message, setMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
@@ -139,15 +143,24 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess }: BlinkCompo
       setFlow({ screen: 'camera' })
       onSuccess(`Blink has been sent to '${friend.username}'`)
       void client.invalidateQueries({ queryKey: queryKeys.inbox(user.uid) })
+      if (directRecipientId) void client.invalidateQueries({ queryKey: queryKeys.conversation(user.uid, directRecipientId) })
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Blink could not be sent.')
+      console.error('Blink could not be sent.', {
+        status: error instanceof ApiRequestError ? error.status : undefined,
+        code: error instanceof ApiRequestError ? error.code : undefined,
+        reason: error instanceof Error ? error.message : String(error),
+      })
+      setMessage(error instanceof ApiRequestError && error.status === 403
+        ? 'This friend is no longer available. Refresh your friends and try again.'
+        : 'Your Blink could not be sent. Check your connection and try again.')
     } finally {
       setIsBusy(false)
     }
   }
 
   return (
-    <section className="composer-panel" aria-labelledby="composer-title">
+    <section className={`composer-panel${directRecipientId ? ' conversation-composer-panel' : ''}`} aria-labelledby="composer-title">
+      {onClose && <button className="conversation-compose-close" type="button" onClick={onClose}>Back to conversation</button>}
       <h2 id="composer-title">Send a Blink</h2>
 
       {flow.screen === 'camera' && (
@@ -198,12 +211,14 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess }: BlinkCompo
             </select>
           </label>
           <div className="destination-actions" aria-label="Choose where to share this photo">
-            <button type="button" onClick={() => void handlePostToStory()} disabled={isBusy}>
-              {isBusy ? 'Working...' : 'Post to Story'}
-            </button>
-            <button type="button" onClick={() => setFlow({ ...flow, friendPickerOpen: true })} disabled={isBusy}>
-              Send to a friend
-            </button>
+            {!directRecipientId && (
+              <button type="button" onClick={() => void handlePostToStory()} disabled={isBusy}>
+                {isBusy ? 'Working...' : 'Post to Story'}
+              </button>
+            )}
+            {directRecipientId
+              ? <button type="button" onClick={() => void sendToFriend(directRecipientId)} disabled={isBusy}>{isBusy ? 'Sending…' : `Send to ${directRecipientName ?? 'friend'}`}</button>
+              : <button type="button" onClick={() => setFlow({ ...flow, friendPickerOpen: true })} disabled={isBusy}>Send to a friend</button>}
           </div>
 
           {flow.friendPickerOpen && (

@@ -114,32 +114,29 @@ describe('Blink state machine', () => {
     ])
   })
 
-  it('reschedules an early alarm instead of expiring the Blink', () => {
+  it('does not expire or reschedule an unopened Blink', () => {
     const record = makeRecord()
     const result = transition(record, { type: 'alarm' }, 'recipient-1', now + 1_000)
 
     assert.deepEqual(result, {
       ok: true,
       next: record,
-      effects: [{ type: 'setAlarm', at: record.unopenedExpiresAt }],
+      effects: [],
     })
   })
 
-  it('expires an unopened Blink at its delivery deadline', () => {
+  it('keeps an unopened Blink available beyond its legacy delivery deadline', () => {
     const record = makeRecord({ unopenedExpiresAt: now })
-    const result = transition(record, { type: 'alarm' }, 'recipient-1', now)
+    const result = transition(record, { type: 'alarm' }, 'recipient-1', now + 10_000_000)
 
     assert.equal(result.ok, true)
     if (!result.ok) return
 
-    assert.equal(result.next.status, 'EXPIRED')
-    assert.deepEqual(result.effects, [
-      { type: 'deleteObject', objectKey: record.objectKey },
-      { type: 'mirror', status: 'EXPIRED' },
-    ])
+    assert.equal(result.next.status, 'DELIVERED')
+    assert.deepEqual(result.effects, [])
   })
 
-  it('expires a claim when its claim window has elapsed', () => {
+  it('returns an abandoned claim to the inbox when its claim window has elapsed', () => {
     const record = makeRecord({
       status: 'CLAIMED',
       version: 2,
@@ -147,14 +144,15 @@ describe('Blink state machine', () => {
       claimedAt: now,
       claimTokenExpiresAt: now + claimWindowMs,
     })
-    const result = transition(record, { type: 'claim' }, 'recipient-1', now + claimWindowMs)
+    const result = transition(record, { type: 'alarm' }, 'recipient-1', now + claimWindowMs)
 
     assert.equal(result.ok, true)
     if (!result.ok) return
-    assert.equal(result.next.status, 'EXPIRED')
+    assert.equal(result.next.status, 'DELIVERED')
+    assert.equal(result.next.claimTokenExpiresAt, undefined)
   })
 
-  it('caps claim retries and does not consume a claimed Blink on close', () => {
+  it('allows repeated claim attempts and does not consume a claimed Blink on close', () => {
     const record = makeRecord({
       status: 'CLAIMED',
       version: 2,
@@ -163,10 +161,9 @@ describe('Blink state machine', () => {
       claimTokenExpiresAt: now + claimWindowMs,
     })
 
-    assert.deepEqual(
-      transition(record, { type: 'claim' }, 'recipient-1', now + 1_000),
-      { ok: false, code: 'CONFLICT' },
-    )
+    const retry = transition(record, { type: 'claim' }, 'recipient-1', now + 1_000)
+    assert.equal(retry.ok, true)
+    if (retry.ok) assert.equal(retry.next.claimAttempts, 6)
     assert.deepEqual(
       transition(record, { type: 'close' }, 'recipient-1', now + 1_000),
       { ok: true, next: record, effects: [] },

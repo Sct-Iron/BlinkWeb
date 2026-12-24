@@ -11,6 +11,7 @@ import {
   conversationSchema,
   createBlinkRequestSchema,
   createBlinkResponseSchema,
+  createConversationId,
   imageAccessRequestSchema,
   storySchema,
   storiesResponseSchema,
@@ -25,6 +26,10 @@ import {
 import { normalizeUsername, validateUsername } from '../src/index.ts'
 
 describe('shared contracts', () => {
+  it('builds the same stable conversation ID for either participant', () => {
+    assert.equal(createConversationId('user-a', 'user-b'), createConversationId('user-b', 'user-a'))
+    assert.equal(createConversationId('user-a', 'user-b'), 'user-a~user-b')
+  })
   it('accepts a delivered Blink', () => {
     const result = blinkSchema.safeParse({
       id: 'blink-1',

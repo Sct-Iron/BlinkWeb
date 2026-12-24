@@ -3,7 +3,7 @@ import type { ReactNode, SVGProps } from 'react'
 export type WorkspaceIconName =
   | 'camera' | 'paperclip' | 'image' | 'undo' | 'caption' | 'brush' | 'flip' | 'refresh' | 'stop'
   | 'x' | 'check' | 'trash' | 'upload' | 'send' | 'users' | 'user' | 'userPlus' | 'userMinus'
-  | 'search' | 'inbox' | 'stories' | 'logout' | 'plus' | 'clock' | 'back' | 'sparkle'
+  | 'search' | 'inbox' | 'stories' | 'logout' | 'plus' | 'clock' | 'back' | 'sparkle' | 'eye'
 
 const paths: Record<WorkspaceIconName, ReactNode> = {
   camera: <><path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="3.8" /></>,
@@ -32,6 +32,7 @@ const paths: Record<WorkspaceIconName, ReactNode> = {
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   back: <path d="m15 5-7 7 7 7" />,
   sparkle: <path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" />,
+  eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
 }
 
 export function WorkspaceIcon({

@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { ApiRequestError } from '../features/auth/api-error.ts'
+import { createConversationId } from '@blinkweb/shared'
 
 /** App-wide defaults are deliberately calm; feature queries override as needed. */
 export const queryClient = new QueryClient({
@@ -24,6 +25,7 @@ export const storiesFeedGcTime = 24 * 60 * 60_000
 
 export const queryKeys = {
   inbox: (uid: string) => ['inbox', uid] as const,
+  conversation: (uid: string, friendId: string) => ['conversation', uid, createConversationId(uid, friendId)] as const,
   relationships: (uid: string) => ['relationships', uid] as const,
   friends: (uid: string) => ['friends', uid] as const,
   stories: (uid: string) => ['stories', uid] as const,

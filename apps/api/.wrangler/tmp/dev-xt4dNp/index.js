@@ -616,10 +616,10 @@ var require_browser = __commonJS({
   }
 });
 
-// .wrangler/tmp/bundle-ZoiQox/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-cydyX7/middleware-loader.entry.ts
 init_modules_watch_stub();
 
-// .wrangler/tmp/bundle-ZoiQox/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-cydyX7/middleware-insertion-facade.js
 init_modules_watch_stub();
 
 // src/index.ts
@@ -21160,7 +21160,8 @@ var blinkSchema = external_exports.object({
 var blinkRecordSchema = blinkSchema.extend({
   version: external_exports.number().int().positive(),
   claimAttempts: external_exports.number().int().nonnegative(),
-  unopenedExpiresAt: external_exports.number().int().nonnegative(),
+  // Retained as optional for records created before unopened Blinks became durable.
+  unopenedExpiresAt: external_exports.number().int().nonnegative().optional(),
   idempotencyKey: external_exports.string().min(1).max(128),
   cleanupStatus: cleanupStatusSchema,
   cleanupAttempts: external_exports.number().int().nonnegative(),
@@ -21216,6 +21217,9 @@ var inboxItemSchema = external_exports.object({
 }).strict();
 var inboxResponseSchema = external_exports.object({
   items: external_exports.array(inboxItemSchema).max(50)
+}).strict();
+var conversationResponseSchema = external_exports.object({
+  items: external_exports.array(inboxItemSchema).max(100)
 }).strict();
 var storyStatusSchema = external_exports.enum(["ACTIVE", "EXPIRED"]);
 var storyCleanupStatusSchema = external_exports.enum(["PENDING", "COMPLETE"]);
@@ -21373,11 +21377,14 @@ var firestoreIdentityErrorCodeSchema = external_exports.enum([
   "FORBIDDEN",
   "BLOCKED"
 ]);
+function createConversationId(firstUid, secondUid) {
+  return [firstUid, secondUid].sort().join("~");
+}
+__name(createConversationId, "createConversationId");
 
 // ../../packages/shared/src/blink-machine.ts
 init_modules_watch_stub();
 var claimWindowMs = 3e4;
-var unopenedBlinkLifetimeMs = 30 * 24 * 60 * 60 * 1e3;
 function forbidden() {
   return { ok: false, code: "FORBIDDEN" };
 }
@@ -21431,19 +21438,25 @@ function transition(record2, event, actorId, now) {
     return gone();
   }
   if (event.type === "alarm") {
-    if (record2.status === "DELIVERED" && now >= record2.unopenedExpiresAt) return expire(record2);
     if (record2.status === "CLAIMED" && record2.claimTokenExpiresAt !== void 0 && now >= record2.claimTokenExpiresAt) {
-      return expire(record2);
+      return {
+        ok: true,
+        next: updateRecord(record2, {
+          status: "DELIVERED",
+          claimTokenHash: void 0,
+          claimTokenExpiresAt: void 0
+        }),
+        effects: [{ type: "mirror", status: "DELIVERED" }]
+      };
     }
     if (record2.status === "OPENED" && record2.expiresAt !== void 0 && now >= record2.expiresAt) {
       return expire(record2);
     }
-    const nextAlarm = record2.status === "DELIVERED" ? record2.unopenedExpiresAt : record2.status === "CLAIMED" ? record2.claimTokenExpiresAt : record2.expiresAt;
-    return nextAlarm === void 0 ? conflict() : { ok: true, next: record2, effects: [setAlarm(nextAlarm)] };
+    const nextAlarm = record2.status === "CLAIMED" ? record2.claimTokenExpiresAt : record2.expiresAt;
+    return nextAlarm === void 0 ? { ok: true, next: record2, effects: [] } : { ok: true, next: record2, effects: [setAlarm(nextAlarm)] };
   }
   if (event.type === "claim") {
     if (record2.status === "DELIVERED") {
-      if (now >= record2.unopenedExpiresAt) return expire(record2);
       const claimTokenExpiresAt = now + claimWindowMs;
       return {
         ok: true,
@@ -21462,8 +21475,18 @@ function transition(record2, event, actorId, now) {
       };
     }
     if (record2.status === "CLAIMED") {
-      if (record2.claimTokenExpiresAt === void 0 || now >= record2.claimTokenExpiresAt) return expire(record2);
-      if (record2.claimAttempts >= 5) return conflict();
+      if (record2.claimTokenExpiresAt === void 0 || now >= record2.claimTokenExpiresAt) {
+        const claimTokenExpiresAt = now + claimWindowMs;
+        return {
+          ok: true,
+          next: updateRecord(record2, { status: "CLAIMED", claimedAt: now, claimAttempts: record2.claimAttempts + 1, claimTokenHash: void 0, claimTokenExpiresAt }),
+          effects: [
+            { type: "issueImageToken", expiresAt: claimTokenExpiresAt },
+            setAlarm(claimTokenExpiresAt),
+            { type: "mirror", status: "CLAIMED" }
+          ]
+        };
+      }
       return {
         ok: true,
         next: updateRecord(record2, {
@@ -23300,7 +23323,7 @@ function mirrorFromOutbox(entry, record2) {
     status: parsed.state,
     durationSeconds: record2.durationSeconds,
     createdAt: record2.createdAt,
-    updatedAt: parsed.createdAt,
+    updatedAt: parsed.state === "EXPIRED" && record2.openedAt !== void 0 ? record2.openedAt : parsed.createdAt,
     version: parsed.version
   };
 }
@@ -23314,6 +23337,9 @@ var UnconfiguredBlinkMirrorStore = class {
   }
   async listInbox() {
     throw new Error("Firestore mirror is not configured.");
+  }
+  async listConversation() {
+    throw new Error("Firestore conversation storage is not configured.");
   }
   async authorizeBlinkRecipient() {
     throw new Error("Firestore relationship authorization is not configured.");
@@ -23484,7 +23510,8 @@ function inboxItemFromDocument(document2) {
     blinkId: fields?.blinkId?.stringValue,
     senderId: fields?.senderId?.stringValue,
     recipientId: fields?.recipientId?.stringValue,
-    status: fields?.status?.stringValue,
+    // Expired media remains part of the conversation history as an opened Blink.
+    status: fields?.status?.stringValue === "EXPIRED" ? "OPENED" : fields?.status?.stringValue,
     durationSeconds: fieldNumber(document2, "durationSeconds"),
     createdAt: fieldNumber(document2, "createdAt"),
     updatedAt: fieldNumber(document2, "updatedAt"),
@@ -23633,6 +23660,45 @@ var FirestoreRestStore = class {
       if (!Array.isArray(body)) throw new Error("Firestore inbox response was invalid.");
       return body.map((result) => result).map((result) => result.document ? inboxItemFromDocument(result.document) : null).filter((item) => item !== null && item.recipientId === recipientId);
     }
+  }
+  async listConversation(userId, friendId) {
+    if (!userId || !friendId || userId === friendId) return null;
+    const [ownFriend, theirFriend, ownBlock, theirBlock] = await Promise.all([
+      this.readDocument(`friends/${encodeURIComponent(userId)}/list/${encodeURIComponent(friendId)}`),
+      this.readDocument(`friends/${encodeURIComponent(friendId)}/list/${encodeURIComponent(userId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(userId)}/list/${encodeURIComponent(friendId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(friendId)}/list/${encodeURIComponent(userId)}`)
+    ]);
+    if (!ownFriend || !theirFriend || ownBlock || theirBlock) return null;
+    const queryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents:runQuery`;
+    const listDirection = /* @__PURE__ */ __name(async (field) => {
+      let authenticationRetried = false;
+      for (; ; ) {
+        const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried);
+        const response = await fetch(queryUrl, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ structuredQuery: {
+            from: [{ collectionId: "blinks" }],
+            where: { fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: userId } } },
+            orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
+            limit: 100
+          } })
+        });
+        if (response.status === 401 || response.status === 403) {
+          if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`);
+          cachedAccessToken = void 0;
+          authenticationRetried = true;
+          continue;
+        }
+        if (!response.ok) throw new Error(`Firestore conversation query failed with ${response.status}.`);
+        const body = await response.json();
+        if (!Array.isArray(body)) throw new Error("Firestore conversation response was invalid.");
+        return body.map((result) => result.document).filter((document2) => Boolean(document2)).map(inboxItemFromDocument).filter((item) => item !== null && (item.senderId === friendId || item.recipientId === friendId));
+      }
+    }, "listDirection");
+    const [sent, received] = await Promise.all([listDirection("senderId"), listDirection("recipientId")]);
+    return [...new Map([...sent, ...received].map((item) => [item.blinkId, item])).values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100);
   }
   async authorizeBlinkRecipient(senderId, recipientInput) {
     const normalizedInput = recipientInput.trim();
@@ -24167,7 +24233,6 @@ var BlinkDurableObject = class {
       createdAt: now,
       version: 1,
       claimAttempts: 0,
-      unopenedExpiresAt: now + 30 * 24 * 60 * 60 * 1e3,
       cleanupStatus: "NOT_REQUIRED",
       cleanupAttempts: 0
     });
@@ -24199,7 +24264,6 @@ var BlinkDurableObject = class {
     if (initialization.kind === "existing") {
       return json2(createBlinkResponseSchema.parse({ blinkId: initialization.blinkId }));
     }
-    await this.state.storage.setAlarm(record2.unopenedExpiresAt);
     await this.processOutbox(now);
     return json2(createBlinkResponseSchema.parse({ blinkId: record2.id }), 201);
   }
@@ -24362,7 +24426,7 @@ var BlinkDurableObject = class {
       }
     }
     if (event.type === "alarm" && record2.status !== "EXPIRED") {
-      const deadline = record2.status === "DELIVERED" ? record2.unopenedExpiresAt : record2.status === "CLAIMED" ? record2.claimTokenExpiresAt : record2.expiresAt;
+      const deadline = record2.status === "CLAIMED" ? record2.claimTokenExpiresAt : record2.expiresAt;
       if (deadline !== void 0) await this.state.storage.setAlarm(deadline);
     }
     return record2;
@@ -29069,6 +29133,20 @@ async function handleRequest(request, env, dependencies = {}) {
       if (user instanceof Response) return finish(user);
       return finish(await getInbox(env, user, origin));
     }
+    const conversationMatch = /^\/conversations\/([^/]+)$/.exec(url2.pathname);
+    if (request.method === "GET" && conversationMatch) {
+      const user = await authenticateRequest(request, env, origin);
+      if (user instanceof Response) return finish(user);
+      const conversationId = decodeURIComponent(conversationMatch[1]);
+      const participants = conversationId.split("~");
+      if (participants.length !== 2 || createConversationId(participants[0], participants[1]) !== conversationId || !participants.includes(user.uid)) {
+        return finish(errorResponse("INVALID_INPUT", "The conversation identifier is invalid.", 400, origin));
+      }
+      const friendId = participants.find((participant) => participant !== user.uid);
+      const items = await createFirestoreStore(env).listConversation(user.uid, friendId);
+      if (items === null) return finish(errorResponse("FORBIDDEN", "Conversations are only available between friends.", 403, origin));
+      return finish(jsonResponse(conversationResponseSchema.parse({ items }), 200, origin));
+    }
     if (pathMatch) {
       const user = await authenticate(request, env, origin);
       if (user instanceof Response) return finish(user);
@@ -29141,7 +29219,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-ZoiQox/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-cydyX7/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -29174,7 +29252,7 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-ZoiQox/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-cydyX7/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

@@ -69,17 +69,15 @@ function Sidebar({
   setTab,
   unreadCount,
   stories,
-  inbox,
   friends,
   onProfile,
   profileActive,
 }: {
   me: WorkspaceMe
-  tab: 'inbox' | 'friends'
-  setTab: (tab: 'inbox' | 'friends') => void
+  tab: 'inbox' | 'friends' | 'camera'
+  setTab: (tab: 'inbox' | 'friends' | 'camera') => void
   unreadCount?: number
   stories: ReactNode
-  inbox: ReactNode
   friends: ReactNode
   onProfile: () => void
   profileActive: boolean
@@ -103,28 +101,29 @@ function Sidebar({
       </div>
       <div className="workspace-sidebar-scroll">
         {stories}
-        <div className="workspace-tabs" role="tablist" aria-label="Messages and friends">
-          <button type="button" role="tab" aria-selected={tab === 'inbox'} onClick={() => setTab('inbox')}>
+        <div className="workspace-tabs" role="tablist" aria-label="Inbox, friends, and camera">
+          <button type="button" id="workspace-inbox-tab" role="tab" aria-controls="workspace-inbox-panel" aria-selected={tab === 'inbox'} onClick={() => setTab('inbox')}>
             <WorkspaceIcon name="inbox" size={18} />Inbox<Count value={unreadCount} />
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'friends'} onClick={() => setTab('friends')}>
+          <button type="button" id="workspace-friends-tab" role="tab" aria-controls="workspace-friends-panel" aria-selected={tab === 'friends'} onClick={() => setTab('friends')}>
             <WorkspaceIcon name="users" size={18} />Friends
           </button>
+          <button type="button" role="tab" aria-selected={tab === 'camera'} onClick={() => setTab('camera')}>
+            <WorkspaceIcon name="camera" size={18} />Camera
+          </button>
         </div>
-        <div role="tabpanel">
-          <div hidden={tab !== 'inbox'}>{inbox}</div>
-          <div hidden={tab !== 'friends'}>{friends}</div>
-        </div>
+        <div id="workspace-friends-panel" role="tabpanel" aria-labelledby="workspace-friends-tab" hidden={tab !== 'friends'}>{friends}</div>
       </div>
     </aside>
   )
 }
 
 function DesktopShell({ props }: { props: AppShellProps }) {
-  const [side, setSide] = useState<'inbox' | 'friends'>(props.initialTab === 'friends' ? 'friends' : 'inbox')
+  const [side, setSide] = useState<'inbox' | 'friends' | 'camera'>(props.initialTab === 'friends' ? 'friends' : props.initialTab === 'inbox' ? 'inbox' : 'camera')
   const [pickedView, setPickedView] = useState<'camera' | 'profile'>(props.initialTab === 'profile' ? 'profile' : 'camera')
   const view = props.immersive ? 'camera' : pickedView
   const storyImmersive = props.storyImmersive === true
+  const inboxActive = side === 'inbox' && view === 'camera' && !props.immersive && !storyImmersive
 
   return (
     <div
@@ -135,17 +134,24 @@ function DesktopShell({ props }: { props: AppShellProps }) {
       <Sidebar
         me={props.me}
         tab={side}
-        setTab={setSide}
+        setTab={(tab) => { setSide(tab); setPickedView('camera') }}
         unreadCount={props.unreadCount}
         stories={<div className="workspace-feature-slot workspace-stories-row">{props.stories('row', props.onStoryPublished)}</div>}
-        inbox={props.inbox}
         friends={props.friends}
         onProfile={() => setPickedView('profile')}
         profileActive={view === 'profile'}
       />
-      <main className="workspace-stage">
-        <div className="workspace-stage-inner">
-          {view === 'profile' ? (
+      <main
+        id="workspace-inbox-panel"
+        className="workspace-stage"
+        data-view={inboxActive ? 'inbox' : undefined}
+        role={inboxActive ? 'tabpanel' : undefined}
+        aria-labelledby={inboxActive ? 'workspace-inbox-tab' : undefined}
+      >
+        <div
+          className={`workspace-stage-inner${inboxActive ? ' workspace-stage-inner-inbox' : ''}`}
+        >
+          {inboxActive ? props.inbox : view === 'profile' ? (
             <>
               <button type="button" className="workspace-back" onClick={() => setPickedView('camera')}>
                 <WorkspaceIcon name="back" size={18} />Back to camera

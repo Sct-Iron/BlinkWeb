@@ -15,7 +15,6 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
     facingMode,
     error,
     start,
-    stop,
     switchCamera,
     capture,
   } = useCamera()
@@ -77,13 +76,6 @@ export function CameraPanel({ onCaptured, onChooseFile }: CameraPanelProps) {
           </div>
         )}
         {state === 'requesting' && <p className="camera-starting" role="status">Starting your camera…</p>}
-        {state === 'live' && (
-          <>
-            <button type="button" className="camera-close workspace-icon-button" onClick={stop} aria-label="Close camera" title="Close camera">
-              <WorkspaceIcon name="x" size={20} />
-            </button>
-          </>
-        )}
         <div className="camera-controls">
           <button type="button" className="camera-attachment" onClick={onChooseFile} aria-label="Choose a photo from your device">
             <WorkspaceIcon name="paperclip" size={22} />

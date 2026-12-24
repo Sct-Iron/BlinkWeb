@@ -319,7 +319,7 @@
 }
 .workspace-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin: 4px 20px 0;
 }

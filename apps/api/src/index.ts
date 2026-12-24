@@ -7,6 +7,8 @@ import {
   imageAccessRequestSchema,
   imageAccessResponseSchema,
   inboxResponseSchema,
+  conversationResponseSchema,
+  createConversationId,
   createStoryResponseSchema,
   deleteStoryResponseSchema,
   storiesResponseSchema,
@@ -870,6 +872,21 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
       const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await getInbox(env, user, origin))
+    }
+
+    const conversationMatch = /^\/conversations\/([^/]+)$/.exec(url.pathname)
+    if (request.method === 'GET' && conversationMatch) {
+      const user = await authenticateRequest(request, env, origin)
+      if (user instanceof Response) return finish(user)
+      const conversationId = decodeURIComponent(conversationMatch[1])
+      const participants = conversationId.split('~')
+      if (participants.length !== 2 || createConversationId(participants[0]!, participants[1]!) !== conversationId || !participants.includes(user.uid)) {
+        return finish(errorResponse('INVALID_INPUT', 'The conversation identifier is invalid.', 400, origin))
+      }
+      const friendId = participants.find((participant) => participant !== user.uid)!
+      const items = await createFirestoreStore(env).listConversation(user.uid, friendId)
+      if (items === null) return finish(errorResponse('FORBIDDEN', 'Conversations are only available between friends.', 403, origin))
+      return finish(jsonResponse(conversationResponseSchema.parse({ items }), 200, origin))
     }
 
     if (pathMatch) {

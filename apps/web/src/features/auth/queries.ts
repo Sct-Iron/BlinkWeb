@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import type { UserProfile } from '@blinkweb/shared'
-import { createStory, deleteStory, getInbox, getProfile, getStories, updateUsername } from './apiClient'
+import { createStory, deleteStory, getConversation, getInbox, getProfile, getStories, updateUsername } from './apiClient'
 import { getPublicProfileByUid } from './usernameSearchService'
 import { queryKeys, storiesFeedGcTime, storiesFeedStaleTime } from '../../app/queryClient'
 import { deleteCachedStoryMedia, pruneCachedStoryMedia } from '../stories/storyMediaCache'
@@ -17,7 +17,24 @@ export function useInboxQuery(user: User) {
     queryKey: queryKeys.inbox(user.uid),
     queryFn: ({ signal }) => getInbox(user, signal),
     staleTime: 15_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
   })
+}
+
+export function useConversationQuery(user: User, friendId: string) {
+  return useQuery(conversationQueryOptions(user, friendId))
+}
+
+export function conversationQueryOptions(user: User, friendId: string) {
+  return {
+    queryKey: queryKeys.conversation(user.uid, friendId),
+    queryFn: ({ signal }: { signal: AbortSignal }) => getConversation(user, friendId, signal),
+    enabled: Boolean(friendId),
+    staleTime: 30_000,
+    gcTime: 10 * 60_000,
+    refetchOnWindowFocus: true,
+  }
 }
 
 export function storiesQueryOptions(user: User) {

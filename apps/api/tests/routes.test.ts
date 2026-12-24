@@ -25,6 +25,12 @@ describe('API routes', () => {
     })
   })
 
+  it('requires authentication for a conversation history request', async () => {
+    const response = await handleRequest(new Request('http://localhost/conversations/user-a~user-b'), env)
+    assert.equal(response.status, 401)
+    assert.equal((await response.json() as { code: string }).code, 'UNAUTHENTICATED')
+  })
+
   it('maps an invalid bearer token to a generic 401 response', async () => {
     const originalConsoleError = console.error
     const logged: unknown[] = []

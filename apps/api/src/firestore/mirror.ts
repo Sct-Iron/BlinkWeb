@@ -17,6 +17,7 @@ export interface BlinkMirrorWriter {
 
 export interface BlinkInboxReader {
   listInbox(recipientId: string): Promise<InboxItem[]>
+  listConversation(userId: string, friendId: string): Promise<InboxItem[] | null>
 }
 
 export interface BlinkAuthorizationReader {
@@ -54,7 +55,7 @@ export function mirrorFromOutbox(entry: MirrorOutboxEntry, record: BlinkRecord):
     status: parsed.state,
     durationSeconds: record.durationSeconds,
     createdAt: record.createdAt,
-    updatedAt: parsed.createdAt,
+    updatedAt: parsed.state === 'EXPIRED' && record.openedAt !== undefined ? record.openedAt : parsed.createdAt,
     version: parsed.version,
   }
 }
@@ -66,6 +67,10 @@ export class UnconfiguredBlinkMirrorStore implements BlinkMirrorStore, BlinkAuth
 
   async listInbox(): Promise<InboxItem[]> {
     throw new Error('Firestore mirror is not configured.')
+  }
+
+  async listConversation(): Promise<null> {
+    throw new Error('Firestore conversation storage is not configured.')
   }
 
   async authorizeBlinkRecipient(): Promise<string | null> {

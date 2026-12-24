@@ -45,7 +45,7 @@ function ProfileRecovery({
             <p className="auth-sub">We signed you in, but could not finish loading your Blink profile.</p>
             <p className="auth-alert">{message}</p>
             <button type="button" className="auth-submit" disabled={isBusy} onClick={onRetry}>
-              {isBusy ? 'Trying again...' : 'Try again'}
+              <span>{isBusy ? 'Trying again...' : 'Try again'}</span>
             </button>
             <button type="button" className="auth-link auth-back" disabled={isBusy} onClick={onSignOut}>
               Sign out and use a different account
