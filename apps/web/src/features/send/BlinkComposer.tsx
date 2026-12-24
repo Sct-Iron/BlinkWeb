@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import type { User } from 'firebase/auth'
 import { createBlink, createStory } from '../auth/apiClient'
 import { ApiRequestError } from '../auth/api-error'
@@ -175,7 +176,16 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
 
   return (
     <section className={`composer-panel${directRecipientId ? ' conversation-composer-panel' : ''}`} aria-labelledby="composer-title">
-      {onClose && <button className="conversation-compose-close" type="button" onClick={onClose}>Back to conversation</button>}
+      {onClose && (
+        <button
+          className="conversation-compose-close"
+          type="button"
+          onClick={onClose}
+          aria-label="Back to conversation"
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      )}
       <h2 id="composer-title">Send a Blink</h2>
 
       {flow.screen === 'camera' && (

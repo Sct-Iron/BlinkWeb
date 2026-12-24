@@ -158,26 +158,6 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
     )
   }
 
-  if (isComposing && activeFriendId) {
-    return <BlinkComposer
-      user={user}
-      directRecipientId={activeFriendId}
-      directRecipientName={activeProfile?.username}
-      onSuccess={(message) => { onSuccess?.(message); setIsComposing(false); refresh() }}
-      onSendFailure={(attempt) => {
-        setFailedBlinks((current) => [...current, {
-          ...attempt,
-          localId: attempt.idempotencyKey,
-          recipientId: attempt.recipientId,
-          createdAt: Date.now(),
-          status: 'failed',
-        }])
-        setIsComposing(false)
-      }}
-      onClose={() => setIsComposing(false)}
-    />
-  }
-
   return (
     <div className="inbox-workspace">
       <section className="conversation-list-pane" aria-labelledby="inbox-title">
@@ -281,6 +261,22 @@ export function InboxPanel({ user, onUnreadCountChange, onSuccess }: InboxPanelP
           onOpenBlink={setSelectedBlink}
           pendingBlinks={failedBlinks.filter((blink) => blink.recipientId === activeFriendId)}
           onRetryBlink={(blink) => void retryBlink(blink)}
+          isComposing={isComposing}
+          onCloseComposer={() => setIsComposing(false)}
+          onComposerSuccess={(message) => {
+            onSuccess?.(message)
+            setIsComposing(false)
+            void refresh()
+          }}
+          onSendFailure={(attempt) => {
+            setFailedBlinks((current) => [...current, {
+              ...attempt,
+              localId: attempt.idempotencyKey,
+              createdAt: Date.now(),
+              status: 'failed',
+            }])
+            setIsComposing(false)
+          }}
         />
       ) : (
         <section className="conversation-empty-state" aria-label="No conversation selected">
@@ -332,6 +328,10 @@ function ConversationThread({
   onOpenBlink,
   pendingBlinks,
   onRetryBlink,
+  isComposing,
+  onCloseComposer,
+  onComposerSuccess,
+  onSendFailure,
 }: {
   user: User
   friendId: string
@@ -347,6 +347,10 @@ function ConversationThread({
   onOpenBlink: (item: InboxItem) => void
   pendingBlinks: FailedBlink[]
   onRetryBlink: (blink: FailedBlink) => void
+  isComposing: boolean
+  onCloseComposer: () => void
+  onComposerSuccess: (message: string) => void
+  onSendFailure: (attempt: Omit<FailedBlink, 'localId' | 'createdAt' | 'status'>) => void
 }) {
   const historyRef = useRef<HTMLDivElement>(null)
   const chronologicalItems = useMemo(() => [...items].sort((a, b) => a.createdAt - b.createdAt), [items])
@@ -365,8 +369,15 @@ function ConversationThread({
   return (
     <section className="conversation-thread" aria-label={`Conversation with ${friendName}`}>
       <header className="conversation-header">
-        <button type="button" className="conversation-back" onClick={onBack} aria-label="Back to conversations">
+        <button
+          type="button"
+          className="conversation-back"
+          onClick={onBack}
+          aria-label="Back to chat list"
+          title="Back to chat list"
+        >
           <WorkspaceIcon name="back" size={18} />
+          <span>Chats</span>
         </button>
         <span className="conversation-avatar" aria-hidden="true">{initials(friendName)}</span>
         <span className="conversation-person">
@@ -432,6 +443,18 @@ function ConversationThread({
           <WorkspaceIcon name="camera" size={19} /> Send a Blink to {friendName}
         </button>
       </footer>
+      {isComposing && (
+        <div className="conversation-composer-overlay">
+          <BlinkComposer
+            user={user}
+            directRecipientId={friendId}
+            directRecipientName={friendUsername}
+            onSuccess={onComposerSuccess}
+            onSendFailure={onSendFailure}
+            onClose={onCloseComposer}
+          />
+        </div>
+      )}
     </section>
   )
 }

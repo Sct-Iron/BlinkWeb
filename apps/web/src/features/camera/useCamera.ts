@@ -194,8 +194,12 @@ export function useCamera(): UseCameraResult {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('The camera image could not be prepared.')
 
-    // Draw the source frame directly. The fresh canvas context has its default
-    // identity transform, so the captured photo is not mirrored or flipped.
+    // Match the mirrored front-camera preview in the saved photo. Rear-camera
+    // captures and uploaded images keep their original orientation.
+    if (facingModeRef.current === 'user') {
+      context.translate(canvas.width, 0)
+      context.scale(-1, 1)
+    }
     context.drawImage(video, 0, 0, canvas.width, canvas.height)
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((result) => {
