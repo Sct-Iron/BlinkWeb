@@ -72,11 +72,6 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
     onImmersiveChange?.(flow.screen !== 'camera')
   }, [flow.screen, onImmersiveChange])
 
-  async function loadFriends() {
-    await client.invalidateQueries({ queryKey: queryKeys.friends(user.uid) })
-    await friendsQuery.refetch()
-  }
-
   function openEditor(source: File | null) {
     if (!source) return
     const validationError = validateImageFile(source)
@@ -134,7 +129,7 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
     if (flow.screen !== 'sharing') return
     const friend = friends.find((candidate) => candidate.uid === friendUid)
     if (!friend) {
-      setMessage('That friend is no longer available. Refresh your friends and try again.')
+      setMessage('That friend is no longer available. Try again after your friends list updates.')
       return
     }
 
@@ -166,12 +161,17 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
         })
       } else {
         setMessage(error instanceof ApiRequestError && error.status === 403
-          ? 'This friend is no longer available. Refresh your friends and try again.'
+          ? 'This friend is no longer available. Try again after your friends list updates.'
           : 'Your Blink could not be sent. Check your connection and try again.')
       }
     } finally {
       setIsBusy(false)
     }
+  }
+
+  async function retryFriends() {
+    await client.invalidateQueries({ queryKey: queryKeys.friends(user.uid) })
+    await friendsQuery.refetch()
   }
 
   return (
@@ -249,7 +249,9 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
           {flow.friendPickerOpen && (
             <div className="friend-send-options">
               <h3>Choose a friend</h3>
-              {friendsQuery.isError && <p className="status-message" role="alert">Your friends could not be loaded. Refresh and try again.</p>}
+              {friendsQuery.isError && <p className="status-message" role="alert">
+                Your friends could not be loaded. <button type="button" onClick={() => void retryFriends()}>Try again</button>
+              </p>}
               {!areFriendsLoading && !friendsQuery.isError && friends.length === 0 && <p className="status-message">Add a friend before sending a Blink.</p>}
               <ul className="composer-friend-list">
                 {friends.map((friend) => (
@@ -266,16 +268,6 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
                 ))}
               </ul>
               {areFriendsLoading && <p className="status-message">Loading friends...</p>}
-              <button
-                type="button"
-                className={`workspace-icon-button workspace-tilt-on-hover${areFriendsLoading ? ' is-spinning' : ''}`}
-                onClick={() => void loadFriends()}
-                disabled={areFriendsLoading || isBusy}
-                aria-label="Refresh friends"
-                title="Refresh friends"
-              >
-                <WorkspaceIcon name="refresh" size={18} />
-              </button>
             </div>
           )}
         </form>

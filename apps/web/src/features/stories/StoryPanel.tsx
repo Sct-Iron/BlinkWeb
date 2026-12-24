@@ -183,11 +183,6 @@ export function StoryPanel({ user, username, onImmersiveChange, onPublished }: S
       )}
       {!viewer && (
         <>
-          <div className="stories-actions">
-            <button type="button" className={`workspace-icon-button workspace-tilt-on-hover${storiesQuery.isFetching ? ' is-spinning' : ''}`} onClick={() => void loadStories()} disabled={storiesQuery.isFetching || isBusy || Boolean(editorSource)} aria-label="Refresh Stories" title="Refresh Stories">
-              <WorkspaceIcon name="refresh" size={18} />
-            </button>
-          </div>
           {isLoading && <ul className="workspace-loading-list" aria-label="Loading Stories" aria-busy="true">{[0, 1, 2].map((row) => <li className="workspace-loading-row" key={row}><span className="workspace-loading-avatar" /><span className="workspace-loading-copy"><i /><i /></span></li>)}</ul>}
           {message && <p className="status-message" role="status">{message}</p>}
           {!message && storiesQuery.isError && !storiesQuery.data && <p className="status-message" role="alert">{storiesQuery.error.message} <button type="button" onClick={() => void loadStories()}>Try again</button></p>}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { InboxItem } from '@blinkweb/shared'
-import { mergeConversationItems } from '../src/features/inbox/conversation-utils.ts'
+import { blinkStatusLabel, mergeConversationItems, mergeRealtimeItems } from '../src/features/inbox/conversation-utils.ts'
 
 function item(overrides: Partial<InboxItem> & Pick<InboxItem, 'blinkId' | 'senderId' | 'recipientId' | 'updatedAt' | 'version'>): InboxItem {
   return {
@@ -17,6 +17,13 @@ function item(overrides: Partial<InboxItem> & Pick<InboxItem, 'blinkId' | 'sende
 }
 
 describe('Inbox conversation activity', () => {
+  it('shows delivery from the sender perspective and sender identity to the recipient', () => {
+    assert.equal(blinkStatusLabel('delivered', true, 'Alex'), 'Delivered')
+    assert.equal(blinkStatusLabel('delivered', false, 'Alex'), 'Alex sent a Blink')
+    assert.equal(blinkStatusLabel('opened', true, 'Alex'), 'Opened')
+    assert.equal(blinkStatusLabel('opened', false, 'Alex'), 'Opened')
+  })
+
   it('merges current incoming items without duplicates or unrelated Blinks', () => {
     const history = [
       item({ blinkId: 'blink-1', senderId: 'bob', recipientId: 'alice', updatedAt: 20, version: 1 }),
@@ -34,5 +41,15 @@ describe('Inbox conversation activity', () => {
     assert.deepEqual(merged.map(({ blinkId }) => blinkId), ['blink-3', 'blink-2', 'blink-1'])
     assert.equal(merged[1]?.status, 'OPENED')
     assert.equal(merged[1]?.version, 2)
+  })
+
+  it('keeps the newest version when a live update races an API response', () => {
+    const api = item({ blinkId: 'blink-1', senderId: 'alice', recipientId: 'bob', updatedAt: 10, version: 1 })
+    const live = item({ blinkId: 'blink-1', senderId: 'alice', recipientId: 'bob', updatedAt: 20, version: 2, status: 'OPENED' })
+    const merged = mergeRealtimeItems([live], [api])
+
+    assert.equal(merged.length, 1)
+    assert.equal(merged[0]?.version, 2)
+    assert.equal(merged[0]?.status, 'OPENED')
   })
 })

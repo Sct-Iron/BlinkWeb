@@ -11,7 +11,7 @@ import { WorkspaceIcon } from '../../app/workspaceIcons'
 import { BlinkViewer } from '../viewer/BlinkViewer'
 import { BlinkComposer } from '../send/BlinkComposer'
 import { queryKeys } from '../../app/queryClient'
-import { mergeConversationItems } from './conversation-utils'
+import { blinkStatusLabel, mergeConversationItems } from './conversation-utils'
 import '../../styles/features/inbox.css'
 
 interface InboxPanelProps {
@@ -54,7 +54,7 @@ function activityLabel(timestamp: number | undefined) {
 
 function friendlyError(error: unknown, fallback: string) {
   if (error instanceof ApiRequestError && error.status === 403) {
-    return 'This conversation is no longer available. Refresh your friends and try again.'
+    return 'This conversation is no longer available. Try again after your friends list updates.'
   }
   if (error instanceof ApiRequestError && error.status >= 500 && error.requestId) {
     return `${fallback} Reference ID: ${error.requestId}.`
@@ -72,7 +72,7 @@ export function InboxPanel({ user, onUnreadCountChange, onConversationActiveChan
     query.data ? [[friends[index]!.uid, query.data] as const] : [])) as Record<string, UsernameSearchResult>, [friends, profilesQueries])
   const inboxItems = inboxQuery.data?.items ?? emptyItems
   const conversationQueries = useQueries({
-    queries: friends.map((friend) => conversationQueryOptions(user, friend.uid)),
+    queries: friends.map((friend) => conversationQueryOptions(user, friend.uid, client)),
   })
   const conversations = useMemo(() => friends.map((friend, index) => ({
     friend,
@@ -167,16 +167,6 @@ export function InboxPanel({ user, onUnreadCountChange, onConversationActiveChan
             <p className="conversation-eyebrow">Conversations</p>
             <h2 id="inbox-title">Inbox</h2>
           </div>
-          <button
-            type="button"
-            className={`workspace-icon-button${inboxQuery.isFetching || friendsQuery.isFetching ? ' is-spinning' : ''}`}
-            onClick={() => void refresh()}
-            disabled={inboxQuery.isFetching || friendsQuery.isFetching}
-            aria-label="Refresh conversations"
-            title="Refresh conversations"
-          >
-            <WorkspaceIcon name="refresh" size={18} />
-          </button>
         </header>
         <label className="conversation-search">
           <WorkspaceIcon name="search" size={18} />
@@ -193,7 +183,7 @@ export function InboxPanel({ user, onUnreadCountChange, onConversationActiveChan
         <div className="conversation-list-scroll">
           {inboxQuery.isError && !inboxQuery.data && (
             <div className="conversation-error" role="alert">
-              <p>{friendlyError(inboxQuery.error, 'We couldn’t refresh your Inbox. Check your connection and try again.')}</p>
+              <p>{friendlyError(inboxQuery.error, 'Your Inbox could not be loaded. Check your connection and try again.')}</p>
               <button type="button" onClick={() => void inboxQuery.refetch()}>Retry</button>
             </div>
           )}
@@ -310,12 +300,12 @@ function ConversationListSkeleton() {
   )
 }
 
-function BlinkStatus({ status, isMine }: { status: Exclude<BlinkStatus, 'failed'>; isMine: boolean }) {
+function BlinkStatus({ status, isMine, senderName }: { status: Exclude<BlinkStatus, 'failed'>; isMine: boolean; senderName: string }) {
   const opened = status === 'opened'
   return (
     <span className={`conversation-status-bubble${isMine ? ' is-sent' : ' is-received'}`}>
       <Square size={12} strokeWidth={2.5} fill={opened ? 'none' : 'currentColor'} aria-hidden="true" />
-      {opened ? 'Opened' : 'Delivered'}
+      {blinkStatusLabel(status, isMine, senderName)}
     </span>
   )
 }
@@ -425,9 +415,9 @@ function ConversationThread({
                       onClick={() => item && onOpenBlink(item)}
                       aria-label={`Received Blink, ${status}. Open Blink`}
                     >
-                      <BlinkStatus status={status} isMine={isMine} />
+                      <BlinkStatus status={status} isMine={isMine} senderName={friendName} />
                     </button>
-                  : <BlinkStatus status={status} isMine={isMine} />}
+                  : <BlinkStatus status={status} isMine={isMine} senderName={friendName} />}
               <time className="conversation-message-time" dateTime={new Date(pending?.createdAt ?? item!.updatedAt).toISOString()}>
                 {activityLabel(pending?.createdAt ?? item!.updatedAt)}
               </time>

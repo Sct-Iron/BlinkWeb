@@ -112,16 +112,6 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
     <section className="relationship-panel" aria-labelledby="relationship-title">
       <div className="relationship-heading">
         <h2 id="relationship-title">Friends</h2>
-        <button
-          type="button"
-          className={`workspace-icon-button workspace-tilt-on-hover${isLoading ? ' is-spinning' : ''}`}
-          onClick={() => void refreshRelationships()}
-          disabled={isLoading}
-          aria-label="Refresh friends"
-          title="Refresh friends"
-        >
-          <WorkspaceIcon name="refresh" size={18} />
-        </button>
       </div>
 
       <form className="relationship-search" onSubmit={(event) => void searchUsername(event)}>
@@ -173,7 +163,10 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
 
       {message && <p className="status-message" role="alert">{message}</p>}
       {isLoading && <p className="status-message">Loading relationships...</p>}
-      {!isLoading && incoming.length > 0 && <div>
+      {relationshipsQuery.isError && <p className="status-message" role="alert">
+        Your relationships could not be loaded. <button type="button" onClick={() => void refreshRelationships()}>Try again</button>
+      </p>}
+      {!isLoading && !relationshipsQuery.isError && incoming.length > 0 && <div>
         <h3>Incoming requests</h3>
         <ul className="relationship-list">
           {incoming.map((request) => <li key={request.id}>
@@ -185,7 +178,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
           </li>)}
         </ul>
       </div>}
-      {!isLoading && <div>
+      {!isLoading && !relationshipsQuery.isError && <div>
         <h3>Your friends <span className="workspace-count-chip">{friends.length}</span></h3>
         {friends.length === 0 ? <p className="status-message">No friends yet. Search a username to add someone.</p> : <ul className="relationship-list">{friends.map((friendUid) => <li key={friendUid}>
           <div className="relationship-person"><RelationshipAvatar profile={profiles[friendUid]} fallback={profileLabel(friendUid)} /><div><strong>{profileLabel(friendUid)}</strong><p>{profileHandle(friendUid)}</p></div></div>
@@ -199,7 +192,7 @@ export function RelationshipPanel({ user }: RelationshipPanelProps) {
             </button>}
         </li>)}</ul>}
       </div>}
-      {!isLoading && blocked.length > 0 && <div>
+      {!isLoading && !relationshipsQuery.isError && blocked.length > 0 && <div>
         <h3>Blocked users</h3>
         <ul className="relationship-list">{blocked.map((blockedUid) => <li key={blockedUid}>
           <div className="relationship-person"><RelationshipAvatar profile={profiles[blockedUid]} fallback={profileLabel(blockedUid)} /><div><strong>{profileLabel(blockedUid)}</strong><p>{profileHandle(blockedUid)}</p></div></div>

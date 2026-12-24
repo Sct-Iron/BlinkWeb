@@ -5,6 +5,7 @@ import { createStory, deleteStory, getConversation, getInbox, getProfile, getSto
 import { getPublicProfileByUid } from './usernameSearchService'
 import { queryKeys, storiesFeedGcTime, storiesFeedStaleTime } from '../../app/queryClient'
 import { deleteCachedStoryMedia, pruneCachedStoryMedia } from '../stories/storyMediaCache'
+import { mergeRealtimeItems } from '../inbox/conversation-utils'
 import {
   listBlockedUsers,
   listFriends,
@@ -13,23 +14,32 @@ import {
 } from './friendService'
 
 export function useInboxQuery(user: User) {
+  const client = useQueryClient()
   return useQuery({
     queryKey: queryKeys.inbox(user.uid),
-    queryFn: ({ signal }) => getInbox(user, signal),
+    queryFn: async ({ signal }) => {
+      const response = await getInbox(user, signal)
+      const live = client.getQueryData<{ items: import('@blinkweb/shared').InboxItem[] }>(queryKeys.inbox(user.uid))
+      return { items: mergeRealtimeItems(response.items, live?.items ?? []).slice(0, 50) }
+    },
     staleTime: 15_000,
     refetchOnWindowFocus: true,
-    refetchInterval: 30_000,
   })
 }
 
 export function useConversationQuery(user: User, friendId: string) {
-  return useQuery(conversationQueryOptions(user, friendId))
+  const client = useQueryClient()
+  return useQuery(conversationQueryOptions(user, friendId, client))
 }
 
-export function conversationQueryOptions(user: User, friendId: string) {
+export function conversationQueryOptions(user: User, friendId: string, client?: ReturnType<typeof useQueryClient>) {
   return {
     queryKey: queryKeys.conversation(user.uid, friendId),
-    queryFn: ({ signal }: { signal: AbortSignal }) => getConversation(user, friendId, signal),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const response = await getConversation(user, friendId, signal)
+      const live = client?.getQueryData<{ items: import('@blinkweb/shared').InboxItem[] }>(queryKeys.conversation(user.uid, friendId))
+      return { items: mergeRealtimeItems(response.items, live?.items ?? []) }
+    },
     enabled: Boolean(friendId),
     staleTime: 30_000,
     gcTime: 10 * 60_000,

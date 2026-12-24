@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import { AppShell } from './AppShell'
 import { useAuth } from '../features/auth/useAuth'
@@ -9,6 +10,7 @@ import { StoryPanel } from '../features/stories/StoryPanel'
 import { UserProfilePanel } from '../features/auth/UserProfilePanel'
 import { SuccessToast } from '../components/ui/SuccessToast'
 import { useStoriesQuery } from '../features/auth/queries'
+import { subscribeToRealtimeData } from '../features/auth/realtimeSync'
 
 interface AuthenticatedContentProps {
   user: User
@@ -19,6 +21,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   // The authenticated feed is the session's initial Story-access check. The
   // Stories panel observes the same query and reuses its cached result.
   useStoriesQuery(user)
+  const queryClient = useQueryClient()
   const username = profile?.username ?? 'you'
   const [me, setMe] = useState({ username })
   const [immersive, setImmersive] = useState(false)
@@ -30,6 +33,8 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   useEffect(() => {
     setMe({ username })
   }, [username])
+
+  useEffect(() => subscribeToRealtimeData(user, queryClient), [queryClient, user])
 
   const handleProfileChange = useCallback((change: { username?: string }) => {
     setMe((current) => ({

@@ -70,6 +70,12 @@ service cloud.firestore {
         && !exists(friendPath(secondUid, firstUid));
     }
 
+    function areMutualFriends(firstUid, secondUid) {
+      return exists(friendPath(firstUid, secondUid))
+        && exists(friendPath(secondUid, firstUid))
+        && noBlockBetween(firstUid, secondUid);
+    }
+
     match /users/{uid} {
       allow get: if false;
       allow list: if false;
@@ -169,6 +175,31 @@ service cloud.firestore {
 
       allow delete: if isUser(ownerUid);
       allow update: if false;
+    }
+
+    // Blink documents contain delivery metadata only. Image bytes and access
+    // tokens remain private behind the authenticated Worker routes.
+    match /blinks/{blinkId} {
+      allow get, list: if signedIn()
+        && (resource.data.senderId == request.auth.uid
+          || resource.data.recipientId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    // Story metadata is visible only to the owner and current mutual friends.
+    // Image retrieval continues through the Worker, which rechecks access and
+    // expiration before streaming private media.
+    match /stories/{storyId} {
+      allow get, list: if signedIn()
+        && resource.data.status == 'ACTIVE'
+        && (resource.data.ownerId == request.auth.uid
+          || areMutualFriends(resource.data.ownerId, request.auth.uid));
+      allow create, update, delete: if false;
+    }
+
+    match /storyViews/{viewId} {
+      allow get, list: if signedIn() && resource.data.viewerId == request.auth.uid;
+      allow create, update, delete: if false;
     }
 
     match /{document=**} {
