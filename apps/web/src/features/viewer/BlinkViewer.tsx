@@ -101,7 +101,12 @@ export function BlinkViewer({ user, item, senderName, onFinished }: BlinkViewerP
     <section className="viewer-panel" aria-labelledby="viewer-title">
       <div className="viewer-heading">
         <h2 id="viewer-title">Blink from {senderName}</h2>
-        <button type="button" onClick={() => void handleClose()} disabled={isClosing}>
+        <button
+          type="button"
+          className="workspace-button workspace-button-small"
+          onClick={() => void handleClose()}
+          disabled={isClosing}
+        >
           {isClosing ? 'Closing...' : 'Close'}
         </button>
       </div>

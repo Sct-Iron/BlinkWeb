@@ -243,7 +243,7 @@ export function InboxPanel({ user, onUnreadCountChange, onConversationActiveChan
           friendId={activeFriendId}
           friendName={activeProfile?.displayName ?? activeProfile?.username ?? 'Friend'}
           friendUsername={activeProfile?.username ?? 'friend'}
-          items={activeConversation.data?.items ?? emptyItems}
+          items={mergeConversationItems(activeConversation.data?.items ?? emptyItems, inboxItems, user.uid, activeFriendId)}
           isLoading={activeConversation.isLoading}
           isError={activeConversation.isError}
           errorMessage={activeConversation.isError

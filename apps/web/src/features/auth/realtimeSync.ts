@@ -63,7 +63,10 @@ export function subscribeToRealtimeData(user: User, client: QueryClient): () => 
   let receivedReady = false
 
   function updateConversationCaches() {
-    if (!sentReady || !receivedReady) return
+    // Either side of the feed can arrive or fail independently. In particular,
+    // an incoming Inbox snapshot must update the active conversation without
+    // waiting for the separate sent-Blink listener to finish initializing.
+    if (!sentReady && !receivedReady) return
     const allItems = newest([...sentItems, ...receivedItems])
     const friendIds = new Set(allItems.flatMap((item) =>
       item.senderId === user.uid ? [item.recipientId] : item.recipientId === user.uid ? [item.senderId] : []))
