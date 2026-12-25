@@ -62,7 +62,10 @@ export function transition(
   actorId: string,
   now: number,
 ): BlinkTransitionResult {
-  if (actorId !== record.recipientId) return forbidden()
+  const authorizedActor = record.deliveryMode === 'LINK'
+    ? actorId === record.senderId
+    : actorId === record.recipientId
+  if (!authorizedActor) return forbidden()
   if (record.status === 'EXPIRED') {
     if (record.cleanupStatus === 'PENDING') {
       return {
@@ -75,6 +78,9 @@ export function transition(
   }
 
   if (event.type === 'alarm') {
+    if (record.deliveryMode === 'LINK' && record.status === 'DELIVERED' && record.unopenedExpiresAt !== undefined && now >= record.unopenedExpiresAt) {
+      return expire(record)
+    }
     if (record.status === 'CLAIMED' && record.claimTokenExpiresAt !== undefined && now >= record.claimTokenExpiresAt) {
       return {
         ok: true,
@@ -90,7 +96,9 @@ export function transition(
       return expire(record)
     }
 
-    const nextAlarm = record.status === 'CLAIMED'
+    const nextAlarm = record.deliveryMode === 'LINK' && record.status === 'DELIVERED'
+      ? record.unopenedExpiresAt
+      : record.status === 'CLAIMED'
         ? record.claimTokenExpiresAt
         : record.expiresAt
 
@@ -101,6 +109,7 @@ export function transition(
 
   if (event.type === 'claim') {
     if (record.status === 'DELIVERED') {
+      if (record.deliveryMode === 'LINK' && record.unopenedExpiresAt !== undefined && now >= record.unopenedExpiresAt) return expire(record)
       const claimTokenExpiresAt = now + claimWindowMs
       return {
         ok: true,

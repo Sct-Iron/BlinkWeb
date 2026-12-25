@@ -48,6 +48,7 @@ export interface BlinkMirrorStore extends BlinkMirrorWriter, BlinkInboxReader {}
 
 export function mirrorFromOutbox(entry: MirrorOutboxEntry, record: BlinkRecord): BlinkMirror {
   const parsed = mirrorOutboxEntrySchema.parse(entry)
+  if (!record.recipientId) throw new Error('Only friend-delivered Blinks can be mirrored.')
   return {
     blinkId: parsed.blinkId,
     senderId: record.senderId,

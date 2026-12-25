@@ -7,6 +7,7 @@ export const blinkStatusSchema = z.enum([
   'OPENED',
   'EXPIRED',
 ])
+export const blinkDeliveryModeSchema = z.enum(['FRIEND', 'LINK'])
 
 export const cleanupStatusSchema = z.enum(['NOT_REQUIRED', 'PENDING', 'COMPLETE'])
 export const mirrorOutboxStatusSchema = z.enum(['PENDING', 'COMPLETE', 'FAILED'])
@@ -28,7 +29,8 @@ export const blinkTransitionErrorCodeSchema = z.enum([
 export const blinkSchema = z.object({
   id: z.string().min(1),
   senderId: z.string().min(1),
-  recipientId: z.string().min(1),
+  recipientId: z.string().min(1).optional(),
+  deliveryMode: blinkDeliveryModeSchema.default('FRIEND'),
   objectKey: z.string().min(1),
   durationSeconds: z.number().int().min(1).max(10),
   status: blinkStatusSchema,
@@ -36,6 +38,13 @@ export const blinkSchema = z.object({
   claimedAt: z.number().int().nonnegative().optional(),
   openedAt: z.number().int().nonnegative().optional(),
   expiresAt: z.number().int().nonnegative().optional(),
+}).superRefine((blink, context) => {
+  if (blink.deliveryMode === 'FRIEND' && !blink.recipientId) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Friend Blinks require a recipient.', path: ['recipientId'] })
+  }
+  if (blink.deliveryMode === 'LINK' && blink.recipientId) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Link Blinks cannot have a recipient.', path: ['recipientId'] })
+  }
 })
 
 export const blinkRecordSchema = blinkSchema.extend({
@@ -48,16 +57,26 @@ export const blinkRecordSchema = blinkSchema.extend({
   cleanupAttempts: z.number().int().nonnegative(),
   claimTokenHash: z.string().min(1).optional(),
   claimTokenExpiresAt: z.number().int().nonnegative().optional(),
+  shareTokenHash: z.string().min(1).optional(),
 })
 
 export const blinkInitializationSchema = z.object({
   blinkId: z.string().min(1),
   senderId: z.string().min(1),
-  recipientId: z.string().min(1),
+  recipientId: z.string().min(1).optional(),
+  deliveryMode: blinkDeliveryModeSchema.default('FRIEND'),
+  shareTokenHash: z.string().min(1).optional(),
   durationSeconds: z.number().int().min(1).max(10),
   idempotencyKey: z.string().min(1).max(128),
   objectKey: z.string().min(1),
-}).strict()
+}).strict().superRefine((blink, context) => {
+  if (blink.deliveryMode === 'FRIEND' && (!blink.recipientId || blink.shareTokenHash)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Friend Blink initialization requires only a recipient.', path: ['recipientId'] })
+  }
+  if (blink.deliveryMode === 'LINK' && (blink.recipientId || !blink.shareTokenHash)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Link Blink initialization requires only a share-token hash.', path: ['shareTokenHash'] })
+  }
+})
 
 export const blinkTransitionRequestSchema = z.object({
   actorId: z.string().min(1),
@@ -67,6 +86,21 @@ export const blinkTransitionRequestSchema = z.object({
 
 export const imageAuthorizationRequestSchema = z.object({
   actorId: z.string().min(1),
+  imageToken: z.string().min(1),
+}).strict()
+
+export const linkTransitionRequestSchema = z.object({
+  shareToken: z.string().min(32).max(128),
+  imageToken: z.string().min(1).optional(),
+  event: z.enum(['claim', 'ack', 'close']),
+}).strict().superRefine((request, context) => {
+  if ((request.event === 'ack' || request.event === 'close') && !request.imageToken) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Opening or closing requires an image token.', path: ['imageToken'] })
+  }
+})
+
+export const linkImageAuthorizationRequestSchema = z.object({
+  shareToken: z.string().min(32).max(128),
   imageToken: z.string().min(1),
 }).strict()
 
@@ -84,13 +118,30 @@ export const mirrorOutboxEntrySchema = z.object({
 }).strict()
 
 export const createBlinkRequestSchema = z.object({
-  recipientId: z.string().min(1),
+  deliveryMode: blinkDeliveryModeSchema.default('FRIEND'),
+  recipientId: z.string().min(1).optional(),
   durationSeconds: z.number().int().min(1).max(10),
   idempotencyKey: z.string().min(1).max(128),
+}).strict().superRefine((request, context) => {
+  if (request.deliveryMode === 'FRIEND' && !request.recipientId) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Friend delivery requires a recipient.', path: ['recipientId'] })
+  }
+  if (request.deliveryMode === 'LINK' && request.recipientId) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Link delivery cannot include a recipient.', path: ['recipientId'] })
+  }
 })
 
 export const createBlinkResponseSchema = z.object({
   blinkId: z.string().min(1),
+  deliveryMode: blinkDeliveryModeSchema.default('FRIEND'),
+  shareUrl: z.string().url().optional(),
+}).strict().superRefine((response, context) => {
+  if (response.deliveryMode === 'LINK' && !response.shareUrl) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Link delivery requires a share URL.', path: ['shareUrl'] })
+  }
+  if (response.deliveryMode === 'FRIEND' && response.shareUrl) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Friend delivery cannot include a share URL.', path: ['shareUrl'] })
+  }
 })
 
 export const inboxItemSchema = z.object({
@@ -302,6 +353,7 @@ export type BlinkTransitionRequest = z.infer<typeof blinkTransitionRequestSchema
 export type ImageAuthorizationRequest = z.infer<typeof imageAuthorizationRequestSchema>
 export type MirrorOutboxEntry = z.infer<typeof mirrorOutboxEntrySchema>
 export type BlinkEvent = z.infer<typeof blinkEventSchema>
+export type BlinkDeliveryMode = z.infer<typeof blinkDeliveryModeSchema>
 export type BlinkTransitionErrorCode = z.infer<typeof blinkTransitionErrorCodeSchema>
 export type Story = z.infer<typeof storySchema>
 export type Conversation = z.infer<typeof conversationSchema>

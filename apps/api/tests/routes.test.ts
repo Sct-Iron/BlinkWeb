@@ -31,6 +31,44 @@ describe('API routes', () => {
     assert.equal((await response.json() as { code: string }).code, 'UNAUTHENTICATED')
   })
 
+  it('serves token-authorized link claims without Firebase auth and marks the response private', async () => {
+    const token = 'a-cryptographically-random-share-token-with-32-bytes'
+    let forwardedBody = ''
+    const linkEnv = {
+      ...env,
+      BLINK_LINK_RATE_LIMITER: { limit: async () => ({ success: true }) },
+      BLINKS: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          fetch: async (_input: RequestInfo | URL, init?: RequestInit) => {
+            forwardedBody = String(init?.body ?? '')
+            return Response.json({ blinkId: 'blink-1', imageToken: 'claim-token', remainingMs: 30_000 })
+          },
+        }),
+      },
+    }
+    const response = await handleRequest(new Request('http://localhost/blinks/blink-1/link/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shareToken: token }),
+    }), linkEnv as never)
+
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('Cache-Control'), 'no-store, max-age=0')
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer')
+    assert.match(forwardedBody, new RegExp(token))
+  })
+
+  it('fails closed when the link rate limiter is not configured', async () => {
+    const response = await handleRequest(new Request('http://localhost/blinks/blink-1/link/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shareToken: 'a-cryptographically-random-share-token-with-32-bytes' }),
+    }), env)
+    assert.equal(response.status, 503)
+    assert.equal(response.headers.get('Cache-Control'), 'no-store, max-age=0')
+  })
+
   it('maps an invalid bearer token to a generic 401 response', async () => {
     const originalConsoleError = console.error
     const logged: unknown[] = []
@@ -87,7 +125,7 @@ describe('API routes', () => {
     assert.equal(response.status, 204)
     assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173')
     assert.equal(response.headers.get('Vary'), 'Origin')
-    assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'Authorization, Content-Type, X-Image-Token')
+    assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'Authorization, Content-Type, X-Image-Token, X-Blink-Share-Token')
     assert.equal(response.headers.get('Access-Control-Max-Age'), '600')
   })
 

@@ -29,5 +29,11 @@ export async function hashImageToken(token: string): Promise<string> {
 }
 
 export async function matchesImageToken(token: string, expectedHash: string): Promise<boolean> {
-  return (await hashImageToken(token)) === expectedHash
+  const actualHash = await hashImageToken(token)
+  if (actualHash.length !== expectedHash.length) return false
+  let difference = 0
+  for (let index = 0; index < actualHash.length; index += 1) {
+    difference |= actualHash.charCodeAt(index) ^ expectedHash.charCodeAt(index)
+  }
+  return difference === 0
 }

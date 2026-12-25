@@ -13,6 +13,7 @@ function makeRecord(overrides: Partial<BlinkRecord> = {}): BlinkRecord {
     id: 'blink-1',
     senderId: 'sender-1',
     recipientId: 'recipient-1',
+    deliveryMode: 'FRIEND',
     objectKey: 'blinks/blink-1/image.webp',
     durationSeconds: 5,
     status: 'DELIVERED',
@@ -112,6 +113,20 @@ describe('Blink state machine', () => {
       { type: 'deleteObject', objectKey: record.objectKey },
       { type: 'mirror', status: 'EXPIRED' },
     ])
+  })
+
+  it('expires an unopened link Blink at its link lifetime deadline', () => {
+    const value = makeRecord({
+      deliveryMode: 'LINK',
+      recipientId: undefined,
+      shareTokenHash: 'hashed-share-token',
+      unopenedExpiresAt: 200,
+    })
+    const result = transition(value, { type: 'alarm' }, 'sender-1', 200)
+    assert.equal(result.ok, true)
+    if (!result.ok) return
+    assert.equal(result.next.status, 'EXPIRED')
+    assert.equal(result.effects.some((effect) => effect.type === 'deleteObject'), true)
   })
 
   it('does not expire or reschedule an unopened Blink', () => {

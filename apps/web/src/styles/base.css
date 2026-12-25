@@ -20,6 +20,86 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
 }
+.blink-link-viewer {
+  width: min(720px, calc(100% - 32px));
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: clamp(20px, 5vw, 48px) 0;
+  color: #17323a;
+}
+.blink-link-viewer .viewer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.blink-link-viewer .viewer-heading h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 4vw, 2rem);
+}
+.blink-link-close {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid #bfd5d9;
+  border-radius: 7px;
+  color: #17323a;
+  background: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.blink-link-close:hover:not(:disabled) {
+  border-color: #147d8b;
+  color: #fff;
+  background: #147d8b;
+}
+.blink-link-viewer .blink-image {
+  display: block;
+  width: 100%;
+  max-height: 68dvh;
+  object-fit: contain;
+  background: #111516;
+}
+.blink-link-viewer .viewer-countdown {
+  margin: 12px 0 0;
+  color: #147d8b;
+  font-weight: 700;
+  text-align: center;
+}
+.blink-link-invitation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid #d7e7e9;
+  border-radius: 10px;
+  background: #f0f8f9;
+  text-align: center;
+}
+.blink-link-invitation p {
+  margin: 0;
+  font-weight: 650;
+}
+.blink-link-invitation a {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  color: #fff;
+  background: #147d8b;
+  font-weight: 750;
+  text-decoration: none;
+}
+.blink-link-invitation a:hover,
+.blink-link-invitation a:focus-visible {
+  background: #0b5965;
+}
 button,
 input,
 textarea,

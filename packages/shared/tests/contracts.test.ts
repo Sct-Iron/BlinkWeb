@@ -149,6 +149,16 @@ describe('shared contracts', () => {
     assert.equal(imageAccessRequestSchema.safeParse({ imageToken: '' }).success, false)
   })
 
+  it('validates friend and link Blink delivery modes without allowing mixed recipients', () => {
+    const common = { durationSeconds: 5, idempotencyKey: 'delivery-1' }
+    assert.equal(createBlinkRequestSchema.safeParse({ ...common, deliveryMode: 'FRIEND', recipientId: 'friend-1' }).success, true)
+    assert.equal(createBlinkRequestSchema.safeParse({ ...common, deliveryMode: 'LINK' }).success, true)
+    assert.equal(createBlinkRequestSchema.safeParse({ ...common, deliveryMode: 'FRIEND' }).success, false)
+    assert.equal(createBlinkRequestSchema.safeParse({ ...common, deliveryMode: 'LINK', recipientId: 'friend-1' }).success, false)
+    assert.equal(createBlinkResponseSchema.safeParse({ blinkId: 'blink-1', deliveryMode: 'LINK', shareUrl: 'https://blink.example/blink/blink-1/token' }).success, true)
+    assert.equal(createBlinkResponseSchema.safeParse({ blinkId: 'blink-1', deliveryMode: 'LINK' }).success, false)
+  })
+
   it('normalizes and validates usernames consistently', () => {
     assert.equal(normalizeUsername('  Alice_7 '), 'alice_7')
     assert.equal(validateUsername('alice_7'), null)

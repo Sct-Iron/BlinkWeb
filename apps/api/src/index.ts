@@ -2,10 +2,12 @@ import {
   apiErrorSchema,
   blinkRecordSchema,
   createBlinkRequestSchema,
+  createBlinkResponseSchema,
   blinkInitializationSchema,
   healthResponseSchema,
   imageAccessRequestSchema,
   imageAccessResponseSchema,
+  linkTransitionRequestSchema,
   inboxResponseSchema,
   conversationResponseSchema,
   createConversationId,
@@ -24,7 +26,7 @@ import { parseBearerToken, verifyFirebaseIdToken, type AuthenticatedUser } from 
 import { BlinkDurableObject } from './blink-object.ts'
 import type { Env } from './env.ts'
 import { createFirestoreStore } from './firestore/rest-store.ts'
-import { hashImageToken } from './image-token.ts'
+import { hashImageToken, issueImageToken } from './image-token.ts'
 import { createSupabaseMediaStore, type MediaStore } from './media-store.ts'
 import { MediaValidationError, validateUploadedMedia } from './media-validation.ts'
 import type { ScheduledController } from '@cloudflare/workers-types'
@@ -72,7 +74,7 @@ function withCors(response: Response, origin: string | null, isPreflight = false
   const headers = new Headers(response.headers)
   headers.append('Vary', 'Origin')
   if (origin) headers.set('Access-Control-Allow-Origin', origin)
-  headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Image-Token')
+  headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Image-Token, X-Blink-Share-Token')
   headers.set('Access-Control-Allow-Methods', 'DELETE, GET, PATCH, POST, OPTIONS')
   headers.set('Access-Control-Expose-Headers', 'X-Request-ID')
   if (isPreflight) headers.set('Access-Control-Max-Age', String(preflightMaxAgeSeconds))
@@ -125,6 +127,12 @@ async function allowEmailRequest(env: Env, key: string): Promise<boolean> {
 async function allowProfileRequest(env: Env, key: string): Promise<boolean> {
   if (!env.EMAIL_RATE_LIMITER) return true
   return (await env.EMAIL_RATE_LIMITER.limit({ key: `profile:${key}` })).success
+}
+
+async function allowLinkRequest(env: Env, request: Request): Promise<boolean> {
+  if (!env.BLINK_LINK_RATE_LIMITER) return false
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'local-development'
+  return (await env.BLINK_LINK_RATE_LIMITER.limit({ key: `blink-link:${ip}` })).success
 }
 
 function emailEnvironment(env: Env) {
@@ -340,24 +348,36 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
   }
 
   const payload = createBlinkRequestSchema.safeParse({
-    recipientId: form.get('recipientId'),
+    deliveryMode: form.get('deliveryMode') ?? 'FRIEND',
+    recipientId: form.get('recipientId') ?? undefined,
     durationSeconds: Number(form.get('durationSeconds')),
     idempotencyKey: form.get('idempotencyKey'),
   })
   if (!payload.success) return errorResponse('INVALID_INPUT', 'The Blink metadata is invalid.', 400, origin)
 
-  const firestore = createFirestoreStore(env)
-  let recipientId: string | null
-  try {
-    recipientId = await firestore.authorizeBlinkRecipient(sender.uid, payload.data.recipientId)
-  } catch (error) {
-    console.error('Blink relationship authorization failed.', {
-      senderId: sender.uid,
-      reason: error instanceof Error ? error.message : String(error),
-    })
-    return errorResponse('UNAVAILABLE', 'Blink sending is temporarily unavailable.', 503, origin)
+  let recipientId: string | undefined
+  if (payload.data.deliveryMode === 'FRIEND') {
+    const firestore = createFirestoreStore(env)
+    try {
+      recipientId = await firestore.authorizeBlinkRecipient(sender.uid, payload.data.recipientId!) ?? undefined
+    } catch (error) {
+      console.error('Blink relationship authorization failed.', {
+        senderId: sender.uid,
+        reason: error instanceof Error ? error.message : String(error),
+      })
+      return errorResponse('UNAVAILABLE', 'Blink sending is temporarily unavailable.', 503, origin)
+    }
+    if (!recipientId) return errorResponse('FORBIDDEN', 'Blinks can only be sent to friends.', 403, origin)
   }
-  if (!recipientId) return errorResponse('FORBIDDEN', 'Blinks can only be sent to friends.', 403, origin)
+
+  let publicAppUrl: URL | undefined
+  if (payload.data.deliveryMode === 'LINK') {
+    if (!env.BLINK_PUBLIC_APP_URL) return errorResponse('UNAVAILABLE', 'Blink links are not configured yet.', 503, origin)
+    publicAppUrl = new URL(env.BLINK_PUBLIC_APP_URL)
+    if (!['https:', 'http:'].includes(publicAppUrl.protocol) || (publicAppUrl.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(publicAppUrl.hostname))) {
+      return errorResponse('UNAVAILABLE', 'Blink links are not configured yet.', 503, origin)
+    }
+  }
 
   const blinkId = await deriveBlinkId(sender.uid, payload.data.idempotencyKey)
   const objectKey = `blinks/${blinkId}/image`
@@ -368,13 +388,18 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
 
   if (existing.ok) {
     const record = blinkRecordSchema.parse(await readJsonResponse(existing))
-    if (record.senderId !== sender.uid || record.recipientId !== recipientId || record.durationSeconds !== payload.data.durationSeconds) {
+    if (record.senderId !== sender.uid || record.deliveryMode !== payload.data.deliveryMode || record.recipientId !== recipientId || record.durationSeconds !== payload.data.durationSeconds) {
       return errorResponse('CONFLICT', 'The idempotency key was already used with different Blink data.', 409, origin)
     }
-    return jsonResponse({ blinkId }, 200, origin)
+    if (record.deliveryMode === 'LINK') {
+      return errorResponse('LINK_ALREADY_CREATED', 'This link was already created but cannot be reissued. Create a new link.', 409, origin)
+    }
+    return jsonResponse({ blinkId, deliveryMode: 'FRIEND' }, 200, origin)
   }
 
   if (existing.status !== 404) return jsonResponse(await readJsonResponse(existing), existing.status, origin)
+
+  const issuedShareToken = payload.data.deliveryMode === 'LINK' ? await issueImageToken() : undefined
 
   try {
     await mediaStore.put(objectKey, imageFile.stream(), validatedMedia.contentType)
@@ -394,6 +419,8 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
       blinkId,
       senderId: sender.uid,
       recipientId,
+      deliveryMode: payload.data.deliveryMode,
+      shareTokenHash: issuedShareToken?.tokenHash,
       durationSeconds: payload.data.durationSeconds,
       idempotencyKey: payload.data.idempotencyKey,
       objectKey,
@@ -401,6 +428,10 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
   })
 
   if (!initialized.ok) {
+    const racedRecordResponse = await stub.fetch('https://blink-object/record', { headers: internalHeaders(env) })
+    const racedRecord = racedRecordResponse.ok ? blinkRecordSchema.parse(await readJsonResponse(racedRecordResponse)) : null
+    const sameLinkWasCreated = payload.data.deliveryMode === 'LINK' && racedRecord?.senderId === sender.uid && racedRecord.deliveryMode === 'LINK' && racedRecord.idempotencyKey === payload.data.idempotencyKey
+    if (sameLinkWasCreated) return errorResponse('LINK_ALREADY_CREATED', 'This link was already created but cannot be reissued. Create a new link.', 409, origin)
     try {
       await mediaStore.delete(objectKey)
     } catch (error) {
@@ -413,7 +444,13 @@ async function createBlink(request: Request, env: Env, sender: AuthenticatedUser
     return jsonResponse(await readJsonResponse(initialized), initialized.status, origin)
   }
 
-  return jsonResponse(await readJsonResponse(initialized), initialized.status, origin)
+  const result = createBlinkResponseSchema.parse({
+    blinkId,
+    deliveryMode: payload.data.deliveryMode,
+    ...(issuedShareToken && publicAppUrl ? { shareUrl: new URL(`/blink/${encodeURIComponent(blinkId)}/${encodeURIComponent(issuedShareToken.token)}`, publicAppUrl).toString() } : {}),
+  })
+  const response = jsonResponse(result, initialized.status, origin)
+  return payload.data.deliveryMode === 'LINK' ? withLinkPrivacy(response, origin) : response
 }
 
 async function getImage(request: Request, env: Env, actor: AuthenticatedUser, blinkId: string, origin: string | null): Promise<Response> {
@@ -448,6 +485,57 @@ async function getImage(request: Request, env: Env, actor: AuthenticatedUser, bl
   headers.set('Cache-Control', 'no-store')
   if (object.contentLength !== null) headers.set('Content-Length', String(object.contentLength))
   return withCors(new Response(object.body, { headers }), origin)
+}
+
+function withLinkPrivacy(response: Response, origin: string | null): Response {
+  const headers = new Headers(response.headers)
+  headers.set('Cache-Control', 'no-store, max-age=0')
+  headers.set('Referrer-Policy', 'no-referrer')
+  headers.set('X-Content-Type-Options', 'nosniff')
+  return withCors(new Response(response.body, { status: response.status, headers }), origin)
+}
+
+async function forwardLinkTransition(request: Request, env: Env, blinkId: string, event: 'claim' | 'ack' | 'close', origin: string | null): Promise<Response> {
+  let input: unknown
+  try { input = await request.json() } catch { return errorResponse('INVALID_INPUT', 'A valid link token is required.', 400, origin) }
+  const parsed = linkTransitionRequestSchema.safeParse({ ...(input as object), event })
+  if (!parsed.success) return errorResponse('INVALID_INPUT', 'A valid link token is required.', 400, origin)
+  return getBlinkStub(env, blinkId).fetch('https://blink-object/link/transition', {
+    method: 'POST',
+    headers: internalHeaders(env),
+    body: JSON.stringify(parsed.data),
+  })
+}
+
+async function getLinkImage(request: Request, env: Env, blinkId: string, origin: string | null): Promise<Response> {
+  const shareToken = request.headers.get('X-Blink-Share-Token')?.trim() ?? ''
+  const imageToken = parseImageToken(request.headers.get('X-Image-Token'))
+  if (!shareToken || !imageToken) return errorResponse('INVALID_INPUT', 'Blink access is invalid.', 400, origin)
+  const authorized = await getBlinkStub(env, blinkId).fetch('https://blink-object/link/authorize-image', {
+    method: 'POST',
+    headers: internalHeaders(env),
+    body: JSON.stringify({ shareToken, imageToken }),
+  })
+  if (!authorized.ok) return withLinkPrivacy(await readJsonResponse(authorized).then((body) => jsonResponse(body, authorized.status, origin)), origin)
+  const authorization = imageAccessResponseSchema.parse(await readJsonResponse(authorized))
+  let object
+  try {
+    object = await createSupabaseMediaStore(env).get(authorization.objectKey)
+  } catch (error) {
+    console.error('Link Blink media retrieval failed.', { blinkId, reason: error instanceof Error ? error.message : String(error) })
+    return withLinkPrivacy(errorResponse('UNAVAILABLE', 'Blink media is temporarily unavailable.', 503, origin), origin)
+  }
+  if (!object) return withLinkPrivacy(errorResponse('GONE', 'The Blink is no longer available.', 410, origin), origin)
+  const headers = new Headers()
+  if (object.contentType) headers.set('Content-Type', object.contentType)
+  if (object.contentLength !== null) headers.set('Content-Length', String(object.contentLength))
+  return withLinkPrivacy(new Response(object.body, { headers }), origin)
+}
+
+async function checkLinkRateLimit(request: Request, env: Env, origin: string | null): Promise<Response | null> {
+  if (!env.BLINK_LINK_RATE_LIMITER) return errorResponse('UNAVAILABLE', 'Blink links are temporarily unavailable.', 503, origin)
+  if (!(await allowLinkRequest(env, request))) return errorResponse('TOO_MANY_REQUESTS', 'Please wait before trying this Blink link again.', 429, origin)
+  return null
 }
 
 async function createStory(request: Request, env: Env, owner: AuthenticatedUser, origin: string | null): Promise<Response> {
@@ -783,6 +871,7 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
     const authenticateRequest = dependencies.authenticate ?? authenticate
 
     const pathMatch = /^\/blinks\/([^/]+)(?:\/(claim|ack|close|image))?$/.exec(url.pathname)
+    const linkOperationMatch = /^\/blinks\/([^/]+)\/link\/(claim|ack|close|image)$/.exec(url.pathname)
 
     if (request.method === 'GET' && url.pathname === '/health') {
       const user = await authenticateRequest(request, env, origin)
@@ -794,6 +883,17 @@ export async function handleRequest(request: Request, env: Env, dependencies: Wo
       const user = await authenticateRequest(request, env, origin)
       if (user instanceof Response) return finish(user)
       return finish(await createBlink(request, env, user, origin))
+    }
+
+    if (linkOperationMatch && ['POST', 'GET'].includes(request.method)) {
+      const limited = await checkLinkRateLimit(request, env, origin)
+      if (limited) return finish(withLinkPrivacy(limited, origin))
+      const blinkId = linkOperationMatch[1]!
+      const operation = linkOperationMatch[2]!
+      if (request.method === 'GET' && operation === 'image') return finish(await getLinkImage(request, env, blinkId, origin))
+      if (request.method === 'POST' && (operation === 'claim' || operation === 'ack' || operation === 'close')) {
+        return finish(withLinkPrivacy(await forwardLinkTransition(request, env, blinkId, operation, origin), origin))
+      }
     }
 
     if (request.method === 'POST' && url.pathname === '/auth/send-verification') {

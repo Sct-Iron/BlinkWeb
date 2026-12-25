@@ -10,6 +10,7 @@ export interface Env {
   SUPABASE_URL: string
   SUPABASE_SERVICE_ROLE_KEY: string
   SUPABASE_STORAGE_BUCKET: string
+  BLINK_PUBLIC_APP_URL?: string
   FIREBASE_WEB_API_KEY?: string
   FIREBASE_SERVICE_ACCOUNT_EMAIL?: string
   FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY?: string
@@ -17,5 +18,6 @@ export interface Env {
   BREVO_API_KEY?: string
   BREVO_FROM_EMAIL?: string
   EMAIL_RATE_LIMITER?: RateLimit
+  BLINK_LINK_RATE_LIMITER?: RateLimit
   BLINKS?: DurableObjectNamespace
 }

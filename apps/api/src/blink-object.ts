@@ -8,6 +8,8 @@ import {
   createBlinkResponseSchema,
   imageAccessResponseSchema,
   imageAuthorizationRequestSchema,
+  linkImageAuthorizationRequestSchema,
+  linkTransitionRequestSchema,
   mirrorOutboxEntrySchema,
   transition,
   type BlinkEvent,
@@ -25,6 +27,7 @@ const blinkRecordKey = 'blink-record'
 const outboxKeyPrefix = 'mirror-outbox:'
 const outboxRetryBaseMs = 5_000
 const outboxRetryMaxMs = 15 * 60_000
+const unopenedLinkLifetimeMs = 7 * 24 * 60 * 60_000
 
 interface BlinkObjectEnvironment {
   BLINK_INTERNAL_SECRET: string
@@ -85,6 +88,8 @@ export class BlinkDurableObject {
       }
       if (request.method === 'POST' && url.pathname === '/transition') return await this.handleTransition(request)
       if (request.method === 'POST' && url.pathname === '/authorize-image') return await this.authorizeImage(request)
+      if (request.method === 'POST' && url.pathname === '/link/transition') return await this.handleLinkTransition(request)
+      if (request.method === 'POST' && url.pathname === '/link/authorize-image') return await this.authorizeLinkImage(request)
 
       return json({ code: 'NOT_FOUND', message: 'Durable Object route not found.' }, 404)
     } catch (error) {
@@ -101,11 +106,11 @@ export class BlinkDurableObject {
       const value = await transaction.get<unknown>(blinkRecordKey)
       if (!value) return null
       const record = blinkRecordSchema.parse(value)
-      const result = transition(record, { type: 'alarm' }, record.recipientId, now)
+      const result = transition(record, { type: 'alarm' }, record.deliveryMode === 'LINK' ? record.senderId : record.recipientId!, now)
       if (!result.ok) return null
       await transaction.put(blinkRecordKey, result.next)
       for (const effect of result.effects) {
-        if (effect.type === 'mirror') {
+        if (effect.type === 'mirror' && result.next.deliveryMode === 'FRIEND') {
           await transaction.put(`${outboxKeyPrefix}${result.next.version}`, {
             id: `${result.next.id}:${result.next.version}`, kind: 'MIRROR_BLINK', blinkId: result.next.id, status: 'PENDING', state: effect.status,
             version: result.next.version, attempts: 0, createdAt: now, nextAttemptAt: now,
@@ -122,13 +127,15 @@ export class BlinkDurableObject {
   private async initialize(request: Request): Promise<Response> {
     const input = blinkInitializationSchema.parse(await request.json())
     if (input.objectKey !== `blinks/${input.blinkId}/image`) return json({ code: 'INVALID_INPUT', message: 'Invalid object key.' }, 400)
-    if (input.senderId === input.recipientId) return json({ code: 'INVALID_INPUT', message: 'Sender and recipient must differ.' }, 400)
+    if (input.deliveryMode === 'FRIEND' && input.senderId === input.recipientId) return json({ code: 'INVALID_INPUT', message: 'Sender and recipient must differ.' }, 400)
 
     const now = Date.now()
     const record = blinkRecordSchema.parse({
       id: input.blinkId,
       senderId: input.senderId,
       recipientId: input.recipientId,
+      deliveryMode: input.deliveryMode,
+      shareTokenHash: input.shareTokenHash,
       objectKey: input.objectKey,
       durationSeconds: input.durationSeconds,
       idempotencyKey: input.idempotencyKey,
@@ -138,6 +145,7 @@ export class BlinkDurableObject {
       claimAttempts: 0,
       cleanupStatus: 'NOT_REQUIRED',
       cleanupAttempts: 0,
+      ...(input.deliveryMode === 'LINK' ? { unopenedExpiresAt: now + unopenedLinkLifetimeMs } : {}),
     })
     const outbox: MirrorOutboxEntry = {
       id: `${record.id}:${record.version}`, kind: 'MIRROR_BLINK', blinkId: record.id, status: 'PENDING', state: record.status,
@@ -152,6 +160,8 @@ export class BlinkDurableObject {
           existing.senderId === input.senderId &&
           existing.idempotencyKey === input.idempotencyKey &&
           existing.recipientId === input.recipientId &&
+          existing.deliveryMode === input.deliveryMode &&
+          existing.shareTokenHash === input.shareTokenHash &&
           existing.durationSeconds === input.durationSeconds &&
           existing.objectKey === input.objectKey
 
@@ -159,7 +169,7 @@ export class BlinkDurableObject {
       }
 
       await transaction.put(blinkRecordKey, record)
-      await transaction.put(`${outboxKeyPrefix}${record.version}`, outbox)
+      if (record.deliveryMode === 'FRIEND') await transaction.put(`${outboxKeyPrefix}${record.version}`, outbox)
       return { kind: 'created' as const, blinkId: record.id }
     })
 
@@ -171,6 +181,7 @@ export class BlinkDurableObject {
       return json(createBlinkResponseSchema.parse({ blinkId: initialization.blinkId }))
     }
 
+    if (record.unopenedExpiresAt !== undefined) await this.state.storage.setAlarm(record.unopenedExpiresAt)
     await this.processOutbox(now)
     return json(createBlinkResponseSchema.parse({ blinkId: record.id }), 201)
   }
@@ -182,6 +193,7 @@ export class BlinkDurableObject {
       const value = await transaction.get<unknown>(blinkRecordKey)
       if (value === undefined) return { kind: 'not-found' as const }
       const record = blinkRecordSchema.parse(value)
+      if (record.deliveryMode !== 'FRIEND') return { kind: 'error' as const, code: 'FORBIDDEN' as const }
 
       if (body.event.type === 'ack' || body.event.type === 'close') {
         if (!body.imageToken || !record.claimTokenHash || !(await matchesImageToken(body.imageToken, record.claimTokenHash))) {
@@ -204,7 +216,7 @@ export class BlinkDurableObject {
 
       await transaction.put(blinkRecordKey, next)
       for (const effect of result.effects) {
-        if (effect.type === 'mirror') {
+        if (effect.type === 'mirror' && next.deliveryMode === 'FRIEND') {
           await transaction.put(`${outboxKeyPrefix}${next.version}`, {
             id: `${next.id}:${next.version}`, kind: 'MIRROR_BLINK', blinkId: next.id, status: 'PENDING', state: effect.status,
             version: next.version, attempts: 0, createdAt: now, nextAttemptAt: now,
@@ -248,11 +260,52 @@ export class BlinkDurableObject {
     return json({ status: committed.status })
   }
 
+  private async handleLinkTransition(request: Request): Promise<Response> {
+    const body = linkTransitionRequestSchema.parse(await request.json())
+    const now = Date.now()
+    const outcome = await this.state.storage.transaction(async (transaction) => {
+      const value = await transaction.get<unknown>(blinkRecordKey)
+      if (value === undefined) return { kind: 'not-found' as const }
+      const record = blinkRecordSchema.parse(value)
+      if (record.deliveryMode !== 'LINK' || !record.shareTokenHash || !(await matchesImageToken(body.shareToken, record.shareTokenHash))) {
+        return { kind: 'error' as const, code: 'FORBIDDEN' as const }
+      }
+      if ((body.event === 'ack' || body.event === 'close') && (!body.imageToken || !record.claimTokenHash || !(await matchesImageToken(body.imageToken, record.claimTokenHash)))) {
+        return { kind: 'error' as const, code: 'FORBIDDEN' as const }
+      }
+
+      const result = transition(record, { type: body.event }, record.senderId, now)
+      if (!result.ok) return { kind: 'error' as const, code: result.code }
+      let next = result.next
+      let imageToken: string | undefined
+      for (const effect of result.effects) {
+        if (effect.type === 'issueImageToken') {
+          const issued = await issueImageToken()
+          imageToken = issued.token
+          next = { ...next, claimTokenHash: issued.tokenHash }
+        }
+      }
+      await transaction.put(blinkRecordKey, next)
+      return { kind: 'committed' as const, next, imageToken, effects: result.effects }
+    })
+
+    if (outcome.kind === 'not-found') return json({ code: 'NOT_FOUND', message: 'Blink not found.' }, 404)
+    if (outcome.kind === 'error') return json({ code: outcome.code, message: `Blink transition failed: ${outcome.code}.` }, statusForTransition(outcome.code))
+    const committed = await this.runEffects(outcome.next, outcome.effects, { type: body.event })
+    if ((body.event === 'claim' || body.event === 'ack') && committed.status === 'EXPIRED') {
+      return json({ code: 'GONE', message: 'Blink is no longer available.' }, 410)
+    }
+    if (body.event === 'claim') return json(claimResponseSchema.parse({ blinkId: committed.id, imageToken: outcome.imageToken, remainingMs: remainingMs(committed, Date.now()) }))
+    if (body.event === 'ack') return json(ackResponseSchema.parse({ blinkId: committed.id, remainingMs: remainingMs(committed, Date.now()) }))
+    return json(closeResponseSchema.parse({ blinkId: committed.id, status: committed.status }))
+  }
+
   private async authorizeImage(request: Request): Promise<Response> {
     const body = imageAuthorizationRequestSchema.parse(await request.json())
     const record = await this.loadRecord()
 
     if (!record) return json({ code: 'NOT_FOUND', message: 'Blink not found.' }, 404)
+    if (record.deliveryMode !== 'FRIEND') return json({ code: 'FORBIDDEN', message: 'Access is forbidden.' }, 403)
     if (!body.actorId || body.actorId !== record.recipientId) return json({ code: 'FORBIDDEN', message: 'Access is forbidden.' }, 403)
     if (record.status !== 'CLAIMED' && record.status !== 'OPENED') return json({ code: 'GONE', message: 'Blink is no longer available.' }, 410)
     if (!body.imageToken || !record.claimTokenHash || !(await matchesImageToken(body.imageToken, record.claimTokenHash))) {
@@ -263,6 +316,24 @@ export class BlinkDurableObject {
     const deadline = record.status === 'CLAIMED' ? record.claimTokenExpiresAt : record.expiresAt
     if (deadline === undefined || now >= deadline) return json({ code: 'GONE', message: 'Blink is no longer available.' }, 410)
 
+    return json(imageAccessResponseSchema.parse({ objectKey: record.objectKey, remainingMs: deadline - now }))
+  }
+
+  private async authorizeLinkImage(request: Request): Promise<Response> {
+    const body = linkImageAuthorizationRequestSchema.safeParse(await request.json())
+    if (!body.success) return json({ code: 'INVALID_INPUT', message: 'A valid image token is required.' }, 400)
+    const record = await this.loadRecord()
+    if (!record) return json({ code: 'NOT_FOUND', message: 'Blink not found.' }, 404)
+    if (record.deliveryMode !== 'LINK' || !record.shareTokenHash || !(await matchesImageToken(body.data.shareToken, record.shareTokenHash))) {
+      return json({ code: 'FORBIDDEN', message: 'Access is forbidden.' }, 403)
+    }
+    if (record.status !== 'CLAIMED' && record.status !== 'OPENED') return json({ code: 'GONE', message: 'Blink is no longer available.' }, 410)
+    if (!record.claimTokenHash || !(await matchesImageToken(body.data.imageToken, record.claimTokenHash))) {
+      return json({ code: 'FORBIDDEN', message: 'The image token is invalid.' }, 403)
+    }
+    const now = Date.now()
+    const deadline = record.status === 'CLAIMED' ? record.claimTokenExpiresAt : record.expiresAt
+    if (deadline === undefined || now >= deadline) return json({ code: 'GONE', message: 'Blink is no longer available.' }, 410)
     return json(imageAccessResponseSchema.parse({ objectKey: record.objectKey, remainingMs: deadline - now }))
   }
 
@@ -355,7 +426,9 @@ export class BlinkDurableObject {
     }
 
     if (event.type === 'alarm' && record.status !== 'EXPIRED') {
-      const deadline = record.status === 'CLAIMED'
+      const deadline = record.deliveryMode === 'LINK' && record.status === 'DELIVERED'
+        ? record.unopenedExpiresAt
+        : record.status === 'CLAIMED'
           ? record.claimTokenExpiresAt
           : record.expiresAt
       if (deadline !== undefined) await this.state.storage.setAlarm(deadline)

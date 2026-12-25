@@ -18,6 +18,11 @@ const AuthenticatedContent = lazy(async () => {
   return { default: module.AuthenticatedContent }
 })
 
+const BlinkLinkViewer = lazy(async () => {
+  const module = await import('../features/viewer/BlinkLinkViewer')
+  return { default: module.BlinkLinkViewer }
+})
+
 function usePathname() {
   const [pathname, setPathname] = useState(() => window.location.pathname)
 
@@ -53,6 +58,15 @@ function AuthenticatedApp() {
     if (pathname === '/auth' && user && (status === 'ready' || status === 'needsUsername')) navigate('/app')
     if (pathname === '/app' && (!user || status === 'needsVerification') && status !== 'loading') navigate('/auth')
   }, [navigate, pathname, status, user])
+
+  const blinkLinkMatch = /^\/blink\/([^/]+)\/([^/]+)$/.exec(pathname)
+  if (blinkLinkMatch) {
+    return (
+      <Suspense fallback={<LoadingScreen />}>
+        <BlinkLinkViewer blinkId={decodeURIComponent(blinkLinkMatch[1]!)} shareToken={decodeURIComponent(blinkLinkMatch[2]!)} />
+      </Suspense>
+    )
+  }
 
   if (pathname === '/auth') {
     if (status === 'loading' && !user) return <LoadingScreen />

@@ -4,6 +4,7 @@ import type { DurableObjectState } from '@cloudflare/workers-types'
 import { BlinkDurableObject } from '../src/blink-object.ts'
 import type { BlinkMirror } from '../src/firestore/mirror.ts'
 import type { MediaStore } from '../src/media-store.ts'
+import { hashImageToken } from '../src/image-token.ts'
 
 class MemoryStorage {
   private readonly values = new Map<string, unknown>()
@@ -167,6 +168,59 @@ describe('Blink Durable Object', () => {
     const authorization = await authorized.json() as { objectKey: string; remainingMs: number }
     assert.equal(authorization.objectKey, 'blinks/blink-1/image')
     assert.equal(authorization.remainingMs > 0, true)
+  })
+
+  it('authorizes a link Blink with its share token and keeps it out of the Firestore mirror', async () => {
+    const { object, storage, mirrored } = createObject()
+    const shareToken = 'random-link-token-with-at-least-32-characters'
+    const initialization = record({
+      deliveryMode: 'LINK',
+      recipientId: undefined,
+      shareTokenHash: await hashImageToken(shareToken),
+    })
+    const initialized = await object.fetch(internalRequest('https://blink-object/initialize', {
+      method: 'POST',
+      body: JSON.stringify(initialization),
+    }))
+    assert.equal(initialized.status, 201)
+    assert.equal((await storage.list({ prefix: 'mirror-outbox:' })).size, 0)
+    assert.equal(mirrored.length, 0)
+
+    const authenticatedRouteAttempt = await object.fetch(internalRequest('https://blink-object/transition', {
+      method: 'POST',
+      body: JSON.stringify({ actorId: 'sender-1', event: { type: 'claim' } }),
+    }))
+    assert.equal(authenticatedRouteAttempt.status, 403)
+
+    const denied = await object.fetch(internalRequest('https://blink-object/link/transition', {
+      method: 'POST',
+      body: JSON.stringify({ event: 'claim', shareToken: 'wrong-token-with-at-least-32-characters' }),
+    }))
+    assert.equal(denied.status, 403)
+
+    const claimed = await object.fetch(internalRequest('https://blink-object/link/transition', {
+      method: 'POST',
+      body: JSON.stringify({ event: 'claim', shareToken }),
+    }))
+    assert.equal(claimed.status, 200)
+    const claimBody = await claimed.json() as { imageToken: string }
+
+    const authorized = await object.fetch(internalRequest('https://blink-object/link/authorize-image', {
+      method: 'POST',
+      body: JSON.stringify({ shareToken, imageToken: claimBody.imageToken }),
+    }))
+    assert.equal(authorized.status, 200)
+
+    const acknowledged = await object.fetch(internalRequest('https://blink-object/link/transition', {
+      method: 'POST',
+      body: JSON.stringify({ event: 'ack', shareToken, imageToken: claimBody.imageToken }),
+    }))
+    assert.equal(acknowledged.status, 200)
+    const closed = await object.fetch(internalRequest('https://blink-object/link/transition', {
+      method: 'POST',
+      body: JSON.stringify({ event: 'close', shareToken, imageToken: claimBody.imageToken }),
+    }))
+    assert.equal(closed.status, 200)
   })
 
   it('rejects an invalid image token without changing the Blink', async () => {

@@ -104,11 +104,13 @@ export async function updateUsername(user: User, username: string) {
 
 export async function createBlink(user: User, input: {
   image: File
-  recipientId: string
+  deliveryMode?: 'FRIEND' | 'LINK'
+  recipientId?: string
   durationSeconds: number
   idempotencyKey: string
 }) {
   const payload = createBlinkRequestSchema.parse({
+    deliveryMode: input.deliveryMode ?? 'FRIEND',
     recipientId: input.recipientId,
     durationSeconds: input.durationSeconds,
     idempotencyKey: input.idempotencyKey,
@@ -116,7 +118,8 @@ export async function createBlink(user: User, input: {
   const token = await user.getIdToken()
   const form = new FormData()
   form.set('image', input.image)
-  form.set('recipientId', payload.recipientId)
+  form.set('deliveryMode', payload.deliveryMode)
+  if (payload.recipientId) form.set('recipientId', payload.recipientId)
   form.set('durationSeconds', String(payload.durationSeconds))
   form.set('idempotencyKey', payload.idempotencyKey)
 
@@ -124,6 +127,8 @@ export async function createBlink(user: User, input: {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: form,
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
   })
 
   if (!response.ok) throw await apiError(response, 'Blink creation failed.')
@@ -259,5 +264,45 @@ export async function closeBlink(user: User, blinkId: string, imageToken: string
   })
 
   if (!response.ok) throw await apiError(response, 'Blink could not be closed.')
+  return closeResponseSchema.parse(await response.json())
+}
+
+async function linkRequest(path: string, init: RequestInit, fallback: string): Promise<Response> {
+  const response = await fetch(`${apiBaseUrl}${path}`, { ...init, referrerPolicy: 'no-referrer' })
+  if (!response.ok) throw await apiError(response, fallback)
+  return response
+}
+
+export async function claimLinkBlink(blinkId: string, shareToken: string) {
+  const response = await linkRequest(`/blinks/${encodeURIComponent(blinkId)}/link/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shareToken }),
+  }, 'Blink claim failed.')
+  return claimResponseSchema.parse(await response.json())
+}
+
+export async function getLinkBlinkImage(blinkId: string, shareToken: string, imageToken: string): Promise<Blob> {
+  const response = await linkRequest(`/blinks/${encodeURIComponent(blinkId)}/link/image`, {
+    headers: { 'X-Blink-Share-Token': shareToken, 'X-Image-Token': imageToken },
+  }, 'Blink image could not be loaded.')
+  return response.blob()
+}
+
+export async function acknowledgeLinkBlink(blinkId: string, shareToken: string, imageToken: string) {
+  const response = await linkRequest(`/blinks/${encodeURIComponent(blinkId)}/link/ack`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shareToken, imageToken }),
+  }, 'Blink could not be opened.')
+  return ackResponseSchema.parse(await response.json())
+}
+
+export async function closeLinkBlink(blinkId: string, shareToken: string, imageToken: string) {
+  const response = await linkRequest(`/blinks/${encodeURIComponent(blinkId)}/link/close`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shareToken, imageToken }),
+  }, 'Blink could not be closed.')
   return closeResponseSchema.parse(await response.json())
 }
