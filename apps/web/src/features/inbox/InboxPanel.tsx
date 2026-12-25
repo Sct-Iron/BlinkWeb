@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { Square, TriangleAlert } from 'lucide-react'
 import type { User } from 'firebase/auth'
@@ -8,11 +8,19 @@ import { createBlink } from '../auth/apiClient'
 import { ApiRequestError } from '../auth/api-error'
 import type { UsernameSearchResult } from '../auth/usernameSearchService'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
-import { BlinkViewer } from '../viewer/BlinkViewer'
-import { BlinkComposer } from '../send/BlinkComposer'
 import { queryKeys } from '../../app/queryClient'
 import { blinkStatusLabel, mergeConversationItems } from './conversation-utils'
 import '../../styles/features/inbox.css'
+
+const BlinkViewer = lazy(async () => {
+  const module = await import('../viewer/BlinkViewer')
+  return { default: module.BlinkViewer }
+})
+
+const BlinkComposer = lazy(async () => {
+  const module = await import('../send/BlinkComposer')
+  return { default: module.BlinkComposer }
+})
 
 interface InboxPanelProps {
   user: User
@@ -154,7 +162,9 @@ export function InboxPanel({ user, onUnreadCountChange, onConversationActiveChan
       : profiles[selectedBlink.senderId]?.displayName ?? profiles[selectedBlink.senderId]?.username ?? 'Friend'
     return (
       <div className="inbox-viewer-overlay">
-        <BlinkViewer user={user} item={selectedBlink} senderName={senderName} onFinished={finishBlink} />
+        <Suspense fallback={null}>
+          <BlinkViewer user={user} item={selectedBlink} senderName={senderName} onFinished={finishBlink} />
+        </Suspense>
       </div>
     )
   }
@@ -442,14 +452,16 @@ function ConversationThread({
       </footer>
       {isComposing && (
         <div className="conversation-composer-overlay">
-          <BlinkComposer
-            user={user}
-            directRecipientId={friendId}
-            directRecipientName={friendUsername}
-            onSuccess={onComposerSuccess}
-            onSendFailure={onSendFailure}
-            onClose={onCloseComposer}
-          />
+          <Suspense fallback={null}>
+            <BlinkComposer
+              user={user}
+              directRecipientId={friendId}
+              directRecipientName={friendUsername}
+              onSuccess={onComposerSuccess}
+              onSendFailure={onSendFailure}
+              onClose={onCloseComposer}
+            />
+          </Suspense>
         </div>
       )}
     </section>

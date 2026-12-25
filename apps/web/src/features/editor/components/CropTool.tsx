@@ -88,24 +88,41 @@ export function CropTool({ scene, onApply, onCancel }: Props) {
     event.stopPropagation()
     const dx = event.clientX - gesture.x
     const dy = event.clientY - gesture.y
-    const horizontal = gesture.handle === 'left' ? -1 : gesture.handle === 'right' ? 1 : 0
-    const vertical = gesture.handle === 'top' ? -1 : gesture.handle === 'bottom' ? 1 : 0
-    const maxWidth = Math.max(80, stageSize.width - 32)
-    const maxHeight = Math.max(80, stageSize.height - 32)
-    let width = gesture.width + (gesture.handle === 'left' ? -dx : gesture.handle === 'right' ? dx : 0)
-    let height = gesture.height + (gesture.handle === 'top' ? -dy : gesture.handle === 'bottom' ? dy : 0)
-    const scale = Math.min(1, maxWidth / Math.max(1, width), maxHeight / Math.max(1, height))
-    width = Math.max(80, width * scale)
-    height = Math.max(80, height * scale)
-    const shiftX = gesture.shiftX + (horizontal ? dx / 2 : 0)
-    const shiftY = gesture.shiftY + (vertical ? dy / 2 : 0)
-    const fit = Math.min(stageSize.width / scene.base.width, stageSize.height / scene.base.height) * zoom
-    const maxShiftX = Math.max(0, Math.min((stageSize.width - width) / 2, (scene.base.width * fit - width) / 2))
-    const maxShiftY = Math.max(0, Math.min((stageSize.height - height) / 2, (scene.base.height * fit - height) / 2))
-    const safeShiftX = Math.max(-maxShiftX, Math.min(maxShiftX, shiftX))
-    const safeShiftY = Math.max(-maxShiftY, Math.min(maxShiftY, shiftY))
+    const centerX = stageSize.width / 2 + gesture.shiftX
+    const centerY = stageSize.height / 2 + gesture.shiftY
+    const minX = 16
+    const minY = 16
+    const maxX = stageSize.width - 16
+    const maxY = stageSize.height - 16
+    let width = gesture.width
+    let height = gesture.height
+    let nextCenterX = centerX
+    let nextCenterY = centerY
+
+    if (gesture.handle === 'left') {
+      const fixedRight = centerX + gesture.width / 2
+      const left = Math.max(minX, Math.min(fixedRight - 80, centerX - gesture.width / 2 + dx))
+      width = fixedRight - left
+      nextCenterX = (left + fixedRight) / 2
+    } else if (gesture.handle === 'right') {
+      const fixedLeft = centerX - gesture.width / 2
+      const right = Math.max(fixedLeft + 80, Math.min(maxX, centerX + gesture.width / 2 + dx))
+      width = right - fixedLeft
+      nextCenterX = (fixedLeft + right) / 2
+    } else if (gesture.handle === 'top') {
+      const fixedBottom = centerY + gesture.height / 2
+      const top = Math.max(minY, Math.min(fixedBottom - 80, centerY - gesture.height / 2 + dy))
+      height = fixedBottom - top
+      nextCenterY = (top + fixedBottom) / 2
+    } else {
+      const fixedTop = centerY - gesture.height / 2
+      const bottom = Math.max(fixedTop + 80, Math.min(maxY, centerY + gesture.height / 2 + dy))
+      height = bottom - fixedTop
+      nextCenterY = (fixedTop + bottom) / 2
+    }
+
     setRatio('free')
-    setFrameShift({ x: safeShiftX, y: safeShiftY })
+    setFrameShift({ x: nextCenterX - stageSize.width / 2, y: nextCenterY - stageSize.height / 2 })
     setCropSize({ width, height })
   }
   function endResize(event: PointerEvent<HTMLDivElement>) {

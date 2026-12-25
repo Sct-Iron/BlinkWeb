@@ -1,16 +1,40 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import { AppShell } from './AppShell'
 import { useAuth } from '../features/auth/useAuth'
-import { BlinkComposer } from '../features/send/BlinkComposer'
-import { InboxPanel } from '../features/inbox/InboxPanel'
-import { RelationshipPanel } from '../features/friends/RelationshipPanel'
-import { StoryPanel } from '../features/stories/StoryPanel'
-import { UserProfilePanel } from '../features/auth/UserProfilePanel'
-import { SuccessToast } from '../components/ui/SuccessToast'
+import { LoadingScreen } from '../components/ui/LoadingScreen'
 import { useStoriesQuery } from '../features/auth/queries'
-import { subscribeToRealtimeData } from '../features/auth/realtimeSync'
+
+const SuccessToast = lazy(async () => {
+  const module = await import('../components/ui/SuccessToast')
+  return { default: module.SuccessToast }
+})
+
+const BlinkComposer = lazy(async () => {
+  const module = await import('../features/send/BlinkComposer')
+  return { default: module.BlinkComposer }
+})
+
+const InboxPanel = lazy(async () => {
+  const module = await import('../features/inbox/InboxPanel')
+  return { default: module.InboxPanel }
+})
+
+const RelationshipPanel = lazy(async () => {
+  const module = await import('../features/friends/RelationshipPanel')
+  return { default: module.RelationshipPanel }
+})
+
+const StoryPanel = lazy(async () => {
+  const module = await import('../features/stories/StoryPanel')
+  return { default: module.StoryPanel }
+})
+
+const UserProfilePanel = lazy(async () => {
+  const module = await import('../features/auth/UserProfilePanel')
+  return { default: module.UserProfilePanel }
+})
 
 interface AuthenticatedContentProps {
   user: User
@@ -24,6 +48,7 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   const queryClient = useQueryClient()
   const username = profile?.username ?? 'you'
   const [me, setMe] = useState({ username })
+  if (me.username !== username) setMe({ username })
   const [immersive, setImmersive] = useState(false)
   const [storyImmersive, setStoryImmersive] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -31,10 +56,16 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
   const [successNotice, setSuccessNotice] = useState<{ id: string; message: string } | null>(null)
 
   useEffect(() => {
-    setMe({ username })
-  }, [username])
-
-  useEffect(() => subscribeToRealtimeData(user, queryClient), [queryClient, user])
+    let unsubscribe: (() => void) | undefined
+    let active = true
+    void import('../features/auth/realtimeSync').then(({ subscribeToRealtimeData }) => {
+      if (active) unsubscribe = subscribeToRealtimeData(user, queryClient)
+    })
+    return () => {
+      active = false
+      unsubscribe?.()
+    }
+  }, [queryClient, user])
 
   const handleProfileChange = useCallback((change: { username?: string }) => {
     setMe((current) => ({
@@ -60,17 +91,43 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
         inboxConversationOpen={inboxConversationOpen}
         unreadCount={unreadCount}
         onStoryPublished={handleStoryPublished}
-        camera={<BlinkComposer user={user} onImmersiveChange={setImmersive} onSuccess={showSuccess} />}
+        camera={(
+          <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+            <BlinkComposer user={user} onImmersiveChange={setImmersive} onSuccess={showSuccess} />
+          </Suspense>
+        )}
         stories={(layout, onStoryPublished) => (
           <div className={`workspace-feature-slot workspace-stories-${layout}`}>
-            <StoryPanel user={user} username={me.username} onImmersiveChange={setStoryImmersive} onPublished={onStoryPublished} />
+            <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+              <StoryPanel user={user} username={me.username} onImmersiveChange={setStoryImmersive} onPublished={onStoryPublished} />
+            </Suspense>
           </div>
         )}
-        inbox={<div className="workspace-feature-slot"><InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} onConversationActiveChange={setInboxConversationOpen} onSuccess={showSuccess} /></div>}
-        friends={<div className="workspace-feature-slot"><RelationshipPanel user={user} /></div>}
-        profile={<div className="workspace-feature-slot"><UserProfilePanel user={user} onProfileChange={handleProfileChange} /></div>}
+        inbox={(
+          <div className="workspace-feature-slot">
+            <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+              <InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} onConversationActiveChange={setInboxConversationOpen} onSuccess={showSuccess} />
+            </Suspense>
+          </div>
+        )}
+        friends={(
+          <div className="workspace-feature-slot">
+            <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+              <RelationshipPanel user={user} />
+            </Suspense>
+          </div>
+        )}
+        profile={(
+          <div className="workspace-feature-slot">
+            <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+              <UserProfilePanel user={user} onProfileChange={handleProfileChange} />
+            </Suspense>
+          </div>
+        )}
       />
-      <SuccessToast notice={successNotice} onDismiss={dismissSuccess} />
+      <Suspense fallback={null}>
+        <SuccessToast notice={successNotice} onDismiss={dismissSuccess} />
+      </Suspense>
     </>
   )
 }

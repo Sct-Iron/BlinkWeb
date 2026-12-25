@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { editorBrushColors, editorBrushWidth } from '../config.ts'
 import { useDrawing } from '../hooks/useDrawing.ts'
 import { useEditorSession } from '../hooks/useEditorSession.ts'
@@ -9,8 +9,12 @@ import type { EditorResult, EditorSource, NormalizedPoint, Scene } from '../type
 import { CaptionBar } from './CaptionBar.tsx'
 import { ColorStrip } from './ColorStrip.tsx'
 import { TopBar } from './TopBar.tsx'
-import { CropTool } from './CropTool.tsx'
 import '../../../styles/features/editor.css'
+
+const CropTool = lazy(async () => {
+  const module = await import('./CropTool.tsx')
+  return { default: module.CropTool }
+})
 
 interface PhotoEditorProps {
   source: EditorSource
@@ -202,7 +206,15 @@ export function PhotoEditor({ source, onDone, onDiscard }: PhotoEditorProps) {
         {exportError && <p className="editor-export-error" role="alert">{exportError}</p>}
       </div>
       {isPreviewingStroke && <span className="visually-hidden">Drawing in progress</span>}
-      {isCropping && <CropTool scene={scene} onApply={(result) => void handleCropApply(result)} onCancel={() => setIsCropping(false)} />}
+      {isCropping && (
+        <Suspense fallback={<div className="editor-crop-loading" role="status" aria-label="Loading crop tool" />}>
+          <CropTool
+            scene={scene}
+            onApply={(result) => void handleCropApply(result)}
+            onCancel={() => setIsCropping(false)}
+          />
+        </Suspense>
+      )}
     </section>
   )
 }

@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { onAuthStateChanged, reload, type User } from 'firebase/auth'
 import { getFirebaseAuth, isFirebaseConfigured } from './authClient'
 import type { BootstrapProfile } from './profileService'
-import { initializeProfile } from './apiClient'
-import { signOutCurrentUser } from './authService'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './authState'
 import { queryClient } from '../../app/queryClient'
 import { clearCachedStoryMediaForUser } from '../stories/storyMediaCache'
@@ -24,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null)
     setStatus('loading')
     try {
+      const { initializeProfile } = await import('./apiClient')
       const nextProfile = await initializeProfile(currentUser)
       if (sessionVersion !== sessionVersionRef.current) return
       const bootstrap: BootstrapProfile | null = nextProfile.username
@@ -70,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       setStatus('loading')
-      void initializeProfile(nextUser).then((nextProfile) => {
+      void import('./apiClient').then(({ initializeProfile }) => initializeProfile(nextUser)).then((nextProfile) => {
         if (sessionVersion !== sessionVersionRef.current) return
         const bootstrap: BootstrapProfile | null = nextProfile.username
           ? { username: nextProfile.username }
@@ -99,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null)
     queryClient.clear()
     if (user) void clearCachedStoryMediaForUser(user.uid)
+    const { signOutCurrentUser } = await import('./authService')
     await signOutCurrentUser()
   }, [user])
 
@@ -116,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null)
     setError(null)
     setStatus('loading')
-    void initializeProfile(refreshedUser).then((nextProfile) => {
+    void import('./apiClient').then(({ initializeProfile }) => initializeProfile(refreshedUser)).then((nextProfile) => {
       if (sessionVersion !== sessionVersionRef.current) return
       const bootstrap: BootstrapProfile | null = nextProfile.username
         ? { username: nextProfile.username }

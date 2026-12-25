@@ -1,8 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { AuthPanel } from '../features/auth/AuthPanel'
 import { AuthProvider } from '../features/auth/AuthContext'
 import { useAuth } from '../features/auth/useAuth'
 import { LoadingScreen } from '../components/ui/LoadingScreen'
+
+const AuthPanel = lazy(async () => {
+  const module = await import('../features/auth/AuthPanel')
+  return { default: module.AuthPanel }
+})
 
 const LandingPage = lazy(async () => {
   const module = await import('../features/landing/LandingPage')
@@ -34,7 +38,7 @@ function usePathname() {
 function Workspace() {
   const { status, user } = useAuth()
 
-  if (status === 'needsUsername' && user) return <AuthPanel />
+  if (status === 'needsUsername' && user) return <Suspense fallback={<LoadingScreen />}><AuthPanel /></Suspense>
   if (status === 'ready' && user) {
     return <Suspense fallback={<LoadingScreen />}><AuthenticatedContent key={user.uid} user={user} /></Suspense>
   }
@@ -52,7 +56,7 @@ function AuthenticatedApp() {
 
   if (pathname === '/auth') {
     if (status === 'loading' && !user) return <LoadingScreen />
-    return <AuthPanel />
+    return <Suspense fallback={<LoadingScreen />}><AuthPanel /></Suspense>
   }
 
   if (pathname === '/app') {

@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { ApiRequestError } from '../features/auth/api-error.ts'
-import { createConversationId } from '@blinkweb/shared'
+import { createConversationId } from '@blinkweb/shared/conversation-id'
 
 /** App-wide defaults are deliberately calm; feature queries override as needed. */
 export const queryClient = new QueryClient({

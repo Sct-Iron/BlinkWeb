@@ -1,4 +1,5 @@
 import { z } from 'zod'
+export { createConversationId } from './conversation-id.ts'
 
 export const blinkStatusSchema = z.enum([
   'DELIVERED',
@@ -311,10 +312,6 @@ export type InboxItem = z.infer<typeof inboxItemSchema>
 export type InboxResponse = z.infer<typeof inboxResponseSchema>
 export type ConversationResponse = z.infer<typeof conversationResponseSchema>
 
-/** Stable for both members, independent of who created or opened the conversation. */
-export function createConversationId(firstUid: string, secondUid: string): string {
-  return [firstUid, secondUid].sort().join('~')
-}
 export type StoryListItem = z.infer<typeof storyListItemSchema>
 export type StoryView = z.infer<typeof storyViewSchema>
 export type StoriesResponse = z.infer<typeof storiesResponseSchema>

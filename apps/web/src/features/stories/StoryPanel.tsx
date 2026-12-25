@@ -7,9 +7,13 @@ import { useStoriesQuery, useStoryMutations } from '../auth/queries'
 import { validateImageFile } from '../camera/image'
 import type { EditorResult } from '../editor/types'
 import { WorkspaceIcon } from '../../app/workspaceIcons'
-import { StoryViewer } from './StoryViewer'
 import { organizeStoryUpdates, timeAgo, type StoryGroup } from './storyGroups'
 import { queryKeys } from '../../app/queryClient'
+
+const StoryViewer = lazy(async () => {
+  const module = await import('./StoryViewer')
+  return { default: module.StoryViewer }
+})
 
 const PhotoEditor = lazy(async () => {
   const module = await import('../editor/components/PhotoEditor')
@@ -250,16 +254,18 @@ export function StoryPanel({ user, username, onImmersiveChange, onPublished }: S
 
       {viewer && createPortal(
         <div className="workspace-app workspace-story-overlay-root">
-          <StoryViewer
-            user={user}
-            groups={viewer.groups}
-            initialGroupIndex={viewer.initialGroupIndex}
-            initialStoryIndex={viewer.initialStoryIndex}
-            onClose={() => setViewer(null)}
-            onStoryViewed={markStoryViewed}
-            onStoryUnavailable={removeUnavailableStory}
-            onDelete={handleDelete}
-          />
+          <Suspense fallback={null}>
+            <StoryViewer
+              user={user}
+              groups={viewer.groups}
+              initialGroupIndex={viewer.initialGroupIndex}
+              initialStoryIndex={viewer.initialStoryIndex}
+              onClose={() => setViewer(null)}
+              onStoryViewed={markStoryViewed}
+              onStoryUnavailable={removeUnavailableStory}
+              onDelete={handleDelete}
+            />
+          </Suspense>
         </div>,
         document.body,
       )}

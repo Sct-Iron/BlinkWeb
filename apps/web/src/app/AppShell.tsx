@@ -138,7 +138,7 @@ function DesktopShell({ props }: { props: AppShellProps }) {
         setTab={(tab) => { setSide(tab); setPickedView('camera') }}
         unreadCount={props.unreadCount}
         stories={<div className="workspace-feature-slot workspace-stories-row">{props.stories('row', props.onStoryPublished)}</div>}
-        friends={props.friends}
+        friends={side === 'friends' ? props.friends : null}
         onProfile={() => setPickedView('profile')}
         profileActive={view === 'profile'}
       />
@@ -173,6 +173,7 @@ function DesktopShell({ props }: { props: AppShellProps }) {
 
 function MobileShell({ props }: { props: AppShellProps }) {
   const [tab, setTab] = useState<WorkspaceTab>(props.initialTab ?? 'camera')
+  const [visitedInbox, setVisitedInbox] = useState(tab === 'inbox')
   const showMobileChrome = !props.immersive
     && !props.storyImmersive
     && !(tab === 'inbox' && props.inboxConversationOpen)
@@ -206,7 +207,9 @@ function MobileShell({ props }: { props: AppShellProps }) {
         {showMobileChrome && (
           <h1 className="workspace-mobile-section-title">{mobileTitles[tab]}</h1>
         )}
-        <div hidden={tab !== 'inbox' || props.immersive || props.storyImmersive}>{props.inbox}</div>
+        {visitedInbox && (
+          <div hidden={tab !== 'inbox' || props.immersive || props.storyImmersive}>{props.inbox}</div>
+        )}
         {tab !== 'inbox' || props.immersive || props.storyImmersive ? content : null}
       </main>
       {showMobileChrome && (
@@ -217,7 +220,10 @@ function MobileShell({ props }: { props: AppShellProps }) {
               key={item.id}
               className={item.id === 'camera' ? 'workspace-navigation-button workspace-navigation-camera-button' : 'workspace-navigation-button'}
               aria-current={tab === item.id ? 'page' : undefined}
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                if (item.id === 'inbox') setVisitedInbox(true)
+                setTab(item.id)
+              }}
               aria-label={item.id === 'inbox' && props.unreadCount
                 ? `Inbox, ${props.unreadCount} unopened`
                 : item.label}

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "analyze": "tsc -b && vite build --mode analyze",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -13,6 +14,10 @@
     "@tanstack/react-query": "^5.108.8",
     "firebase": "^13.1.0",
     "framer-motion": "^15.0.2",
-    "lucide-react": "^1.92.0"
+    "lucide-react": "^1.92.0",
+    "react-easy-crop": "^6.3.0"
+  },
+  "devDependencies": {
+    "rollup-plugin-visualizer": "^6.0.11"
   }
 }

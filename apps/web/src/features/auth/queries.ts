@@ -6,12 +6,6 @@ import { getPublicProfileByUid } from './usernameSearchService'
 import { queryKeys, storiesFeedGcTime, storiesFeedStaleTime } from '../../app/queryClient'
 import { deleteCachedStoryMedia, pruneCachedStoryMedia } from '../stories/storyMediaCache'
 import { mergeRealtimeItems } from '../inbox/conversation-utils'
-import {
-  listBlockedUsers,
-  listFriends,
-  listIncomingFriendRequests,
-  listOutgoingFriendRequests,
-} from './friendService'
 
 export function useInboxQuery(user: User) {
   const client = useQueryClient()
@@ -93,7 +87,7 @@ export function publicProfileQueryOptions(user: User, profileUid: string) {
 export function friendsQueryOptions(user: User) {
   return {
     queryKey: queryKeys.friends(user.uid),
-    queryFn: () => listFriends(user.uid),
+    queryFn: async () => (await import('./friendService')).listFriends(user.uid),
     staleTime: 30_000,
   }
 }
@@ -105,9 +99,9 @@ export function useRelationshipsQuery(user: User) {
     queryFn: async () => {
       const [friends, incoming, outgoing, blocked] = await Promise.all([
         client.ensureQueryData(friendsQueryOptions(user)),
-        listIncomingFriendRequests(user.uid),
-        listOutgoingFriendRequests(user.uid),
-        listBlockedUsers(user.uid),
+        import('./friendService').then(({ listIncomingFriendRequests }) => listIncomingFriendRequests(user.uid)),
+        import('./friendService').then(({ listOutgoingFriendRequests }) => listOutgoingFriendRequests(user.uid)),
+        import('./friendService').then(({ listBlockedUsers }) => listBlockedUsers(user.uid)),
       ])
       const relatedUids = [...new Set([
         ...friends.map((friend) => friend.uid),
