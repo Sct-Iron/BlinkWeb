@@ -1,4 +1,4 @@
-import { Check, Pencil, Undo2, X } from 'lucide-react'
+import { Check, Crop, Pencil, Undo2, X } from 'lucide-react'
 
 interface TopBarProps {
   isDrawing: boolean
@@ -8,6 +8,7 @@ interface TopBarProps {
   onUndo: () => void
   onStartDrawing: () => void
   onDoneDrawing: () => void
+  onCrop: () => void
 }
 
 export function TopBar({
@@ -18,21 +19,12 @@ export function TopBar({
   onUndo,
   onStartDrawing,
   onDoneDrawing,
+  onCrop,
 }: TopBarProps) {
   return (
     <header className="editor-topbar" aria-label="Photo editor controls">
-      {isDrawing ? (
-        <button
-          type="button"
-          className="editor-overlay-icon-button"
-          onClick={onUndo}
-          disabled={disabled || !hasStrokes}
-          aria-label="Undo last drawing"
-          title="Undo last drawing"
-        >
-          <Undo2 size={21} aria-hidden="true" />
-        </button>
-      ) : (
+      <div className="editor-tools">
+        {hasStrokes && <button type="button" className="editor-overlay-icon-button" onClick={onUndo} disabled={disabled} aria-label="Undo last edit" title="Undo last edit"><Undo2 size={21} aria-hidden="true" /></button>}
         <button
           type="button"
           className="editor-overlay-icon-button"
@@ -43,7 +35,7 @@ export function TopBar({
         >
           <X size={21} aria-hidden="true" />
         </button>
-      )}
+      </div>
 
       {isDrawing ? (
         <button
@@ -57,6 +49,8 @@ export function TopBar({
           <span>Done</span>
         </button>
       ) : (
+        <div className="editor-tools">
+        <button type="button" className="editor-overlay-icon-button" onClick={onCrop} disabled={disabled} aria-label="Crop photo" title="Crop photo"><Crop size={20} aria-hidden="true" /></button>
         <button
           type="button"
           className="editor-overlay-icon-button"
@@ -67,6 +61,7 @@ export function TopBar({
         >
           <Pencil size={20} aria-hidden="true" />
         </button>
+        </div>
       )}
     </header>
   )

@@ -194,12 +194,8 @@ export function useCamera(): UseCameraResult {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('The camera image could not be prepared.')
 
-    // Match the mirrored front-camera preview in the saved photo. Rear-camera
-    // captures and uploaded images keep their original orientation.
-    if (facingModeRef.current === 'user') {
-      context.translate(canvas.width, 0)
-      context.scale(-1, 1)
-    }
+    // Keep saved captures unmirrored; the editor and upload pipeline expect the
+    // same orientation the camera sensor produced.
     context.drawImage(video, 0, 0, canvas.width, canvas.height)
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((result) => {

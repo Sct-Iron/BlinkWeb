@@ -9,6 +9,7 @@ import type { EditorResult, EditorSource, NormalizedPoint, Scene } from '../type
 import { CaptionBar } from './CaptionBar.tsx'
 import { ColorStrip } from './ColorStrip.tsx'
 import { TopBar } from './TopBar.tsx'
+import { CropTool } from './CropTool.tsx'
 import '../../../styles/features/editor.css'
 
 interface PhotoEditorProps {
@@ -116,12 +117,13 @@ function CanvasLayer({ scene, isDrawing, activeColor, onCommit, onPreviewChange 
 }
 
 export function PhotoEditor({ source, onDone, onDiscard }: PhotoEditorProps) {
-  const { state, scene, setCaption, commitStroke, undo } = useEditorSession(source)
+  const { state, scene, setCaption, commitStroke, undo, commitCrop } = useEditorSession(source)
   const [isPreviewingStroke, setIsPreviewingStroke] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
   const [isDrawing, setIsDrawing] = useState(false)
   const [activeColor, setActiveColor] = useState<string>(editorBrushColors[0].value)
+  const [isCropping, setIsCropping] = useState(false)
 
   function selectColor(color: string) {
     setActiveColor(color)
@@ -137,6 +139,16 @@ export function PhotoEditor({ source, onDone, onDiscard }: PhotoEditorProps) {
       setExportError(editorErrorMessage(error instanceof Error ? error : null))
     } finally {
       setIsExporting(false)
+    }
+  }
+
+  async function handleCropApply(result: EditorResult) {
+    try {
+      const bitmap = await createImageBitmap(result.blob, { imageOrientation: 'from-image' })
+      commitCrop(bitmap)
+      setIsCropping(false)
+    } catch {
+      setExportError('The cropped image could not be opened. Please try again.')
     }
   }
 
@@ -168,12 +180,13 @@ export function PhotoEditor({ source, onDone, onDiscard }: PhotoEditorProps) {
       </div>
       <TopBar
         isDrawing={isDrawing}
-        hasStrokes={state.strokes.length > 0}
+        hasStrokes={state.strokes.length > 0 || state.cropUndo.length > 0}
         disabled={isExporting}
         onClose={onDiscard}
         onUndo={undo}
         onStartDrawing={() => setIsDrawing(true)}
         onDoneDrawing={() => setIsDrawing(false)}
+        onCrop={() => setIsCropping(true)}
       />
       <div className="editor-bottom-scrim">
         {isDrawing ? (
@@ -189,6 +202,7 @@ export function PhotoEditor({ source, onDone, onDiscard }: PhotoEditorProps) {
         {exportError && <p className="editor-export-error" role="alert">{exportError}</p>}
       </div>
       {isPreviewingStroke && <span className="visually-hidden">Drawing in progress</span>}
+      {isCropping && <CropTool scene={scene} onApply={(result) => void handleCropApply(result)} onCancel={() => setIsCropping(false)} />}
     </section>
   )
 }

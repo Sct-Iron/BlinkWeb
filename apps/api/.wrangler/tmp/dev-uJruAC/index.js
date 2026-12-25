@@ -5,11 +5,20 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-var __esm = (fn, res) => function __init() {
-  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+var __esm = (fn, res, err2) => function __init() {
+  if (err2) throw err2[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err2 = [e], e;
+  }
 };
 var __commonJS = (cb, mod) => function __require() {
-  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
 };
 var __export = (target, all) => {
   for (var name in all)
@@ -56,19 +65,19 @@ var require_ieee754 = __commonJS({
       var eMax = (1 << eLen) - 1;
       var eBias = eMax >> 1;
       var nBits = -7;
-      var i = isLE ? nBytes - 1 : 0;
+      var i2 = isLE ? nBytes - 1 : 0;
       var d = isLE ? -1 : 1;
-      var s = buffer[offset + i];
-      i += d;
+      var s = buffer[offset + i2];
+      i2 += d;
       e = s & (1 << -nBits) - 1;
       s >>= -nBits;
       nBits += eLen;
-      for (; nBits > 0; e = e * 256 + buffer[offset + i], i += d, nBits -= 8) {
+      for (; nBits > 0; e = e * 256 + buffer[offset + i2], i2 += d, nBits -= 8) {
       }
       m = e & (1 << -nBits) - 1;
       e >>= -nBits;
       nBits += mLen;
-      for (; nBits > 0; m = m * 256 + buffer[offset + i], i += d, nBits -= 8) {
+      for (; nBits > 0; m = m * 256 + buffer[offset + i2], i2 += d, nBits -= 8) {
       }
       if (e === 0) {
         e = 1 - eBias;
@@ -86,7 +95,7 @@ var require_ieee754 = __commonJS({
       var eMax = (1 << eLen) - 1;
       var eBias = eMax >> 1;
       var rt = mLen === 23 ? Math.pow(2, -24) - Math.pow(2, -77) : 0;
-      var i = isLE ? 0 : nBytes - 1;
+      var i2 = isLE ? 0 : nBytes - 1;
       var d = isLE ? 1 : -1;
       var s = value < 0 || value === 0 && 1 / value < 0 ? 1 : 0;
       value = Math.abs(value);
@@ -119,13 +128,13 @@ var require_ieee754 = __commonJS({
           e = 0;
         }
       }
-      for (; mLen >= 8; buffer[offset + i] = m & 255, i += d, m /= 256, mLen -= 8) {
+      for (; mLen >= 8; buffer[offset + i2] = m & 255, i2 += d, m /= 256, mLen -= 8) {
       }
       e = e << mLen | m;
       eLen += mLen;
-      for (; eLen > 0; buffer[offset + i] = e & 255, i += d, e /= 256, eLen -= 8) {
+      for (; eLen > 0; buffer[offset + i2] = e & 255, i2 += d, e /= 256, eLen -= 8) {
       }
-      buffer[offset + i - d] |= s * 128;
+      buffer[offset + i2 - d] |= s * 128;
     };
   }
 });
@@ -272,8 +281,8 @@ var require_common = __commonJS({
       createDebug.formatters = {};
       function selectColor(namespace) {
         let hash2 = 0;
-        for (let i = 0; i < namespace.length; i++) {
-          hash2 = (hash2 << 5) - hash2 + namespace.charCodeAt(i);
+        for (let i2 = 0; i2 < namespace.length; i2++) {
+          hash2 = (hash2 << 5) - hash2 + namespace.charCodeAt(i2);
           hash2 |= 0;
         }
         return createDebug.colors[Math.abs(hash2) % createDebug.colors.length];
@@ -616,10 +625,10 @@ var require_browser = __commonJS({
   }
 });
 
-// .wrangler/tmp/bundle-Zyn4oX/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-juPPIf/middleware-loader.entry.ts
 init_modules_watch_stub();
 
-// .wrangler/tmp/bundle-Zyn4oX/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-juPPIf/middleware-insertion-facade.js
 init_modules_watch_stub();
 
 // src/index.ts
@@ -1495,8 +1504,8 @@ function promiseAllObject(promisesObj) {
   const promises = keys.map((key) => promisesObj[key]);
   return Promise.all(promises).then((results) => {
     const resolvedObj = {};
-    for (let i = 0; i < keys.length; i++) {
-      resolvedObj[keys[i]] = results[i];
+    for (let i2 = 0; i2 < keys.length; i2++) {
+      resolvedObj[keys[i2]] = results[i2];
     }
     return resolvedObj;
   });
@@ -1505,7 +1514,7 @@ __name(promiseAllObject, "promiseAllObject");
 function randomString(length = 10) {
   const chars = "abcdefghijklmnopqrstuvwxyz";
   let str = "";
-  for (let i = 0; i < length; i++) {
+  for (let i2 = 0; i2 < length; i2++) {
     str += chars[Math.floor(Math.random() * chars.length)];
   }
   return str;
@@ -1831,22 +1840,22 @@ function required(Class2, schema, mask) {
   return clone(schema, mergeDefs(schema._zod.def, { shape: newShape }));
 }
 __name(required, "required");
-function aborted(x, startIndex = 0) {
-  if (x.aborted === true)
+function aborted(x2, startIndex = 0) {
+  if (x2.aborted === true)
     return true;
-  for (let i = startIndex; i < x.issues.length; i++) {
-    if (x.issues[i]?.continue !== true) {
+  for (let i2 = startIndex; i2 < x2.issues.length; i2++) {
+    if (x2.issues[i2]?.continue !== true) {
       return true;
     }
   }
   return false;
 }
 __name(aborted, "aborted");
-function explicitlyAborted(x, startIndex = 0) {
-  if (x.aborted === true)
+function explicitlyAborted(x2, startIndex = 0) {
+  if (x2.aborted === true)
     return true;
-  for (let i = startIndex; i < x.issues.length; i++) {
-    if (x.issues[i]?.continue === false) {
+  for (let i2 = startIndex; i2 < x2.issues.length; i2++) {
+    if (x2.issues[i2]?.continue === false) {
       return true;
     }
   }
@@ -1881,8 +1890,8 @@ function sizeCaps(defChecks) {
 __name(sizeCaps, "sizeCaps");
 function attachSchema(issues, start, inst) {
   var _a4;
-  for (let i = start; i < issues.length; i++) {
-    (_a4 = issues[i]).schema ?? (_a4.schema = inst);
+  for (let i2 = start; i2 < issues.length; i2++) {
+    (_a4 = issues[i2]).schema ?? (_a4.schema = inst);
   }
 }
 __name(attachSchema, "attachSchema");
@@ -1927,10 +1936,10 @@ function codePointLength(str) {
   if (!highSurrogate.test(str))
     return units;
   let count = units;
-  for (let i = 0; i < units - 1; i++) {
-    if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
+  for (let i2 = 0; i2 < units - 1; i2++) {
+    if ((str.charCodeAt(i2) & 64512) === 55296 && (str.charCodeAt(i2 + 1) & 64512) === 56320) {
       count--;
-      i++;
+      i2++;
     }
   }
   return count;
@@ -1988,16 +1997,16 @@ __name(cleanEnum, "cleanEnum");
 function base64ToUint8Array(base643) {
   const binaryString = atob(base643);
   const bytes = new Uint8Array(binaryString.length);
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
+  for (let i2 = 0; i2 < binaryString.length; i2++) {
+    bytes[i2] = binaryString.charCodeAt(i2);
   }
   return bytes;
 }
 __name(base64ToUint8Array, "base64ToUint8Array");
 function uint8ArrayToBase64(bytes) {
   let binaryString = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binaryString += String.fromCharCode(bytes[i]);
+  for (let i2 = 0; i2 < bytes.length; i2++) {
+    binaryString += String.fromCharCode(bytes[i2]);
   }
   return btoa(binaryString);
 }
@@ -2018,8 +2027,8 @@ function hexToUint8Array(hex3) {
     throw new Error("Invalid hex string length");
   }
   const bytes = new Uint8Array(cleanHex.length / 2);
-  for (let i = 0; i < cleanHex.length; i += 2) {
-    bytes[i / 2] = Number.parseInt(cleanHex.slice(i, i + 2), 16);
+  for (let i2 = 0; i2 < cleanHex.length; i2 += 2) {
+    bytes[i2 / 2] = Number.parseInt(cleanHex.slice(i2, i2 + 2), 16);
   }
   return bytes;
 }
@@ -2385,14 +2394,14 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
           let curr = fieldErrors;
-          let i = 0;
-          while (i < fullpath.length) {
-            const el = fullpath[i];
-            const terminal = i === fullpath.length - 1;
+          let i2 = 0;
+          while (i2 < fullpath.length) {
+            const el = fullpath[i2];
+            const terminal = i2 === fullpath.length - 1;
             if (el === "_errors") {
               if (terminal)
                 curr._errors.push(mapper(issue2));
-              i++;
+              i2++;
               continue;
             }
             if (!Object.prototype.hasOwnProperty.call(curr, el)) {
@@ -2408,7 +2417,7 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
               node2._errors.push(mapper(issue2));
             }
             curr = node2;
-            i++;
+            i2++;
           }
         }
       }
@@ -2436,10 +2445,10 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
           continue;
         }
         let curr = result;
-        let i = 0;
-        while (i < fullpath.length) {
-          const el = fullpath[i];
-          const terminal = i === fullpath.length - 1;
+        let i2 = 0;
+        while (i2 < fullpath.length) {
+          const el = fullpath[i2];
+          const terminal = i2 === fullpath.length - 1;
           if (typeof el === "string") {
             curr.properties ?? (curr.properties = {});
             if (!Object.prototype.hasOwnProperty.call(curr.properties, el)) {
@@ -2459,7 +2468,7 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
           if (terminal) {
             curr.errors.push(mapper(issue2));
           }
-          i++;
+          i2++;
         }
       }
     }
@@ -2576,7 +2585,7 @@ var _safeParseAsync = /* @__PURE__ */ __name((_Err) => async (schema, value, _ct
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
 var COMPILE_INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
 var COMPILE_FALLBACK = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
-var validate = /* @__PURE__ */ __name((schema, value, _ctx) => {
+var validate = /* @__PURE__ */ __name(((schema, value, _ctx) => {
   const validator = schema._zod.bag.validator;
   if (validator !== void 0) {
     if (validator(value) !== COMPILE_INVALID)
@@ -2585,7 +2594,7 @@ var validate = /* @__PURE__ */ __name((schema, value, _ctx) => {
       return false;
   }
   return validateFallback(schema, value, _ctx);
-}, "validate");
+}), "validate");
 function validateFallback(schema, value, _ctx) {
   const ctx = _ctx ? { ..._ctx, async: false, abortEarly: true } : { async: false, abortEarly: true };
   const fallbackRun = schema._zod.bag.fallbackRun;
@@ -3354,9 +3363,9 @@ var Doc = class {
       return;
     }
     const content = arg;
-    const lines = content.split("\n").filter((x) => x);
-    const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
-    const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
+    const lines = content.split("\n").filter((x2) => x2);
+    const minIndent = Math.min(...lines.map((x2) => x2.length - x2.trimStart().length));
+    const dedented = lines.map((x2) => x2.slice(minIndent)).map((x2) => " ".repeat(this.indent * 2) + x2);
     for (const line of dedented) {
       this.content.push(line);
     }
@@ -3887,12 +3896,12 @@ var $ZodCreditCard = /* @__PURE__ */ $constructor("$ZodCreditCard", (inst, def) 
 function isIso7064Mod97(iban3) {
   let remainder = 0;
   const len = iban3.length;
-  for (let i = 4; i < len; i++) {
-    const code = iban3.charCodeAt(i);
+  for (let i2 = 4; i2 < len; i2++) {
+    const code = iban3.charCodeAt(i2);
     remainder = (code >= 65 ? remainder * 100 + (code - 55) : remainder * 10 + (code - 48)) % 97;
   }
-  for (let i = 0; i < 4; i++) {
-    const code = iban3.charCodeAt(i);
+  for (let i2 = 0; i2 < 4; i2++) {
+    const code = iban3.charCodeAt(i2);
     remainder = (code >= 65 ? remainder * 100 + (code - 55) : remainder * 10 + (code - 48)) % 97;
   }
   return remainder === 1;
@@ -4200,16 +4209,16 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     payload.value = memo2 ? memo2.alloc(inst, payload, Array(input2.length), ctx) : Array(input2.length);
     const proms = [];
     const abortEarly = ctx?.abortEarly;
-    for (let i = 0; i < input2.length; i++) {
-      const item = input2[i];
+    for (let i2 = 0; i2 < input2.length; i2++) {
+      const item = input2[i2];
       const result = def.element._zod.run({
         value: item,
         issues: []
       }, ctx);
       if (result instanceof Promise) {
-        proms.push(result.then((result2) => handleArrayResult(result2, payload, i)));
+        proms.push(result.then((result2) => handleArrayResult(result2, payload, i2)));
       } else {
-        handleArrayResult(result, payload, i);
+        handleArrayResult(result, payload, i2);
         if (abortEarly && result.issues.length !== 0 && aborted(result))
           break;
       }
@@ -4598,9 +4607,9 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
 });
 function handleExclusiveUnionResults(results, final, inst, ctx) {
   const matches = [];
-  for (let i = 0; i < results.length; i++) {
-    if (results[i].issues.length === 0)
-      matches.push(i);
+  for (let i2 = 0; i2 < results.length; i2++) {
+    if (results[i2].issues.length === 0)
+      matches.push(i2);
   }
   if (matches.length === 1) {
     final.value = results[matches[0]].value;
@@ -4713,10 +4722,10 @@ var $ZodDiscriminatedUnion = /* @__PURE__ */ $constructor("$ZodDiscriminatedUnio
       propValues[zod.def.discriminator]?.delete(void 0);
     return propValues;
   });
-  def.options.forEach((option, i) => {
+  def.options.forEach((option, i2) => {
     const propShape = rawShape(option._zod.def);
     if (propShape && !Object.prototype.hasOwnProperty.call(propShape, def.discriminator)) {
-      throw new Error(`Invalid discriminated union option at index "${i}"`);
+      throw new Error(`Invalid discriminated union option at index "${i2}"`);
     }
   });
   const disc = cached(() => discriminatorMap(def));
@@ -4914,20 +4923,20 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
     const itemResults = new Array(items.length);
     const abortEarly = def.rest ? ctx?.abortEarly : void 0;
     let itemAborted = false;
-    for (let i = 0; i < items.length; i++) {
-      const r = items[i]._zod.run({ value: input2[i], issues: [] }, ctx);
+    for (let i2 = 0; i2 < items.length; i2++) {
+      const r = items[i2]._zod.run({ value: input2[i2], issues: [] }, ctx);
       if (r instanceof Promise) {
         proms.push(r.then((rr) => {
-          itemResults[i] = rr;
+          itemResults[i2] = rr;
         }));
       } else {
-        itemResults[i] = r;
+        itemResults[i2] = r;
         if (abortEarly && !itemAborted && r.issues.length)
           itemAborted = aborted(r);
       }
     }
     if (def.rest && !itemAborted) {
-      let i = items.length - 1;
+      let i2 = items.length - 1;
       const rest = input2.slice(items.length);
       let seen = payload.issues.length;
       for (const el of rest) {
@@ -4936,12 +4945,12 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
             break;
           seen = payload.issues.length;
         }
-        i++;
+        i2++;
         const result = def.rest._zod.run({ value: el, issues: [] }, ctx);
         if (result instanceof Promise) {
-          proms.push(result.then((r) => handleTupleResult(r, payload, i)));
+          proms.push(result.then((r) => handleTupleResult(r, payload, i2)));
         } else {
-          handleTupleResult(result, payload, i);
+          handleTupleResult(result, payload, i2);
         }
       }
     }
@@ -4952,10 +4961,10 @@ var $ZodTuple = /* @__PURE__ */ $constructor("$ZodTuple", (inst, def) => {
   };
 });
 function getTupleOptStart(items, key) {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+  for (let i2 = items.length - 1; i2 >= 0; i2--) {
+    const omittable = key === "optin" ? items[i2]._zod.optin !== void 0 : items[i2]._zod.optout === "optional";
     if (!omittable)
-      return i + 1;
+      return i2 + 1;
   }
   return 0;
 }
@@ -4968,25 +4977,25 @@ function handleTupleResult(result, final, index) {
 }
 __name(handleTupleResult, "handleTupleResult");
 function handleTupleResults(itemResults, final, items, input2, optoutStart) {
-  for (let i = 0; i < items.length; i++) {
-    const r = itemResults[i];
-    const isPresent = i < input2.length;
-    if (!isPresent && i >= optoutStart && items[i]._zod.optin === "optional") {
-      final.value.length = i;
+  for (let i2 = 0; i2 < items.length; i2++) {
+    const r = itemResults[i2];
+    const isPresent = i2 < input2.length;
+    if (!isPresent && i2 >= optoutStart && items[i2]._zod.optin === "optional") {
+      final.value.length = i2;
       break;
     }
     if (r.issues.length) {
-      if (!isPresent && i >= optoutStart) {
-        final.value.length = i;
+      if (!isPresent && i2 >= optoutStart) {
+        final.value.length = i2;
         break;
       }
-      final.issues.push(...prefixIssues(i, r.issues));
+      final.issues.push(...prefixIssues(i2, r.issues));
     }
-    final.value[i] = r.value;
+    final.value[i2] = r.value;
   }
-  for (let i = final.value.length - 1; i >= input2.length; i--) {
-    if (items[i]._zod.optout === "optional" && final.value[i] === void 0) {
-      final.value.length = i;
+  for (let i2 = final.value.length - 1; i2 >= input2.length; i2--) {
+    if (items[i2]._zod.optout === "optional" && final.value[i2] === void 0) {
+      final.value.length = i2;
     } else {
       break;
     }
@@ -5446,7 +5455,7 @@ var $ZodNonOptional = /* @__PURE__ */ $constructor("$ZodNonOptional", (inst, def
   $ZodType.init(inst, def);
   defineLazyInternal(inst, "values", (zod) => {
     const v = zod.def.innerType._zod.values;
-    return v ? new Set([...v].filter((x) => x !== void 0)) : void 0;
+    return v ? new Set([...v].filter((x2) => x2 !== void 0)) : void 0;
   });
   inst._zod.parse = (payload, ctx) => {
     const result = def.innerType._zod.run(payload, ctx);
@@ -13977,8 +13986,8 @@ var globalRegistry = globalThis.__zod_globalRegistry;
 
 // ../../node_modules/zod/v4/core/compile.js
 init_modules_watch_stub();
-var INVALID = Symbol.for("zod.compile.invalid");
-var FALLBACK_FLAG = Symbol.for("zod.compile.fallback");
+var INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
+var FALLBACK_FLAG = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
 var ZodCompileAsyncError = class extends Error {
   static {
     __name(this, "ZodCompileAsyncError");
@@ -15205,22 +15214,22 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
   }
   const outputVar = newVar(ctx);
   doc.write(`const ${outputVar} = [];`);
-  for (let i = 0; i < items.length; i++) {
-    const itemSchema = items[i];
-    if (i >= optoutStart) {
-      doc.write(`if (${outputVar}.length === ${i}) {`);
+  for (let i2 = 0; i2 < items.length; i2++) {
+    const itemSchema = items[i2];
+    if (i2 >= optoutStart) {
+      doc.write(`if (${outputVar}.length === ${i2}) {`);
       doc.indented((d) => {
-        d.write(`if (${i} < ${accessor}.length) {`);
+        d.write(`if (${i2} < ${accessor}.length) {`);
         d.indented((d2) => {
           const elemVar = newVar(ctx);
-          d2.write(`const ${elemVar} = ${accessor}[${i}];`);
+          d2.write(`const ${elemVar} = ${accessor}[${i2}];`);
           const elemOutput = compileChild(d2, ctx, itemSchema, elemVar);
-          d2.write(`${outputVar}[${i}] = ${elemOutput};`);
+          d2.write(`${outputVar}[${i2}] = ${elemOutput};`);
         });
         d.write(`} else {`);
         d.indented((d2) => {
           if (dropsWhenAbsent(itemSchema)) {
-            d2.write(`${outputVar}.length = ${i};`);
+            d2.write(`${outputVar}.length = ${i2};`);
             return;
           }
           const elemVar = newVar(ctx);
@@ -15232,17 +15241,17 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
             d3.write(`return ${elemOutput};`);
           });
           d2.write(`})();`);
-          d2.write(`if (${branchVar} === INVALID || ${branchVar} === undefined) ${outputVar}.length = ${i};`);
-          d2.write(`else ${outputVar}[${i}] = ${branchVar};`);
+          d2.write(`if (${branchVar} === INVALID || ${branchVar} === undefined) ${outputVar}.length = ${i2};`);
+          d2.write(`else ${outputVar}[${i2}] = ${branchVar};`);
         });
         d.write(`}`);
       });
       doc.write(`}`);
     } else {
       const elemVar = newVar(ctx);
-      doc.write(`const ${elemVar} = ${accessor}[${i}];`);
+      doc.write(`const ${elemVar} = ${accessor}[${i2}];`);
       const elemOutput = compileChild(doc, ctx, itemSchema, elemVar);
-      doc.write(`${outputVar}[${i}] = ${elemOutput};`);
+      doc.write(`${outputVar}[${i2}] = ${elemOutput};`);
     }
   }
   if (rest) {
@@ -15260,10 +15269,10 @@ function generateTupleCheck(doc, ctx, schema, accessor) {
 }
 __name(generateTupleCheck, "generateTupleCheck");
 function getTupleOptStart2(items, key) {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const omittable = key === "optin" ? items[i]._zod.optin !== void 0 : items[i]._zod.optout === "optional";
+  for (let i2 = items.length - 1; i2 >= 0; i2--) {
+    const omittable = key === "optin" ? items[i2]._zod.optin !== void 0 : items[i2]._zod.optout === "optional";
     if (!omittable)
-      return i + 1;
+      return i2 + 1;
   }
   return 0;
 }
@@ -15293,9 +15302,9 @@ function generateUnionCheck(doc, ctx, schema, accessor) {
   }
   const outputVar = newVar(ctx);
   doc.write(`let ${outputVar};`);
-  for (let i = 0; i < options.length; i++) {
-    const opt = options[i];
-    if (i === 0) {
+  for (let i2 = 0; i2 < options.length; i2++) {
+    const opt = options[i2];
+    if (i2 === 0) {
       doc.write(`${outputVar} = (() => {`);
     } else {
       doc.write(`if (${outputVar} === INVALID) ${outputVar} = (() => {`);
@@ -16792,7 +16801,7 @@ function _stringbool(Classes, _params) {
     type: "pipe",
     in: stringSchema,
     out: booleanSchema,
-    transform: /* @__PURE__ */ __name((input2, payload) => {
+    transform: /* @__PURE__ */ __name(((input2, payload) => {
       let data = input2;
       if (params.case !== "sensitive")
         data = data.toLowerCase();
@@ -16811,14 +16820,14 @@ function _stringbool(Classes, _params) {
         });
         return {};
       }
-    }, "transform"),
-    reverseTransform: /* @__PURE__ */ __name((input2, _payload) => {
+    }), "transform"),
+    reverseTransform: /* @__PURE__ */ __name(((input2, _payload) => {
       if (input2 === true) {
         return truthyArray[0] || "true";
       } else {
         return falsyArray[0] || "false";
       }
-    }, "reverseTransform"),
+    }), "reverseTransform"),
     error: params.error
   });
   codec2._zod.bag.truthy = truthyArray;
@@ -17767,9 +17776,9 @@ var objectProcessor = /* @__PURE__ */ __name((schema, ctx, _json, params) => {
 var unionProcessor = /* @__PURE__ */ __name((schema, ctx, json3, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
-  const options = def.options.map((x, i) => processSchema(x, ctx, {
+  const options = def.options.map((x2, i2) => processSchema(x2, ctx, {
     ...params,
-    path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
+    path: [...params.path, isExclusive ? "oneOf" : "anyOf", i2]
   }));
   if (isExclusive) {
     json3.oneOf = options;
@@ -17801,9 +17810,9 @@ var tupleProcessor = /* @__PURE__ */ __name((schema, ctx, _json, params) => {
   json3.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
-  const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
+  const prefixItems = def.items.map((x2, i2) => processSchema(x2, ctx, {
     ...params,
-    path: [...params.path, prefixPath, i]
+    path: [...params.path, prefixPath, i2]
   }));
   const rest = def.rest ? processSchema(def.rest, ctx, {
     ...params,
@@ -17875,7 +17884,7 @@ function stringifyKeyNames(bySchema, json3, visited) {
     if (!Array.isArray(branches))
       continue;
     const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
-    if (mapped.some((branch, i) => branch !== branches[i]))
+    if (mapped.some((branch, i2) => branch !== branches[i2]))
       json3 = { ...json3, [keyword]: mapped };
   }
   const types = Array.isArray(json3.type) ? json3.type : [json3.type];
@@ -17984,7 +17993,7 @@ var nonoptionalProcessor = /* @__PURE__ */ __name((schema, ctx, _json, params) =
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 }, "nonoptionalProcessor");
-var UNREPRESENTABLE_DEFAULT = Symbol();
+var UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
 function serializeDefaultValue(value, schema, ctx, json3, params) {
   let unrepresentable = false;
   const serialized = JSON.stringify(value, (_, val) => {
@@ -20394,20 +20403,20 @@ function checkArrayGuards(arraySchema, guards) {
       return;
     if (guards.uniqueItems === true) {
       const firstSeen = /* @__PURE__ */ new Map();
-      for (let i = 0; i < items.length; i++) {
-        const key = canonicalKey(items[i], /* @__PURE__ */ new Set());
+      for (let i2 = 0; i2 < items.length; i2++) {
+        const key = canonicalKey(items[i2], /* @__PURE__ */ new Set());
         if (key === null)
           continue;
         const first = firstSeen.get(key);
         if (first === void 0) {
-          firstSeen.set(key, i);
+          firstSeen.set(key, i2);
           continue;
         }
         payload.issues.push({
           code: "custom",
-          message: `Array items must be unique: element at index ${i} duplicates the one at index ${first}`,
+          message: `Array items must be unique: element at index ${i2} duplicates the one at index ${first}`,
           input: items,
-          path: [i],
+          path: [i2],
           continue: true
         });
       }
@@ -20665,8 +20674,8 @@ function convertBaseSchema(schema, ctx) {
           zodSchema = schemasToIntersect[0];
         } else {
           let result = z.intersection(schemasToIntersect[0], schemasToIntersect[1]);
-          for (let i = 2; i < schemasToIntersect.length; i++) {
-            result = z.intersection(result, schemasToIntersect[i]);
+          for (let i2 = 2; i2 < schemasToIntersect.length; i2++) {
+            result = z.intersection(result, schemasToIntersect[i2]);
           }
           zodSchema = result;
         }
@@ -20798,8 +20807,8 @@ function convertSchema(schema, ctx) {
     } else {
       let result = hasExplicitType ? baseSchema : convertSchema(schema.allOf[0], ctx);
       const startIdx = hasExplicitType ? 0 : 1;
-      for (let i = startIdx; i < schema.allOf.length; i++) {
-        result = z.intersection(result, convertSchema(schema.allOf[i], ctx));
+      for (let i2 = startIdx; i2 < schema.allOf.length; i2++) {
+        result = z.intersection(result, convertSchema(schema.allOf[i2], ctx));
       }
       baseSchema = result;
     }
@@ -20887,7 +20896,7 @@ init_modules_watch_stub();
 
 // ../../node_modules/zod/v4/core/visit.js
 init_modules_watch_stub();
-var RESOLVING = Symbol("z.visit/resolving");
+var RESOLVING = /* @__PURE__ */ Symbol("z.visit/resolving");
 function visit(schema, fnOrHandlers) {
   const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
     const h = fnOrHandlers[node2._zod.def.type];
@@ -21160,7 +21169,8 @@ var blinkSchema = external_exports.object({
 var blinkRecordSchema = blinkSchema.extend({
   version: external_exports.number().int().positive(),
   claimAttempts: external_exports.number().int().nonnegative(),
-  unopenedExpiresAt: external_exports.number().int().nonnegative(),
+  // Retained as optional for records created before unopened Blinks became durable.
+  unopenedExpiresAt: external_exports.number().int().nonnegative().optional(),
   idempotencyKey: external_exports.string().min(1).max(128),
   cleanupStatus: cleanupStatusSchema,
   cleanupAttempts: external_exports.number().int().nonnegative(),
@@ -21217,6 +21227,9 @@ var inboxItemSchema = external_exports.object({
 var inboxResponseSchema = external_exports.object({
   items: external_exports.array(inboxItemSchema).max(50)
 }).strict();
+var conversationResponseSchema = external_exports.object({
+  items: external_exports.array(inboxItemSchema).max(100)
+}).strict();
 var storyStatusSchema = external_exports.enum(["ACTIVE", "EXPIRED"]);
 var storyCleanupStatusSchema = external_exports.enum(["PENDING", "COMPLETE"]);
 var storyAudienceSchema = external_exports.literal("FRIENDS");
@@ -21245,13 +21258,18 @@ var storyListItemSchema = external_exports.object({
   storyId: external_exports.string().min(1),
   owner: external_exports.object({
     username: external_exports.string().min(1),
-    displayName: external_exports.string().min(1),
-    photoURL: external_exports.string().url().nullable()
+    displayName: external_exports.string().min(1)
   }).strict(),
   contentType: storyContentTypeSchema,
   createdAt: external_exports.number().int().nonnegative(),
   expiresAt: external_exports.number().int().positive(),
-  isOwner: external_exports.boolean()
+  isOwner: external_exports.boolean(),
+  isViewed: external_exports.boolean().default(false)
+}).strict();
+var storyViewSchema = external_exports.object({
+  storyId: external_exports.string().min(1),
+  viewerId: external_exports.string().min(1),
+  viewedAt: external_exports.number().int().nonnegative()
 }).strict();
 var storiesResponseSchema = external_exports.object({
   items: external_exports.array(storyListItemSchema).max(50)
@@ -21315,41 +21333,24 @@ var publicProfileSchema = external_exports.object({
   uid: external_exports.string().min(1),
   username: external_exports.string().min(3).max(20),
   displayName: external_exports.string().min(1).max(80),
-  photoURL: external_exports.string().url().nullable(),
   createdAt: external_exports.number().int().nonnegative()
 }).strict();
 var publicProfileResultSchema = external_exports.object({
   uid: external_exports.string().min(1),
   username: external_exports.string().min(3).max(20),
-  displayName: external_exports.string().min(1).max(80),
-  photoURL: external_exports.string().url().nullable()
+  displayName: external_exports.string().min(1).max(80)
 }).strict();
 var userProfileSchema = external_exports.object({
   uid: external_exports.string().min(1),
   username: external_exports.string().min(3).max(20).nullable(),
   normalizedUsername: external_exports.string().min(3).max(20).nullable(),
   displayName: external_exports.string().min(1).max(80),
-  avatarPath: external_exports.string().min(1).nullable(),
   createdAt: external_exports.number().int().nonnegative(),
   updatedAt: external_exports.number().int().nonnegative()
 }).strict();
 var usernameAvailabilityResponseSchema = external_exports.object({
   username: external_exports.string().min(3).max(20),
   available: external_exports.boolean()
-}).strict();
-var avatarUploadRequestSchema = external_exports.object({
-  sizeBytes: external_exports.number().int().positive().max(5 * 1024 * 1024)
-}).strict();
-var avatarUploadResponseSchema = external_exports.object({
-  objectKey: external_exports.string().min(1),
-  uploadUrl: external_exports.string().url(),
-  expiresIn: external_exports.number().int().positive()
-}).strict();
-var avatarConfirmRequestSchema = external_exports.object({
-  objectKey: external_exports.string().min(1)
-}).strict();
-var avatarRemoveResponseSchema = external_exports.object({
-  removed: external_exports.literal(true)
 }).strict();
 var usernameDocumentSchema = external_exports.object({
   uid: external_exports.string().min(1),
@@ -21385,11 +21386,14 @@ var firestoreIdentityErrorCodeSchema = external_exports.enum([
   "FORBIDDEN",
   "BLOCKED"
 ]);
+function createConversationId(firstUid, secondUid) {
+  return [firstUid, secondUid].sort().join("~");
+}
+__name(createConversationId, "createConversationId");
 
 // ../../packages/shared/src/blink-machine.ts
 init_modules_watch_stub();
 var claimWindowMs = 3e4;
-var unopenedBlinkLifetimeMs = 30 * 24 * 60 * 60 * 1e3;
 function forbidden() {
   return { ok: false, code: "FORBIDDEN" };
 }
@@ -21443,19 +21447,25 @@ function transition(record2, event, actorId, now) {
     return gone();
   }
   if (event.type === "alarm") {
-    if (record2.status === "DELIVERED" && now >= record2.unopenedExpiresAt) return expire(record2);
     if (record2.status === "CLAIMED" && record2.claimTokenExpiresAt !== void 0 && now >= record2.claimTokenExpiresAt) {
-      return expire(record2);
+      return {
+        ok: true,
+        next: updateRecord(record2, {
+          status: "DELIVERED",
+          claimTokenHash: void 0,
+          claimTokenExpiresAt: void 0
+        }),
+        effects: [{ type: "mirror", status: "DELIVERED" }]
+      };
     }
     if (record2.status === "OPENED" && record2.expiresAt !== void 0 && now >= record2.expiresAt) {
       return expire(record2);
     }
-    const nextAlarm = record2.status === "DELIVERED" ? record2.unopenedExpiresAt : record2.status === "CLAIMED" ? record2.claimTokenExpiresAt : record2.expiresAt;
-    return nextAlarm === void 0 ? conflict() : { ok: true, next: record2, effects: [setAlarm(nextAlarm)] };
+    const nextAlarm = record2.status === "CLAIMED" ? record2.claimTokenExpiresAt : record2.expiresAt;
+    return nextAlarm === void 0 ? { ok: true, next: record2, effects: [] } : { ok: true, next: record2, effects: [setAlarm(nextAlarm)] };
   }
   if (event.type === "claim") {
     if (record2.status === "DELIVERED") {
-      if (now >= record2.unopenedExpiresAt) return expire(record2);
       const claimTokenExpiresAt = now + claimWindowMs;
       return {
         ok: true,
@@ -21474,8 +21484,18 @@ function transition(record2, event, actorId, now) {
       };
     }
     if (record2.status === "CLAIMED") {
-      if (record2.claimTokenExpiresAt === void 0 || now >= record2.claimTokenExpiresAt) return expire(record2);
-      if (record2.claimAttempts >= 5) return conflict();
+      if (record2.claimTokenExpiresAt === void 0 || now >= record2.claimTokenExpiresAt) {
+        const claimTokenExpiresAt = now + claimWindowMs;
+        return {
+          ok: true,
+          next: updateRecord(record2, { status: "CLAIMED", claimedAt: now, claimAttempts: record2.claimAttempts + 1, claimTokenHash: void 0, claimTokenExpiresAt }),
+          effects: [
+            { type: "issueImageToken", expiresAt: claimTokenExpiresAt },
+            setAlarm(claimTokenExpiresAt),
+            { type: "mirror", status: "CLAIMED" }
+          ]
+        };
+      }
       return {
         ok: true,
         next: updateRecord(record2, {
@@ -21571,10 +21591,10 @@ var MAX_INT32 = 2 ** 32;
 function concat(...buffers) {
   const size = buffers.reduce((acc, { length }) => acc + length, 0);
   const buf = new Uint8Array(size);
-  let i = 0;
+  let i2 = 0;
   for (const buffer of buffers) {
-    buf.set(buffer, i);
-    i += buffer.length;
+    buf.set(buffer, i2);
+    i2 += buffer.length;
   }
   return buf;
 }
@@ -21588,8 +21608,8 @@ function encodeBase64(input2) {
   }
   const CHUNK_SIZE = 32768;
   const arr = [];
-  for (let i = 0; i < input2.length; i += CHUNK_SIZE) {
-    arr.push(String.fromCharCode.apply(null, input2.subarray(i, i + CHUNK_SIZE)));
+  for (let i2 = 0; i2 < input2.length; i2 += CHUNK_SIZE) {
+    arr.push(String.fromCharCode.apply(null, input2.subarray(i2, i2 + CHUNK_SIZE)));
   }
   return btoa(arr.join(""));
 }
@@ -21600,8 +21620,8 @@ function decodeBase64(encoded) {
   }
   const binary = atob(encoded);
   const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+  for (let i2 = 0; i2 < binary.length; i2++) {
+    bytes[i2] = binary.charCodeAt(i2);
   }
   return bytes;
 }
@@ -21932,13 +21952,13 @@ var findOid = /* @__PURE__ */ __name((keyData, oid, from = 0) => {
     oid.unshift(oid.length);
     oid.unshift(6);
   }
-  const i = keyData.indexOf(oid[0], from);
-  if (i === -1)
+  const i2 = keyData.indexOf(oid[0], from);
+  if (i2 === -1)
     return false;
-  const sub = keyData.subarray(i, i + oid.length);
+  const sub = keyData.subarray(i2, i2 + oid.length);
   if (sub.length !== oid.length)
     return false;
-  return sub.every((value, index) => value === oid[index]) || findOid(keyData, oid, i + 1);
+  return sub.every((value, index) => value === oid[index]) || findOid(keyData, oid, i2 + 1);
 }, "findOid");
 var getNamedCurve2 = /* @__PURE__ */ __name((keyData) => {
   switch (true) {
@@ -22063,7 +22083,7 @@ function parseElement(bytes) {
     const numberOfDigits = bytes[position] & 127;
     position++;
     length = 0;
-    for (let i = 0; i < numberOfDigits; i++) {
+    for (let i2 = 0; i2 < numberOfDigits; i2++) {
       length = length * 256 + bytes[position];
       position++;
     }
@@ -23237,8 +23257,7 @@ function assertFirebasePayload(payload) {
   }
   return {
     uid: subject,
-    email: typeof payload.email === "string" ? payload.email : void 0,
-    displayName: typeof payload.name === "string" ? payload.name : void 0
+    email: typeof payload.email === "string" ? payload.email : void 0
   };
 }
 __name(assertFirebasePayload, "assertFirebasePayload");
@@ -23313,7 +23332,7 @@ function mirrorFromOutbox(entry, record2) {
     status: parsed.state,
     durationSeconds: record2.durationSeconds,
     createdAt: record2.createdAt,
-    updatedAt: parsed.createdAt,
+    updatedAt: parsed.state === "EXPIRED" && record2.openedAt !== void 0 ? record2.openedAt : parsed.createdAt,
     version: parsed.version
   };
 }
@@ -23327,6 +23346,9 @@ var UnconfiguredBlinkMirrorStore = class {
   }
   async listInbox() {
     throw new Error("Firestore mirror is not configured.");
+  }
+  async listConversation() {
+    throw new Error("Firestore conversation storage is not configured.");
   }
   async authorizeBlinkRecipient() {
     throw new Error("Firestore relationship authorization is not configured.");
@@ -23355,9 +23377,6 @@ var UnconfiguredBlinkMirrorStore = class {
   async updateUsername() {
     throw new Error("Firestore profile storage is not configured.");
   }
-  async updateAvatarPath() {
-    throw new Error("Firestore profile storage is not configured.");
-  }
   async getPublicProfile() {
     throw new Error("Firestore profile storage is not configured.");
   }
@@ -23366,6 +23385,12 @@ var UnconfiguredBlinkMirrorStore = class {
   }
   async updateStoryIfVersion() {
     throw new Error("Firestore Story storage is not configured.");
+  }
+  async hasViewerViewedStory() {
+    throw new Error("Firestore Story view storage is not configured.");
+  }
+  async recordStoryView() {
+    throw new Error("Firestore Story view storage is not configured.");
   }
 };
 
@@ -23424,6 +23449,14 @@ function storyDocumentFields(story) {
   };
 }
 __name(storyDocumentFields, "storyDocumentFields");
+function storyViewDocumentFields(view) {
+  return {
+    storyId: firestoreValue(view.storyId),
+    viewerId: firestoreValue(view.viewerId),
+    viewedAt: firestoreValue(view.viewedAt)
+  };
+}
+__name(storyViewDocumentFields, "storyViewDocumentFields");
 async function credentialFingerprint(clientEmail, privateKey2) {
   const bytes = new TextEncoder().encode(`${clientEmail}\0${privateKey2}`);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -23448,7 +23481,7 @@ function fieldTimestamp(document2, name) {
 __name(fieldTimestamp, "fieldTimestamp");
 function profileFromDocument(document2, uid) {
   const username = fieldString(document2, "username") ?? null;
-  const displayName = fieldString(document2, "displayName") ?? "BlinkWeb user";
+  const displayName = username ?? "user";
   const createdAt = fieldTimestamp(document2, "createdAt") ?? fieldNumber(document2, "createdAt");
   const updatedAt = fieldTimestamp(document2, "updatedAt") ?? fieldNumber(document2, "updatedAt") ?? createdAt;
   return userProfileSchema.parse({
@@ -23456,18 +23489,16 @@ function profileFromDocument(document2, uid) {
     username,
     normalizedUsername: username ? username.toLowerCase() : null,
     displayName,
-    avatarPath: fieldString(document2, "avatarPath") ?? null,
     createdAt,
     updatedAt
   });
 }
 __name(profileFromDocument, "profileFromDocument");
-function profileDocumentFields(uid, displayName, avatarPath, now) {
+function profileDocumentFields(uid, displayName, now) {
   return {
     uid: firestoreValue(uid),
     username: { nullValue: "NULL_VALUE" },
     normalizedUsername: { nullValue: "NULL_VALUE" },
-    avatarPath: avatarPath ? firestoreValue(avatarPath) : { nullValue: "NULL_VALUE" },
     displayName: firestoreValue(displayName),
     createdAt: firestoreTimestamp(now),
     updatedAt: firestoreTimestamp(now)
@@ -23488,7 +23519,8 @@ function inboxItemFromDocument(document2) {
     blinkId: fields?.blinkId?.stringValue,
     senderId: fields?.senderId?.stringValue,
     recipientId: fields?.recipientId?.stringValue,
-    status: fields?.status?.stringValue,
+    // Expired media remains part of the conversation history as an opened Blink.
+    status: fields?.status?.stringValue === "EXPIRED" ? "OPENED" : fields?.status?.stringValue,
     durationSeconds: fieldNumber(document2, "durationSeconds"),
     createdAt: fieldNumber(document2, "createdAt"),
     updatedAt: fieldNumber(document2, "updatedAt"),
@@ -23632,11 +23664,55 @@ var FirestoreRestStore = class {
         authenticationRetried = true;
         continue;
       }
-      if (!response.ok) throw new Error(`Firestore inbox query failed with ${response.status}.`);
+      if (!response.ok) {
+        const details = (await response.text()).slice(0, 600);
+        throw new Error(`Firestore inbox query failed with ${response.status}: ${details}`);
+      }
       const body = await response.json();
       if (!Array.isArray(body)) throw new Error("Firestore inbox response was invalid.");
       return body.map((result) => result).map((result) => result.document ? inboxItemFromDocument(result.document) : null).filter((item) => item !== null && item.recipientId === recipientId);
     }
+  }
+  async listConversation(userId, friendId) {
+    if (!userId || !friendId || userId === friendId) return null;
+    const [ownFriend, theirFriend, ownBlock, theirBlock] = await Promise.all([
+      this.readDocument(`friends/${encodeURIComponent(userId)}/list/${encodeURIComponent(friendId)}`),
+      this.readDocument(`friends/${encodeURIComponent(friendId)}/list/${encodeURIComponent(userId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(userId)}/list/${encodeURIComponent(friendId)}`),
+      this.readDocument(`blocks/${encodeURIComponent(friendId)}/list/${encodeURIComponent(userId)}`)
+    ]);
+    if (!ownFriend || !theirFriend || ownBlock || theirBlock) return null;
+    const queryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents:runQuery`;
+    const listDirection = /* @__PURE__ */ __name(async (field) => {
+      let authenticationRetried = false;
+      for (; ; ) {
+        const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried);
+        const response = await fetch(queryUrl, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ structuredQuery: {
+            from: [{ collectionId: "blinks" }],
+            where: { fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: userId } } },
+            limit: 100
+          } })
+        });
+        if (response.status === 401 || response.status === 403) {
+          if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`);
+          cachedAccessToken = void 0;
+          authenticationRetried = true;
+          continue;
+        }
+        if (!response.ok) {
+          const details = (await response.text()).slice(0, 600);
+          throw new Error(`Firestore conversation query failed with ${response.status}: ${details}`);
+        }
+        const body = await response.json();
+        if (!Array.isArray(body)) throw new Error("Firestore conversation response was invalid.");
+        return body.map((result) => result.document).filter((document2) => Boolean(document2)).map(inboxItemFromDocument).filter((item) => item !== null && (item.senderId === friendId || item.recipientId === friendId));
+      }
+    }, "listDirection");
+    const [sent, received] = await Promise.all([listDirection("senderId"), listDirection("recipientId")]);
+    return [...new Map([...sent, ...received].map((item) => [item.blinkId, item])).values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 100);
   }
   async authorizeBlinkRecipient(senderId, recipientInput) {
     const normalizedInput = recipientInput.trim();
@@ -23723,12 +23799,41 @@ var FirestoreRestStore = class {
     ]);
     return Boolean(viewerFriend && ownerFriend && !viewerBlock && !ownerBlock);
   }
+  async hasViewerViewedStory(viewerId, storyId) {
+    return await this.readDocument(this.storyViewPath(viewerId, storyId)) !== null;
+  }
+  async recordStoryView(viewerId, storyId, viewedAt) {
+    const view = storyViewSchema.parse({ storyId, viewerId, viewedAt });
+    const documentUrl = this.documentUrl(this.storyViewPath(viewerId, storyId));
+    let authenticationRetried = false;
+    for (; ; ) {
+      const token = await getAccessToken(this.clientEmail, this.privateKey, authenticationRetried);
+      const url2 = new URL(documentUrl);
+      for (const fieldPath of ["storyId", "viewerId", "viewedAt"]) url2.searchParams.append("updateMask.fieldPaths", fieldPath);
+      url2.searchParams.set("currentDocument.exists", "false");
+      const response = await fetch(url2, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: documentUrl.split("/v1/")[1], fields: storyViewDocumentFields(view) })
+      });
+      if (response.status === 401 || response.status === 403) {
+        if (authenticationRetried) throw new FirestoreAuthenticationError(`Firestore authentication failed with ${response.status}.`);
+        cachedAccessToken = void 0;
+        authenticationRetried = true;
+        continue;
+      }
+      if (response.status === 409 || response.status === 412) return;
+      if (!response.ok) throw new Error(`Firestore Story view creation failed with ${response.status}.`);
+      return;
+    }
+  }
+  storyViewPath(viewerId, storyId) {
+    return `storyViews/${encodeURIComponent(storyId)}_${encodeURIComponent(viewerId)}`;
+  }
   async getPublicProfile(uid) {
     const document2 = await this.readDocument(`users/${encodeURIComponent(uid)}`);
     const username = fieldString(document2 ?? {}, "username");
-    const displayName = fieldString(document2 ?? {}, "displayName");
-    const photoURL = document2?.fields?.photoURL?.stringValue ?? null;
-    return username && displayName ? { username, displayName, photoURL } : null;
+    return username ? { username, displayName: username } : null;
   }
   async findPublicProfile(username) {
     const reservation = await this.readDocument(`usernames/${encodeURIComponent(normalizeUsername(username))}`);
@@ -23741,7 +23846,7 @@ var FirestoreRestStore = class {
     const document2 = await this.readDocument(`users/${encodeURIComponent(uid)}`);
     return document2 ? profileFromDocument(document2, uid) : null;
   }
-  async initializeProfile(uid, displayName, avatarPath = null) {
+  async initializeProfile(uid) {
     const existing = await this.getProfile(uid);
     if (existing) return existing;
     const now = Date.now();
@@ -23752,7 +23857,7 @@ var FirestoreRestStore = class {
     const response = await fetch(url2, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: documentUrl.split("/v1/")[1], fields: profileDocumentFields(uid, displayName, avatarPath, now) })
+      body: JSON.stringify({ name: documentUrl.split("/v1/")[1], fields: profileDocumentFields(uid, "user", now) })
     });
     if (response.status === 409 || response.status === 412) {
       const racedProfile = await this.getProfile(uid);
@@ -23801,25 +23906,6 @@ var FirestoreRestStore = class {
     }
     await this.commit(writes);
     return await this.getProfile(uid) ?? { ...current, username: normalized, normalizedUsername: normalized, displayName: normalized, updatedAt: Date.now() };
-  }
-  async updateAvatarPath(uid, avatarPath) {
-    const current = await this.getProfile(uid);
-    if (!current) throw new Error("PROFILE_NOT_FOUND");
-    const profileDocument = await this.readDocument(`users/${encodeURIComponent(uid)}`);
-    if (!profileDocument?.updateTime) throw new Error("PROFILE_NOT_FOUND");
-    const url2 = this.profileDocumentUrl(uid);
-    const response = await fetchWithFirestoreAuth(url2, this.clientEmail, this.privateKey, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: url2.split("/v1/")[1],
-        fields: { avatarPath: avatarPath ? firestoreValue(avatarPath) : { nullValue: "NULL_VALUE" }, updatedAt: firestoreTimestamp(Date.now()) }
-      }),
-      search: { "updateMask.fieldPaths": ["avatarPath", "updatedAt"], "currentDocument.updateTime": profileDocument.updateTime }
-    });
-    if (response.status === 409 || response.status === 412) throw new Error("PROFILE_CONFLICT");
-    if (!response.ok) throw new Error(`Firestore avatar update failed with ${response.status}.`);
-    return profileFromDocument(await response.json(), uid);
   }
   async updateStoryIfVersion(story, expectedVersion) {
     const currentDocument = await this.readDocument(`stories/${encodeURIComponent(story.storyId)}`);
@@ -24161,7 +24247,6 @@ var BlinkDurableObject = class {
       createdAt: now,
       version: 1,
       claimAttempts: 0,
-      unopenedExpiresAt: now + 30 * 24 * 60 * 60 * 1e3,
       cleanupStatus: "NOT_REQUIRED",
       cleanupAttempts: 0
     });
@@ -24193,7 +24278,6 @@ var BlinkDurableObject = class {
     if (initialization.kind === "existing") {
       return json2(createBlinkResponseSchema.parse({ blinkId: initialization.blinkId }));
     }
-    await this.state.storage.setAlarm(record2.unopenedExpiresAt);
     await this.processOutbox(now);
     return json2(createBlinkResponseSchema.parse({ blinkId: record2.id }), 201);
   }
@@ -24356,7 +24440,7 @@ var BlinkDurableObject = class {
       }
     }
     if (event.type === "alarm" && record2.status !== "EXPIRED") {
-      const deadline = record2.status === "DELIVERED" ? record2.unopenedExpiresAt : record2.status === "CLAIMED" ? record2.claimTokenExpiresAt : record2.expiresAt;
+      const deadline = record2.status === "CLAIMED" ? record2.claimTokenExpiresAt : record2.expiresAt;
       if (deadline !== void 0) await this.state.storage.setAlarm(deadline);
     }
     return record2;
@@ -24508,20 +24592,20 @@ __name(pushCodePoint, "pushCodePoint");
 function decodeUTF8(bytes) {
   const parts = [];
   const chunk = [];
-  let i = 0;
+  let i2 = 0;
   if (bytes.length >= 3 && bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191) {
-    i = 3;
+    i2 = 3;
   }
-  while (i < bytes.length) {
-    const b1 = bytes[i];
+  while (i2 < bytes.length) {
+    const b1 = bytes[i2];
     if (b1 <= 127) {
       pushCodeUnit(parts, chunk, b1);
-      i++;
+      i2++;
       continue;
     }
     if (b1 < 194 || b1 > 244) {
       pushCodeUnit(parts, chunk, REPLACEMENT);
-      i++;
+      i2++;
       continue;
     }
     const length = b1 <= 223 ? 2 : b1 <= 239 ? 3 : 4;
@@ -24529,15 +24613,15 @@ function decodeUTF8(bytes) {
     let lower = b1 === 224 ? 160 : b1 === 240 ? 144 : 128;
     let upper = b1 === 237 ? 159 : b1 === 244 ? 143 : 191;
     let consumed = 1;
-    i++;
-    while (consumed < length && i < bytes.length) {
-      const next = bytes[i];
+    i2++;
+    while (consumed < length && i2 < bytes.length) {
+      const next = bytes[i2];
       if (next < lower || next > upper) {
         break;
       }
       cp = cp << 6 | next & 63;
       consumed++;
-      i++;
+      i2++;
       lower = 128;
       upper = 191;
     }
@@ -24551,20 +24635,20 @@ function decodeUTF16LE(bytes) {
   const parts = [];
   const chunk = [];
   const len = bytes.length;
-  let i = 0;
+  let i2 = 0;
   if (len >= 2 && bytes[0] === 255 && bytes[1] === 254) {
-    i = 2;
+    i2 = 2;
   }
-  while (i + 1 < len) {
-    const u1 = bytes[i] | bytes[i + 1] << 8;
-    i += 2;
+  while (i2 + 1 < len) {
+    const u1 = bytes[i2] | bytes[i2 + 1] << 8;
+    i2 += 2;
     if (u1 >= 55296 && u1 <= 56319) {
-      if (i + 1 < len) {
-        const u2 = bytes[i] | bytes[i + 1] << 8;
+      if (i2 + 1 < len) {
+        const u2 = bytes[i2] | bytes[i2 + 1] << 8;
         if (u2 >= 56320 && u2 <= 57343) {
           pushCodeUnit(parts, chunk, u1);
           pushCodeUnit(parts, chunk, u2);
-          i += 2;
+          i2 += 2;
         } else {
           pushCodeUnit(parts, chunk, REPLACEMENT);
         }
@@ -24579,7 +24663,7 @@ function decodeUTF16LE(bytes) {
     }
     pushCodeUnit(parts, chunk, u1);
   }
-  if (i < len) {
+  if (i2 < len) {
     pushCodeUnit(parts, chunk, REPLACEMENT);
   }
   flushChunk(parts, chunk);
@@ -24588,10 +24672,10 @@ function decodeUTF16LE(bytes) {
 __name(decodeUTF16LE, "decodeUTF16LE");
 function decodeASCII(bytes) {
   const parts = [];
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    const end = Math.min(bytes.length, i + CHUNK);
-    const codes = new Array(end - i);
-    for (let j = i, k = 0; j < end; j++, k++) {
+  for (let i2 = 0; i2 < bytes.length; i2 += CHUNK) {
+    const end = Math.min(bytes.length, i2 + CHUNK);
+    const codes = new Array(end - i2);
+    for (let j = i2, k = 0; j < end; j++, k++) {
       codes[k] = bytes[j] & 127;
     }
     parts.push(String.fromCharCode.apply(null, codes));
@@ -24601,10 +24685,10 @@ function decodeASCII(bytes) {
 __name(decodeASCII, "decodeASCII");
 function decodeLatin1(bytes) {
   const parts = [];
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    const end = Math.min(bytes.length, i + CHUNK);
-    const codes = new Array(end - i);
-    for (let j = i, k = 0; j < end; j++, k++) {
+  for (let i2 = 0; i2 < bytes.length; i2 += CHUNK) {
+    const end = Math.min(bytes.length, i2 + CHUNK);
+    const codes = new Array(end - i2);
+    for (let j = i2, k = 0; j < end; j++, k++) {
       codes[k] = bytes[j];
     }
     parts.push(String.fromCharCode.apply(null, codes));
@@ -24615,8 +24699,8 @@ __name(decodeLatin1, "decodeLatin1");
 function decodeWindows1252(bytes) {
   const parts = [];
   let out = "";
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i];
+  for (let i2 = 0; i2 < bytes.length; i2++) {
+    const b = bytes[i2];
     const extra = b >= 128 && b <= 159 ? WINDOWS_1252_EXTRA[b] : void 0;
     out += extra !== null && extra !== void 0 ? extra : String.fromCharCode(b);
     if (out.length >= CHUNK) {
@@ -24632,14 +24716,14 @@ function decodeWindows1252(bytes) {
 __name(decodeWindows1252, "decodeWindows1252");
 function encodeUTF8(str) {
   const out = [];
-  for (let i = 0; i < str.length; i++) {
-    let cp = str.charCodeAt(i);
+  for (let i2 = 0; i2 < str.length; i2++) {
+    let cp = str.charCodeAt(i2);
     if (cp >= 55296 && cp <= 56319) {
-      if (i + 1 < str.length) {
-        const lo = str.charCodeAt(i + 1);
+      if (i2 + 1 < str.length) {
+        const lo = str.charCodeAt(i2 + 1);
         if (lo >= 56320 && lo <= 57343) {
           cp = 65536 + (cp - 55296 << 10) + (lo - 56320);
-          i++;
+          i2++;
         } else {
           cp = REPLACEMENT;
         }
@@ -24664,14 +24748,14 @@ function encodeUTF8(str) {
 __name(encodeUTF8, "encodeUTF8");
 function encodeUTF16LE(str) {
   const units = [];
-  for (let i = 0; i < str.length; i++) {
-    const u = str.charCodeAt(i);
+  for (let i2 = 0; i2 < str.length; i2++) {
+    const u = str.charCodeAt(i2);
     if (u >= 55296 && u <= 56319) {
-      if (i + 1 < str.length) {
-        const lo = str.charCodeAt(i + 1);
+      if (i2 + 1 < str.length) {
+        const lo = str.charCodeAt(i2 + 1);
         if (lo >= 56320 && lo <= 57343) {
           units.push(u, lo);
-          i++;
+          i2++;
         } else {
           units.push(REPLACEMENT);
         }
@@ -24687,9 +24771,9 @@ function encodeUTF16LE(str) {
     units.push(u);
   }
   const out = new Uint8Array(units.length * 2);
-  for (let i = 0; i < units.length; i++) {
-    const code = units[i];
-    const o = i * 2;
+  for (let i2 = 0; i2 < units.length; i2++) {
+    const code = units[i2];
+    const o = i2 * 2;
     out[o] = code & 255;
     out[o + 1] = code >>> 8;
   }
@@ -24698,34 +24782,34 @@ function encodeUTF16LE(str) {
 __name(encodeUTF16LE, "encodeUTF16LE");
 function encodeASCII(str) {
   const out = new Uint8Array(str.length);
-  for (let i = 0; i < str.length; i++) {
-    out[i] = str.charCodeAt(i) & 127;
+  for (let i2 = 0; i2 < str.length; i2++) {
+    out[i2] = str.charCodeAt(i2) & 127;
   }
   return out;
 }
 __name(encodeASCII, "encodeASCII");
 function encodeLatin1(str) {
   const out = new Uint8Array(str.length);
-  for (let i = 0; i < str.length; i++) {
-    out[i] = str.charCodeAt(i) & 255;
+  for (let i2 = 0; i2 < str.length; i2++) {
+    out[i2] = str.charCodeAt(i2) & 255;
   }
   return out;
 }
 __name(encodeLatin1, "encodeLatin1");
 function encodeWindows1252(str) {
   const out = new Uint8Array(str.length);
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
+  for (let i2 = 0; i2 < str.length; i2++) {
+    const ch = str[i2];
     const code = ch.charCodeAt(0);
     if (WINDOWS_1252_REVERSE[ch] !== void 0) {
-      out[i] = WINDOWS_1252_REVERSE[ch];
+      out[i2] = WINDOWS_1252_REVERSE[ch];
       continue;
     }
     if (code >= 0 && code <= 127 || code >= 160 && code <= 255) {
-      out[i] = code;
+      out[i2] = code;
       continue;
     }
-    out[i] = 63;
+    out[i2] = 63;
   }
   return out;
 }
@@ -25625,13 +25709,13 @@ var fdeb = new u8([
 var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
 var freb = /* @__PURE__ */ __name(function(eb, start) {
   var b = new u16(31);
-  for (var i = 0; i < 31; ++i) {
-    b[i] = start += 1 << eb[i - 1];
+  for (var i2 = 0; i2 < 31; ++i2) {
+    b[i2] = start += 1 << eb[i2 - 1];
   }
   var r = new i32(b[30]);
-  for (var i = 1; i < 30; ++i) {
-    for (var j = b[i]; j < b[i + 1]; ++j) {
-      r[j] = j - b[i] << 5 | i;
+  for (var i2 = 1; i2 < 30; ++i2) {
+    for (var j = b[i2]; j < b[i2 + 1]; ++j) {
+      r[j] = j - b[i2] << 5 | i2;
     }
   }
   return { b, r };
@@ -25652,27 +25736,27 @@ for (i = 0; i < 32768; ++i) {
 }
 var x;
 var i;
-var hMap = /* @__PURE__ */ __name(function(cd, mb, r) {
+var hMap = /* @__PURE__ */ __name((function(cd, mb, r) {
   var s = cd.length;
-  var i = 0;
+  var i2 = 0;
   var l = new u16(mb);
-  for (; i < s; ++i) {
-    if (cd[i])
-      ++l[cd[i] - 1];
+  for (; i2 < s; ++i2) {
+    if (cd[i2])
+      ++l[cd[i2] - 1];
   }
   var le = new u16(mb);
-  for (i = 1; i < mb; ++i) {
-    le[i] = le[i - 1] + l[i - 1] << 1;
+  for (i2 = 1; i2 < mb; ++i2) {
+    le[i2] = le[i2 - 1] + l[i2 - 1] << 1;
   }
   var co;
   if (r) {
     co = new u16(1 << mb);
     var rvb = 15 - mb;
-    for (i = 0; i < s; ++i) {
-      if (cd[i]) {
-        var sv = i << 4 | cd[i];
-        var r_1 = mb - cd[i];
-        var v = le[cd[i] - 1]++ << r_1;
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        var sv = i2 << 4 | cd[i2];
+        var r_1 = mb - cd[i2];
+        var v = le[cd[i2] - 1]++ << r_1;
         for (var m = v | (1 << r_1) - 1; v <= m; ++v) {
           co[rev[v] >> rvb] = sv;
         }
@@ -25680,14 +25764,14 @@ var hMap = /* @__PURE__ */ __name(function(cd, mb, r) {
     }
   } else {
     co = new u16(s);
-    for (i = 0; i < s; ++i) {
-      if (cd[i]) {
-        co[i] = rev[le[cd[i] - 1]++] >> 15 - cd[i];
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        co[i2] = rev[le[cd[i2] - 1]++] >> 15 - cd[i2];
       }
     }
   }
   return co;
-}, "hMap");
+}), "hMap");
 var flt = new u8(288);
 for (i = 0; i < 144; ++i)
   flt[i] = 8;
@@ -25709,9 +25793,9 @@ var flrm = /* @__PURE__ */ hMap(flt, 9, 1);
 var fdrm = /* @__PURE__ */ hMap(fdt, 5, 1);
 var max = /* @__PURE__ */ __name(function(a) {
   var m = a[0];
-  for (var i = 1; i < a.length; ++i) {
-    if (a[i] > m)
-      m = a[i];
+  for (var i2 = 1; i2 < a.length; ++i2) {
+    if (a[i2] > m)
+      m = a[i2];
   }
   return m;
 }, "max");
@@ -25803,28 +25887,28 @@ var inflt = /* @__PURE__ */ __name(function(dat, st, buf, dict) {
         pos += 14;
         var ldt = new u8(tl);
         var clt = new u8(19);
-        for (var i = 0; i < hcLen; ++i) {
-          clt[clim[i]] = bits(dat, pos + i * 3, 7);
+        for (var i2 = 0; i2 < hcLen; ++i2) {
+          clt[clim[i2]] = bits(dat, pos + i2 * 3, 7);
         }
         pos += hcLen * 3;
         var clb = max(clt), clbmsk = (1 << clb) - 1;
         var clm = hMap(clt, clb, 1);
-        for (var i = 0; i < tl; ) {
+        for (var i2 = 0; i2 < tl; ) {
           var r = clm[bits(dat, pos, clbmsk)];
           pos += r & 15;
           var s = r >> 4;
           if (s < 16) {
-            ldt[i++] = s;
+            ldt[i2++] = s;
           } else {
             var c = 0, n = 0;
             if (s == 16)
-              n = 3 + bits(dat, pos, 3), pos += 2, c = ldt[i - 1];
+              n = 3 + bits(dat, pos, 3), pos += 2, c = ldt[i2 - 1];
             else if (s == 17)
               n = 3 + bits(dat, pos, 7), pos += 3;
             else if (s == 18)
               n = 11 + bits(dat, pos, 127), pos += 7;
             while (n--)
-              ldt[i++] = c;
+              ldt[i2++] = c;
           }
         }
         var lt = ldt.subarray(0, hLit), dt = ldt.subarray(hLit);
@@ -25862,8 +25946,8 @@ var inflt = /* @__PURE__ */ __name(function(dat, st, buf, dict) {
       } else {
         var add = sym - 254;
         if (sym > 264) {
-          var i = sym - 257, b = fleb[i];
-          add = bits(dat, pos, (1 << b) - 1) + fl[i];
+          var i2 = sym - 257, b = fleb[i2];
+          add = bits(dat, pos, (1 << b) - 1) + fl[i2];
           pos += b;
         }
         var d = dm[bits16(dat, pos) & dms], dsym = d >> 4;
@@ -26054,9 +26138,9 @@ var ZipHandler = class {
     const chunkLength = Math.min(16 * 1024, randomReadTokenizer.fileInfo.size);
     const buffer = this.syncBuffer.subarray(0, chunkLength);
     await this.tokenizer.readBuffer(buffer, { position: randomReadTokenizer.fileInfo.size - chunkLength });
-    for (let i = buffer.length - 4; i >= 0; i--) {
-      if (buffer[i] === eocdSignatureBytes[0] && buffer[i + 1] === eocdSignatureBytes[1] && buffer[i + 2] === eocdSignatureBytes[2] && buffer[i + 3] === eocdSignatureBytes[3]) {
-        return randomReadTokenizer.fileInfo.size - chunkLength + i;
+    for (let i2 = buffer.length - 4; i2 >= 0; i2--) {
+      if (buffer[i2] === eocdSignatureBytes[0] && buffer[i2 + 1] === eocdSignatureBytes[1] && buffer[i2 + 2] === eocdSignatureBytes[2] && buffer[i2 + 3] === eocdSignatureBytes[3]) {
+        return randomReadTokenizer.fileInfo.size - chunkLength + i2;
       }
     }
     return -1;
@@ -26191,16 +26275,16 @@ function indexOf(buffer, portion) {
   const portionLength = portion.length;
   if (portionLength > bufferLength)
     return -1;
-  for (let i = 0; i <= bufferLength - portionLength; i++) {
+  for (let i2 = 0; i2 <= bufferLength - portionLength; i2++) {
     let found = true;
     for (let j = 0; j < portionLength; j++) {
-      if (buffer[i + j] !== portion[j]) {
+      if (buffer[i2 + j] !== portion[j]) {
         found = false;
         break;
       }
     }
     if (found) {
-      return i;
+      return i2;
     }
   }
   return -1;
@@ -28318,82 +28402,6 @@ function passwordResetEmailHtml(link) {
 }
 __name(passwordResetEmailHtml, "passwordResetEmailHtml");
 
-// src/avatar-store.ts
-init_modules_watch_stub();
-var keyPattern = /^avatars\/[A-Za-z0-9_-]+\/avatar-[A-Za-z0-9_-]+$/;
-function validKey(key) {
-  if (!keyPattern.test(key)) throw new MediaStoreError("get", "The avatar object key is invalid.");
-  return key;
-}
-__name(validKey, "validKey");
-var SupabaseAvatarStore = class {
-  static {
-    __name(this, "SupabaseAvatarStore");
-  }
-  baseUrl;
-  serviceRoleKey;
-  bucket;
-  constructor(environment) {
-    if (!environment.SUPABASE_URL || !environment.SUPABASE_SERVICE_ROLE_KEY || !environment.SUPABASE_AVATAR_BUCKET) {
-      throw new Error("Supabase avatar storage is not configured.");
-    }
-    const url2 = new URL(environment.SUPABASE_URL);
-    if (url2.protocol !== "https:" || url2.pathname !== "/" || url2.search || url2.hash) throw new Error("SUPABASE_URL must be an HTTPS origin.");
-    this.baseUrl = url2.origin;
-    this.serviceRoleKey = environment.SUPABASE_SERVICE_ROLE_KEY;
-    this.bucket = environment.SUPABASE_AVATAR_BUCKET;
-  }
-  async createUploadGrant(uid) {
-    const objectKey = `avatars/${uid}/avatar-${crypto.randomUUID().replaceAll("-", "")}`;
-    const endpoint = `${this.baseUrl}/storage/v1/object/upload/sign/${encodeURIComponent(this.bucket)}/${objectKey.split("/").map(encodeURIComponent).join("/")}`;
-    const response = await this.request(endpoint, { method: "POST", body: JSON.stringify({ expiresIn: 600 }) });
-    if (!response.ok) throw await this.error(response, "get");
-    const body = await response.json();
-    const path = body.url ?? body.signedURL;
-    if (!path || !body.token) throw new Error("Supabase did not return a signed avatar upload token.");
-    const uploadUrl = new URL(this.normalizeSignedUploadUrl(path));
-    uploadUrl.searchParams.set("token", body.token);
-    return { objectKey, uploadUrl: uploadUrl.toString(), expiresIn: 600 };
-  }
-  normalizeSignedUploadUrl(path) {
-    if (path.startsWith("http://") || path.startsWith("https://")) return path;
-    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-    const storagePath = normalizedPath.startsWith("/storage/v1/") ? normalizedPath : `/storage/v1${normalizedPath}`;
-    return `${this.baseUrl}${storagePath}`;
-  }
-  async get(objectKey) {
-    validKey(objectKey);
-    const endpoint = `${this.baseUrl}/storage/v1/object/${encodeURIComponent(this.bucket)}/${objectKey.split("/").map(encodeURIComponent).join("/")}`;
-    const response = await this.request(endpoint, { method: "GET" });
-    if (response.status === 404) return null;
-    if (!response.ok || !response.body) throw await this.error(response, "get");
-    return { body: response.body, contentType: response.headers.get("Content-Type"), contentLength: Number(response.headers.get("Content-Length")) || null };
-  }
-  async delete(objectKey) {
-    validKey(objectKey);
-    const endpoint = `${this.baseUrl}/storage/v1/object/remove/${encodeURIComponent(this.bucket)}`;
-    const response = await this.request(endpoint, { method: "POST", body: JSON.stringify({ prefixes: [objectKey] }) });
-    if (response.ok || response.status === 404) return;
-    throw await this.error(response, "delete");
-  }
-  request(endpoint, init) {
-    const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${this.serviceRoleKey}`);
-    headers.set("apikey", this.serviceRoleKey);
-    headers.set("Content-Type", "application/json");
-    return fetch(endpoint, { ...init, headers });
-  }
-  async error(response, operation) {
-    let message2 = `Avatar storage returned HTTP ${response.status}.`;
-    try {
-      const body = await response.json();
-      if (body.message) message2 = body.message.slice(0, 300);
-    } catch {
-    }
-    return new MediaStoreError(operation, message2, response.status);
-  }
-};
-
 // src/index.ts
 var preflightMaxAgeSeconds = 600;
 var internalSecretHeader = "X-Blink-Internal-Secret";
@@ -28483,13 +28491,16 @@ function profileStore(env, dependencies) {
   return dependencies.profileStore ?? createFirestoreStore(env);
 }
 __name(profileStore, "profileStore");
-function profileDisplayName(user) {
-  const displayName = user.displayName?.trim();
-  return displayName ? displayName.slice(0, 80) : "BlinkWeb user";
+function storyStore(env, dependencies) {
+  return dependencies.storyStore ?? createFirestoreStore(env);
 }
-__name(profileDisplayName, "profileDisplayName");
+__name(storyStore, "storyStore");
+function storyMediaStore(env, dependencies) {
+  return dependencies.storyMediaStore ?? createSupabaseMediaStore(env);
+}
+__name(storyMediaStore, "storyMediaStore");
 async function initializeProfile(env, user, origin, dependencies) {
-  const profile = await profileStore(env, dependencies).initializeProfile(user.uid, profileDisplayName(user));
+  const profile = await profileStore(env, dependencies).initializeProfile(user.uid);
   return jsonResponse(userProfileSchema.parse(profile), 200, origin);
 }
 __name(initializeProfile, "initializeProfile");
@@ -28543,104 +28554,6 @@ async function updateUsername(request, env, user, origin, dependencies) {
   }
 }
 __name(updateUsername, "updateUsername");
-function avatarStore(env, dependencies) {
-  return dependencies.avatarStore ?? new SupabaseAvatarStore(env);
-}
-__name(avatarStore, "avatarStore");
-async function createAvatarUpload(request, env, user, origin, dependencies) {
-  if (!await allowProfileRequest(env, `avatar-upload:${user.uid}`)) return errorResponse("TOO_MANY_REQUESTS", "Please wait before requesting another avatar upload.", 429, origin);
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse("INVALID_INPUT", "A valid avatar size is required.", 400, origin);
-  }
-  const parsed = avatarUploadRequestSchema.safeParse(body);
-  if (!parsed.success) return errorResponse("INVALID_INPUT", "The avatar must be 5 MB or smaller.", 400, origin);
-  const grant = await avatarStore(env, dependencies).createUploadGrant(user.uid);
-  return jsonResponse(avatarUploadResponseSchema.parse(grant), 201, origin);
-}
-__name(createAvatarUpload, "createAvatarUpload");
-async function confirmAvatar(request, env, user, origin, dependencies) {
-  if (!await allowProfileRequest(env, `avatar-confirm:${user.uid}`)) return errorResponse("TOO_MANY_REQUESTS", "Please wait before confirming another avatar.", 429, origin);
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return errorResponse("INVALID_INPUT", "A valid avatar upload is required.", 400, origin);
-  }
-  const parsed = avatarConfirmRequestSchema.safeParse(body);
-  if (!parsed.success || !parsed.data.objectKey.startsWith(`avatars/${user.uid}/`)) return errorResponse("INVALID_INPUT", "The avatar upload is invalid.", 400, origin);
-  const store = avatarStore(env, dependencies);
-  const media = await store.get(parsed.data.objectKey);
-  if (!media) return errorResponse("INVALID_INPUT", "The avatar upload could not be found.", 400, origin);
-  const reader = media.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    for (; ; ) {
-      const next = await reader.read();
-      if (next.done) break;
-      total += next.value.byteLength;
-      if (total > 5 * 1024 * 1024) return errorResponse("INVALID_INPUT", "The avatar must be 5 MB or smaller.", 400, origin);
-      chunks.push(next.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    await validateUploadedMedia(new File([bytes], "avatar"));
-  } catch (error62) {
-    if (error62 instanceof MediaValidationError) return errorResponse("INVALID_INPUT", "Only valid JPEG, PNG, and WebP avatars are supported.", 400, origin);
-    throw error62;
-  }
-  const profile = await profileStore(env, dependencies).getProfile(user.uid);
-  if (!profile) return errorResponse("NOT_FOUND", "Profile not found.", 404, origin);
-  const updated = await profileStore(env, dependencies).updateAvatarPath(user.uid, parsed.data.objectKey);
-  if (profile.avatarPath && profile.avatarPath !== parsed.data.objectKey) {
-    try {
-      await store.delete(profile.avatarPath);
-    } catch (error62) {
-      console.error("Previous avatar cleanup failed.", { uid: user.uid, reason: error62 instanceof Error ? error62.message : String(error62) });
-    }
-  }
-  return jsonResponse(userProfileSchema.parse(updated), 200, origin);
-}
-__name(confirmAvatar, "confirmAvatar");
-async function removeAvatar(env, user, origin, dependencies) {
-  const profiles = profileStore(env, dependencies);
-  const profile = await profiles.getProfile(user.uid);
-  if (!profile) return errorResponse("NOT_FOUND", "Profile not found.", 404, origin);
-  await profiles.updateAvatarPath(user.uid, null);
-  if (profile.avatarPath) {
-    try {
-      await avatarStore(env, dependencies).delete(profile.avatarPath);
-    } catch (error62) {
-      console.error("Avatar removal cleanup failed.", { uid: user.uid, reason: error62 instanceof Error ? error62.message : String(error62) });
-    }
-  }
-  return jsonResponse(avatarRemoveResponseSchema.parse({ removed: true }), 200, origin);
-}
-__name(removeAvatar, "removeAvatar");
-async function getAvatar(env, user, origin, dependencies) {
-  const profile = await profileStore(env, dependencies).getProfile(user.uid);
-  if (!profile?.avatarPath) return errorResponse("NOT_FOUND", "Profile picture not found.", 404, origin);
-  const media = await avatarStore(env, dependencies).get(profile.avatarPath);
-  if (!media) return errorResponse("NOT_FOUND", "Profile picture not found.", 404, origin);
-  const headers = new Headers({
-    "Cache-Control": "private, no-store",
-    "Content-Type": media.contentType ?? "application/octet-stream"
-  });
-  if (media.contentLength !== null) headers.set("Content-Length", String(media.contentLength));
-  return withCors(new Response(media.body, { status: 200, headers }), origin);
-}
-__name(getAvatar, "getAvatar");
 async function sendVerificationEmail(env, user, origin, dependencies) {
   if (!user.email) return errorResponse("INVALID_INPUT", "The authenticated account has no email address.", 400, origin);
   if (!await allowEmailRequest(env, `verification:${user.uid}`)) {
@@ -28932,14 +28845,17 @@ async function createStory(request, env, owner, origin) {
   return jsonResponse(createStoryResponseSchema.parse({ storyId, expiresAt }), 201, origin);
 }
 __name(createStory, "createStory");
-async function listStories(env, viewer, origin) {
-  const firestore = createFirestoreStore(env);
+async function listStories(env, viewer, origin, dependencies) {
+  const firestore = storyStore(env, dependencies);
   const now = Date.now();
   const candidates = await firestore.listStories(50, "ACTIVE");
   const visible = await Promise.all(candidates.map(async (story) => {
     if (story.status !== "ACTIVE" || story.expiresAt <= now) return null;
     if (!await firestore.canViewerAccessStory(viewer.uid, story.ownerId)) return null;
-    const owner = await firestore.getPublicProfile(story.ownerId);
+    const [owner, isViewed] = await Promise.all([
+      firestore.getPublicProfile(story.ownerId),
+      firestore.hasViewerViewedStory(viewer.uid, story.storyId)
+    ]);
     if (!owner) return null;
     return {
       storyId: story.storyId,
@@ -28947,7 +28863,8 @@ async function listStories(env, viewer, origin) {
       contentType: story.contentType,
       createdAt: story.createdAt,
       expiresAt: story.expiresAt,
-      isOwner: story.ownerId === viewer.uid
+      isOwner: story.ownerId === viewer.uid,
+      isViewed
     };
   }));
   return jsonResponse(storiesResponseSchema.parse({
@@ -28955,8 +28872,8 @@ async function listStories(env, viewer, origin) {
   }), 200, origin);
 }
 __name(listStories, "listStories");
-async function getStoryImage(env, viewer, storyId, origin) {
-  const firestore = createFirestoreStore(env);
+async function getStoryImage(env, viewer, storyId, origin, dependencies, recordView = true) {
+  const firestore = storyStore(env, dependencies);
   const story = await firestore.getStory(storyId);
   if (!story) return errorResponse("NOT_FOUND", "Story not found.", 404, origin);
   if (story.status !== "ACTIVE" || story.expiresAt <= Date.now()) {
@@ -28967,7 +28884,7 @@ async function getStoryImage(env, viewer, storyId, origin) {
   }
   let object2;
   try {
-    object2 = await createSupabaseMediaStore(env).get(story.objectKey);
+    object2 = await storyMediaStore(env, dependencies).get(story.objectKey);
   } catch (error62) {
     console.error("Story media retrieval failed.", {
       storyId,
@@ -28977,6 +28894,18 @@ async function getStoryImage(env, viewer, storyId, origin) {
     return errorResponse("UNAVAILABLE", "Story media is temporarily unavailable.", 503, origin);
   }
   if (!object2) return errorResponse("GONE", "Story media is no longer available.", 410, origin);
+  if (recordView) {
+    try {
+      await firestore.recordStoryView(viewer.uid, storyId, Date.now());
+    } catch (error62) {
+      console.error("Story view recording failed.", {
+        storyId,
+        viewerId: viewer.uid,
+        reason: error62 instanceof Error ? error62.message : String(error62)
+      });
+      return errorResponse("UNAVAILABLE", "Story view could not be recorded.", 503, origin);
+    }
+  }
   const headers = new Headers({
     "Content-Type": story.contentType,
     "Cache-Control": "no-store"
@@ -28985,6 +28914,32 @@ async function getStoryImage(env, viewer, storyId, origin) {
   return withCors(new Response(object2.body, { headers }), origin);
 }
 __name(getStoryImage, "getStoryImage");
+async function reauthorizeStoryImage(env, viewer, storyId, origin, dependencies) {
+  const firestore = storyStore(env, dependencies);
+  const story = await firestore.getStory(storyId);
+  if (!story) return errorResponse("NOT_FOUND", "Story not found.", 404, origin);
+  if (story.status !== "ACTIVE" || story.expiresAt <= Date.now()) {
+    return errorResponse("GONE", "Story is no longer available.", 410, origin);
+  }
+  if (!await firestore.canViewerAccessStory(viewer.uid, story.ownerId)) {
+    return errorResponse("FORBIDDEN", "Access to this Story is forbidden.", 403, origin);
+  }
+  try {
+    await firestore.recordStoryView(viewer.uid, storyId, Date.now());
+  } catch (error62) {
+    console.error("Story view recording failed.", {
+      storyId,
+      viewerId: viewer.uid,
+      reason: error62 instanceof Error ? error62.message : String(error62)
+    });
+    return errorResponse("UNAVAILABLE", "Story view could not be recorded.", 503, origin);
+  }
+  return withCors(new Response(null, {
+    status: 204,
+    headers: { "Cache-Control": "no-store" }
+  }), origin);
+}
+__name(reauthorizeStoryImage, "reauthorizeStoryImage");
 async function deleteStory(env, owner, storyId, origin) {
   const firestore = createFirestoreStore(env);
   const story = await firestore.getStory(storyId);
@@ -29082,8 +29037,16 @@ async function cleanupStories(env, now = Date.now()) {
 }
 __name(cleanupStories, "cleanupStories");
 async function getInbox(env, user, origin) {
-  const items = await createFirestoreStore(env).listInbox(user.uid);
-  return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin);
+  try {
+    const items = await createFirestoreStore(env).listInbox(user.uid);
+    return jsonResponse(inboxResponseSchema.parse({ items }), 200, origin);
+  } catch (error62) {
+    console.error("Inbox lookup failed.", {
+      userId: user.uid,
+      reason: error62 instanceof Error ? error62.message : String(error62)
+    });
+    return errorResponse("INBOX_UNAVAILABLE", "Your Inbox is temporarily unavailable.", 503, origin);
+  }
 }
 __name(getInbox, "getInbox");
 async function handleRequest(request, env, dependencies = {}) {
@@ -29159,26 +29122,6 @@ async function handleRequest(request, env, dependencies = {}) {
       if (user instanceof Response) return finish(user);
       return finish(await updateUsername(request, env, user, origin, dependencies));
     }
-    if (request.method === "POST" && url2.pathname === "/profile/avatar/upload") {
-      const user = await authenticateRequest(request, env, origin);
-      if (user instanceof Response) return finish(user);
-      return finish(await createAvatarUpload(request, env, user, origin, dependencies));
-    }
-    if (request.method === "POST" && url2.pathname === "/profile/avatar/confirm") {
-      const user = await authenticateRequest(request, env, origin);
-      if (user instanceof Response) return finish(user);
-      return finish(await confirmAvatar(request, env, user, origin, dependencies));
-    }
-    if (request.method === "DELETE" && url2.pathname === "/profile/avatar") {
-      const user = await authenticateRequest(request, env, origin);
-      if (user instanceof Response) return finish(user);
-      return finish(await removeAvatar(env, user, origin, dependencies));
-    }
-    if (request.method === "GET" && url2.pathname === "/profile/avatar") {
-      const user = await authenticateRequest(request, env, origin);
-      if (user instanceof Response) return finish(user);
-      return finish(await getAvatar(env, user, origin, dependencies));
-    }
     if (request.method === "POST" && url2.pathname === "/stories") {
       const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response) return finish(user);
@@ -29187,13 +29130,19 @@ async function handleRequest(request, env, dependencies = {}) {
     if (request.method === "GET" && url2.pathname === "/stories") {
       const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response) return finish(user);
-      return finish(await listStories(env, user, origin));
+      return finish(await listStories(env, user, origin, dependencies));
     }
     const storyImageMatch = /^\/stories\/([^/]+)\/image$/.exec(url2.pathname);
     if (request.method === "GET" && storyImageMatch) {
       const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response) return finish(user);
-      return finish(await getStoryImage(env, user, storyImageMatch[1], origin));
+      return finish(await getStoryImage(env, user, storyImageMatch[1], origin, dependencies, url2.searchParams.get("preload") !== "1"));
+    }
+    const storyAuthorizationMatch = /^\/stories\/([^/]+)\/authorize-image$/.exec(url2.pathname);
+    if (request.method === "POST" && storyAuthorizationMatch) {
+      const user = await authenticateRequest(request, env, origin);
+      if (user instanceof Response) return finish(user);
+      return finish(await reauthorizeStoryImage(env, user, storyAuthorizationMatch[1], origin, dependencies));
     }
     const storyMatch = /^\/stories\/([^/]+)$/.exec(url2.pathname);
     if (request.method === "DELETE" && storyMatch) {
@@ -29205,6 +29154,28 @@ async function handleRequest(request, env, dependencies = {}) {
       const user = await authenticateRequest(request, env, origin);
       if (user instanceof Response) return finish(user);
       return finish(await getInbox(env, user, origin));
+    }
+    const conversationMatch = /^\/conversations\/([^/]+)$/.exec(url2.pathname);
+    if (request.method === "GET" && conversationMatch) {
+      const user = await authenticateRequest(request, env, origin);
+      if (user instanceof Response) return finish(user);
+      const conversationId = decodeURIComponent(conversationMatch[1]);
+      const participants = conversationId.split("~");
+      if (participants.length !== 2 || createConversationId(participants[0], participants[1]) !== conversationId || !participants.includes(user.uid)) {
+        return finish(errorResponse("INVALID_INPUT", "The conversation identifier is invalid.", 400, origin));
+      }
+      const friendId = participants.find((participant) => participant !== user.uid);
+      let items;
+      try {
+        items = await createFirestoreStore(env).listConversation(user.uid, friendId);
+      } catch (error62) {
+        console.error("Conversation history lookup failed.", {
+          reason: error62 instanceof Error ? error62.message : String(error62)
+        });
+        return finish(errorResponse("CONVERSATION_UNAVAILABLE", "Conversation history is temporarily unavailable.", 503, origin));
+      }
+      if (items === null) return finish(errorResponse("FORBIDDEN", "Conversations are only available between friends.", 403, origin));
+      return finish(jsonResponse(conversationResponseSchema.parse({ items }), 200, origin));
     }
     if (pathMatch) {
       const user = await authenticate(request, env, origin);
@@ -29270,15 +29241,21 @@ var jsonError = /* @__PURE__ */ __name(async (request, env, _ctx, middlewareCtx)
     return await middlewareCtx.next(request, env);
   } catch (e) {
     const error62 = reduceError(e);
-    return Response.json(error62, {
-      status: 500,
-      headers: { "MF-Experimental-Error-Stack": "true" }
-    });
+    const body = JSON.stringify(error62);
+    const headers = {
+      "Content-Type": "application/json",
+      "MF-Experimental-Error-Stack": "true"
+    };
+    const encoded = encodeURIComponent(body);
+    if (encoded.length <= 8192) {
+      headers["MF-Experimental-Error-Stack-Payload"] = encoded;
+    }
+    return new Response(body, { status: 500, headers });
   }
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-Zyn4oX/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-juPPIf/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -29311,13 +29288,15 @@ function __facade_invoke__(request, env, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-Zyn4oX/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-juPPIf/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class ___Facade_ScheduledController__ {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;
     this.cron = cron;
     this.#noRetry = noRetry;
   }
+  scheduledTime;
+  cron;
   static {
     __name(this, "__Facade_ScheduledController__");
   }

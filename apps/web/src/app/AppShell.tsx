@@ -86,10 +86,10 @@ function Sidebar({
   return (
     <aside className="workspace-sidebar">
       <div className="workspace-sidebar-header">
-        <div className="workspace-badge">
+        <a className="workspace-badge" href="/" aria-label="BlinkWeb home">
           <LogoMark className="workspace-badge-mark" />
           <span className="workspace-wordmark"><strong>Blink</strong><span>Web</span></span>
-        </div>
+        </a>
       </div>
       <div className="workspace-current-user">
         <button type="button" className="workspace-current-user-button" onClick={onProfile} aria-label="Open your profile" aria-current={profileActive || undefined}>

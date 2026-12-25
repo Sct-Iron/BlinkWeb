@@ -99,7 +99,7 @@ export function LandingPage() {
 
                 <div className="lp-lifecycle-status">
                   <span>Sent just now</span>
-                  <b>15 sec view</b>
+                  <b>10 sec view</b>
                 </div>
               </div>
 
@@ -115,7 +115,7 @@ export function LandingPage() {
                 }}
               >
                 <span>VIEW ONCE</span>
-                <b>15s</b>
+                <b>10s</b>
               </motion.div>
 
               <div className="lp-lifecycle-track" aria-label="Blink lifecycle">
