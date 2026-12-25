@@ -2,8 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { User } from 'firebase/auth'
 import { AppShell } from './AppShell'
+import { WorkspaceSkeleton } from './WorkspaceSkeleton'
 import { useAuth } from '../features/auth/useAuth'
-import { LoadingScreen } from '../components/ui/LoadingScreen'
 import { useStoriesQuery } from '../features/auth/queries'
 
 const SuccessToast = lazy(async () => {
@@ -92,34 +92,34 @@ export function AuthenticatedContent({ user }: AuthenticatedContentProps) {
         unreadCount={unreadCount}
         onStoryPublished={handleStoryPublished}
         camera={(
-          <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+          <Suspense fallback={<WorkspaceSkeleton section="camera" />}>
             <BlinkComposer user={user} onImmersiveChange={setImmersive} onSuccess={showSuccess} />
           </Suspense>
         )}
         stories={(layout, onStoryPublished) => (
           <div className={`workspace-feature-slot workspace-stories-${layout}`}>
-            <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+            <Suspense fallback={<WorkspaceSkeleton section="stories" compact={layout === 'row'} />}>
               <StoryPanel user={user} username={me.username} onImmersiveChange={setStoryImmersive} onPublished={onStoryPublished} />
             </Suspense>
           </div>
         )}
         inbox={(
           <div className="workspace-feature-slot">
-            <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+            <Suspense fallback={<WorkspaceSkeleton section="inbox" />}>
               <InboxPanel user={user} onUnreadCountChange={handleUnreadCountChange} onConversationActiveChange={setInboxConversationOpen} onSuccess={showSuccess} />
             </Suspense>
           </div>
         )}
         friends={(
           <div className="workspace-feature-slot">
-            <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+            <Suspense fallback={<WorkspaceSkeleton section="friends" />}>
               <RelationshipPanel user={user} />
             </Suspense>
           </div>
         )}
         profile={(
           <div className="workspace-feature-slot">
-            <Suspense fallback={<LoadingScreen fullScreen={false} />}>
+            <Suspense fallback={<WorkspaceSkeleton section="profile" />}>
               <UserProfilePanel user={user} onProfileChange={handleProfileChange} />
             </Suspense>
           </div>

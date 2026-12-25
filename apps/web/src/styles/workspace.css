@@ -50,6 +50,191 @@
 .workspace-feature-slot {
   width: 100%;
 }
+.workspace-skeleton {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(16px, 3vw, 28px);
+}
+.workspace-skeleton-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 42px;
+}
+.workspace-skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #293234 25%, #354143 50%, #293234 75%);
+  background-size: 220% 100%;
+  animation: workspace-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.workspace-skeleton-heading-title {
+  width: min(210px, 48%);
+  height: 22px;
+}
+.workspace-skeleton-heading-action {
+  width: 42px;
+  height: 42px;
+}
+.workspace-skeleton-camera {
+  width: min(100%, 760px);
+  min-height: min(58vh, 560px);
+  align-self: center;
+  border-radius: 14px;
+  background: #202829;
+}
+.workspace-skeleton-camera-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.workspace-skeleton-control {
+  width: 48px;
+  height: 48px;
+}
+.workspace-skeleton-control-round {
+  width: 70px;
+  height: 70px;
+  border: 5px solid #354143;
+  border-radius: 50%;
+}
+.workspace-skeleton-stories {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  overflow: hidden;
+}
+.workspace-skeleton-story {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  flex: 0 0 58px;
+}
+.workspace-skeleton-story > span {
+  width: 48px;
+  height: 48px;
+  border: 2px solid #344649;
+  border-radius: 50%;
+  background: #273436;
+  animation: workspace-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.workspace-skeleton-story-label {
+  width: 38px;
+  height: 7px;
+}
+.workspace-skeleton-rows {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.workspace-skeleton-row {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid #2d393b;
+  border-radius: 10px;
+  background: #202829;
+}
+.workspace-skeleton-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 50%;
+  background: #344649;
+  animation: workspace-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.workspace-skeleton-row-copy {
+  display: grid;
+  flex: 1;
+  gap: 9px;
+}
+.workspace-skeleton-line-medium {
+  width: min(190px, 55%);
+}
+.workspace-skeleton-line-short {
+  width: min(125px, 38%);
+  height: 9px;
+}
+.workspace-skeleton-line-tag {
+  width: 54px;
+  height: 24px;
+  border-radius: 5px;
+}
+.workspace-skeleton-search {
+  width: min(100%, 460px);
+  height: 44px;
+  border-radius: 8px;
+}
+.workspace-skeleton-profile {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  width: min(100%, 520px);
+  align-self: center;
+  padding-top: 24px;
+}
+.workspace-skeleton-profile-avatar {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: #344649;
+  animation: workspace-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.workspace-skeleton-profile .workspace-skeleton-search {
+  width: 100%;
+}
+.workspace-skeleton-compact {
+  gap: 0;
+  padding: 12px 8px;
+}
+.workspace-skeleton-compact .workspace-skeleton-stories {
+  gap: 8px;
+}
+.workspace-skeleton-compact .workspace-skeleton-story {
+  flex-basis: 44px;
+}
+.workspace-skeleton-compact .workspace-skeleton-story > span {
+  width: 38px;
+  height: 38px;
+}
+.workspace-skeleton-compact .workspace-skeleton-story-label {
+  width: 30px;
+}
+@keyframes workspace-skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (max-width: 899px) {
+  .workspace-skeleton-camera {
+    min-height: min(52vh, 460px);
+  }
+  .workspace-skeleton-row {
+    gap: 10px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-skeleton-line,
+  .workspace-skeleton-story > span,
+  .workspace-skeleton-avatar,
+  .workspace-skeleton-profile-avatar {
+    animation: none;
+  }
+}
 .workspace-app .workspace-icon-button,
 .workspace-app .workspace-button,
 .workspace-app .relationship-heading > button,
