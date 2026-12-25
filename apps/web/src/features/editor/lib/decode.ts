@@ -18,6 +18,29 @@ function createCanvas(width: number, height: number): HTMLCanvasElement {
   return canvas
 }
 
+async function decodeWithImageElement(blob: Blob): Promise<ImageBitmap> {
+  const url = URL.createObjectURL(blob)
+  try {
+    const image = new Image()
+    image.decoding = 'async'
+    image.src = url
+    await image.decode()
+
+    validateBitmapDimensions(image.naturalWidth, image.naturalHeight, maxEditorInputPixels)
+    const dimensions = fitWithin(image.naturalWidth, image.naturalHeight, maxEditorSide)
+    const canvas = createCanvas(dimensions.width, dimensions.height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new EditorError('CANVAS_UNAVAILABLE', 'The editor canvas is unavailable.')
+
+    context.imageSmoothingEnabled = true
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(image, 0, 0, dimensions.width, dimensions.height)
+    return await createImageBitmap(canvas)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 async function normalizeBitmap(bitmap: ImageBitmap): Promise<ImageBitmap> {
   let keepSource = false
   try {
@@ -46,13 +69,17 @@ async function normalizeBitmap(bitmap: ImageBitmap): Promise<ImageBitmap> {
 async function decodeBlob(blob: Blob): Promise<ImageBitmap> {
   validateEditorBlob(blob)
 
-  if (typeof createImageBitmap !== 'function') {
-    throw new EditorError('DECODE_FAILED', 'This browser cannot decode images for editing.')
-  }
-
   try {
-    const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' })
-    return await normalizeBitmap(bitmap)
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' })
+        return await normalizeBitmap(bitmap)
+      } catch (error) {
+        if (error instanceof EditorError) throw error
+      }
+    }
+
+    return await decodeWithImageElement(blob)
   } catch (error) {
     if (error instanceof EditorError) throw error
     throw new EditorError('DECODE_FAILED', 'The image could not be decoded for editing.')
