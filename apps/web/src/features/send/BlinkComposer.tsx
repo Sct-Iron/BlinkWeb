@@ -45,6 +45,7 @@ type ComposerFlow =
       previewUrl: string
       blinkKey: string
       storyKey: string
+      friendPickerOpen: boolean
       deliveryMode: 'FRIEND' | 'LINK'
       shareUrl: string | null
     }
@@ -105,6 +106,7 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
       previewUrl: createImagePreviewUrl(editedImage),
       blinkKey: crypto.randomUUID(),
       storyKey: crypto.randomUUID(),
+      friendPickerOpen: false,
       deliveryMode: 'FRIEND',
       shareUrl: null,
     })
@@ -285,8 +287,8 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
           </label>
           {!directRecipientId && !flow.shareUrl && (
             <div className="composer-delivery-options" aria-label="Blink delivery method">
-              <button type="button" aria-pressed={flow.deliveryMode === 'FRIEND'} onClick={() => setFlow({ ...flow, deliveryMode: 'FRIEND' })} disabled={isBusy}>Send to a friend</button>
-              <button type="button" aria-pressed={flow.deliveryMode === 'LINK'} onClick={() => setFlow({ ...flow, deliveryMode: 'LINK' })} disabled={isBusy}>Share as a link</button>
+              <button type="button" aria-pressed={flow.deliveryMode === 'FRIEND'} onClick={() => setFlow({ ...flow, deliveryMode: 'FRIEND', friendPickerOpen: !flow.friendPickerOpen })} disabled={isBusy}>Send to a friend</button>
+              <button type="button" aria-pressed={flow.deliveryMode === 'LINK'} onClick={() => setFlow({ ...flow, deliveryMode: 'LINK', friendPickerOpen: false })} disabled={isBusy}>Share as a link</button>
             </div>
           )}
           {flow.deliveryMode === 'LINK' && !flow.shareUrl && (
@@ -313,7 +315,7 @@ export function BlinkComposer({ user, onImmersiveChange, onSuccess, onSendFailur
               : <button type="button" onClick={() => void createShareLink()} disabled={isBusy}>{isBusy ? 'Creating link...' : 'Create Blink link'}</button>)}
           </div>
 
-          {flow.deliveryMode === 'FRIEND' && !directRecipientId && (
+          {flow.deliveryMode === 'FRIEND' && flow.friendPickerOpen && !directRecipientId && (
             <div className="friend-send-options">
               <h3>Choose a friend</h3>
               {friendsQuery.isError && <p className="status-message" role="alert">
